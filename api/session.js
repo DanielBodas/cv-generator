@@ -4,10 +4,11 @@ import {config,sessionInfo,token,cookie,originOK,headers,body,previewCode} from 
 import { db } from '../server/db.js';
 import { accessEvent } from '../server/audit.js';
 import {issueNonce,verifyNonce,clearNonce} from '../server/google-nonce.js';
+import {reservePinAttempt} from '../server/pin-rate.js';
 
 async function verifyGoogleToken(credential,clientId){const ticket=await new OAuth2Client(clientId).verifyIdToken({idToken:credential,audience:clientId});return ticket.getPayload();}
 
-export function createSessionHandler({getConfig=config,getDb=db,verifyGoogle=verifyGoogleToken}={}) {
+export function createSessionHandler({getConfig=config,getDb=db,verifyGoogle=verifyGoogleToken,reservePin=reservePinAttempt}={}) {
 return async function handler(req,res) {
   headers(res);
   const c=getConfig();
@@ -31,7 +32,7 @@ return async function handler(req,res) {
   }
   if(req.method!=='POST') return res.status(405).json({error:'Método no permitido'});
   let allowed=false;
-  let method=null;
+  let method=null,pinAttempt=null;
   try {
     const b=body(req);
     if(typeof b?.credential==='string'&&b.credential.length<10000&&c.clientId) {
@@ -39,11 +40,15 @@ return async function handler(req,res) {
       const p=await verifyGoogle(b.credential,c.clientId);
       allowed=!!p?.email_verified&&typeof p?.sub==='string'&&p.sub.length>0&&p.email?.toLowerCase()===c.email&&verifyNonce(c,req,p.nonce);
     } else if (typeof b?.code==='string'&&c.preview&&!b.credential) {
-      method='code'; allowed=previewCode(c,b.code);
+      method='code';
+      try{pinAttempt=await reservePin(await getDb(c),c.email);}catch{return res.status(503).json({error:'No se pudo validar el acceso de desarrollo.'});}
+      if(!pinAttempt.allowed)return res.status(429).json({error:'Demasiados intentos. Espera 15 minutos.'});
+      allowed=previewCode(c,b.code);
     }
 
   } catch { /* Invalid credential. Never store it. */ }
   if(!allowed) return res.status(401).json({error:'Código o acceso no válido'});
+  if(pinAttempt)try{await pinAttempt.clear();}catch{}
   const sessionId=randomUUID();
   try {
     await (await getDb(c)).collection('access_logs').insertOne(accessEvent({owner:c.email,method,sessionId,userAgent:req.headers['user-agent']}));
