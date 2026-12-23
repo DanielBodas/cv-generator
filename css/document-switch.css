@@ -21,7 +21,7 @@
 @media screen and (max-width:1023px) {
     /* The selector shares the existing header row; it must never reduce the
        paper viewport with its own row or change the header height on selection. */
-    .cv-app-header{display:grid;grid-template-columns:minmax(0,1fr) auto auto;grid-template-areas:"brand document actions";grid-template-rows:1fr;align-items:center;gap:6px;padding:env(safe-area-inset-top) max(10px,env(safe-area-inset-right)) 0 max(10px,env(safe-area-inset-left));height:calc(48px + env(safe-area-inset-top));min-height:0;}
+    .cv-app-header{display:grid;grid-template-columns:minmax(0,1fr) auto auto;grid-template-areas:"brand document actions";grid-template-rows:1fr;align-items:center;gap:6px;padding:var(--cv-header-top) max(10px,env(safe-area-inset-right)) 0 max(10px,env(safe-area-inset-left));height:calc(48px + var(--cv-header-top));min-height:0;}
     .cv-app-header .cv-brand{grid-area:brand;min-height:0;min-width:0;}
     .cv-app-header .cv-profile-picker{width:100%;min-width:0;overflow:hidden;}
     .cv-app-header #cv-profile-name{max-width:none;min-width:0;}
