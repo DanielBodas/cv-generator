@@ -26,9 +26,12 @@
         </section>
     </div>
     <header class="cv-app-header hide-on-print">
-        <div class="cv-brand"><span class="cv-brand-mark">CV</span><span>CV Studio<small>Mi currículum</small></span></div>
+        <div class="cv-brand"><span class="cv-brand-mark">CV</span><span>CV Studio<small id="cv-dev-label" class="cv-dev-label" hidden title="Los cambios de desarrollo modifican el CV real" aria-label="Desarrollo conectado al CV real">Dev · CV real</small></span></div>
         <div class="cv-app-actions">
             <button id="cv-cloud-status" type="button" class="cv-sync" aria-live="polite"><span class="cv-sync-dot"></span><span id="cv-cloud-status-text">Conectando…</span></button>
+            <button type="button" id="cv-overflow" class="cv-account cv-fit-warning" hidden title="Revisar espacio del CV" aria-label="Revisar espacio del CV" onclick="window.CVCloud.showFit()">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10.3 4a2 2 0 0 1 3.4 0l8 14a2 2 0 0 1-1.7 3H4a2 2 0 0 1-1.7-3l8-14Z"/><path d="M12 9v4m0 4h.01"/></svg>
+            </button>
             <button id="cv-dock-toggle" type="button" class="cv-account cv-view-toggle" aria-controls="cv-tools" aria-expanded="true" aria-label="Ocultar herramientas" title="Ocultar herramientas">
                 <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 15h18m-9-5 3 3m-3-3-3 3"/></svg><span>Ocultar</span>
             </button>
@@ -46,7 +49,6 @@
                 <!-- Aquí inyectaremos los settings generales (colores, fuentes) -->
             </div>
 
-            <div class="cv-canvas-caption hide-on-print"><span>VISTA DE CV</span><span id="cv-dev-label" class="cv-dev-label" hidden title="Los cambios de desarrollo modifican el CV real">Desarrollo · CV real</span><span>Documento A4</span><button type="button" id="cv-overflow" hidden onclick="window.CVCloud.showFit()">Revisar espacio</button></div>
             <!-- Contenedor para escalado del A4 en móvil -->
             <div class="cv-stage"><div id="cv-wrapper">
                 <!-- Hoja A4 pura, sin botones dentro -->
