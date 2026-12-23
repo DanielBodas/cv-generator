@@ -53,7 +53,8 @@ async function renderAllCV() {
     if (!config) return;
 
     applyTheme(config.theme, config.layout);
-    setupGrid(config.layout);
+    const plan = window.CVLayouts.resolveLayout(config);
+    setupGrid(plan);
 
     const page = document.getElementById('cv-page');
     // Guardar pantalla de carga si existe, si no, limpiar todo
@@ -72,37 +73,38 @@ async function renderAllCV() {
     }
 
     // Identificar áreas de grid activas según la configuración
-    const areas = [...new Set(config.layout.gridAreas.flatMap(r => r.split(' ')))];
+    const areas = plan.areas;
     const areaEls = {};
     const areaWeights = {};
 
-    areas.forEach(name => {
+    areas.forEach(({id:name,tone}) => {
         const div = document.createElement('div');
         div.className = `area-container area-${name}`;
         div.style.gridArea = name;
         div.dataset.area = name;
+        div.dataset.tone = tone;
         page.appendChild(div);
         areaEls[name] = div;
         areaWeights[name] = 0;
     });
 
     // Calcular pesos de secciones por área
-    config.sections.forEach(sec => {
+    plan.sections.forEach(({section:sec,area}) => {
         if (sec.disabled) return; // Omitir secciones deshabilitadas por el usuario
         const w = sec.weight;
-        if (typeof w === 'number' && w > 0 && areaWeights[sec.area] !== undefined) {
-            areaWeights[sec.area] += w;
+        if (typeof w === 'number' && w > 0 && areaWeights[area] !== undefined) {
+            areaWeights[area] += w;
         }
     });
 
     // 1. Crear de forma síncrona los "caparazones" (shells) de las secciones para renderizar el layout primero.
     const activeShells = [];
-    config.sections.forEach(sec => {
+    plan.sections.forEach(({section:sec,area}) => {
         if (sec.disabled) return;
-        const target = areaEls[sec.area];
+        const target = areaEls[area];
         if (target) {
             const el = createSectionShell(sec, target);
-            activeShells.push({ cfg: sec, el });
+            activeShells.push({ cfg: {...sec,area}, el });
         }
     });
 
@@ -152,16 +154,10 @@ function createSectionShell(cfg, container) {
 async function populateSection(cfg, el, areaWeights = null) {
     if (!el) return;
     const sectionId = cfg.id;
-    const sectionRootPath = `./sections/${sectionId}`;
-    let templatePath = sectionRootPath;
-    if (cfg.component) {
-        templatePath = `${sectionRootPath}/components/${cfg.component}`;
-    }
-    // Para retrocompatibilidad o por si languages no tiene componente en config inicial
-    if (sectionId === 'languages' && !cfg.component) {
-        templatePath = `${sectionRootPath}/components/bars`;
-        cfg.component = 'bars';
-    }
+    const renderer=window.CVSections.sectionRenderer(cfg);
+    if(!renderer)return;
+    const templatePath=renderer.path;
+    el.__fitContent=null;
 
     try {
         const htmlRes = await fetch(`${templatePath}/template.html`);
@@ -219,6 +215,7 @@ async function populateSection(cfg, el, areaWeights = null) {
 
         // Asegurar clases del caparazón
         el.className = `cv-section section-${cfg.id} mode-${cfg.mode || 'detailed'}`;
+        el.dataset.density=cfg.mode==='compact'?'compact':'standard';
         const w = cfg.weight;
         if (typeof w === 'number' && w > 0) {
             el.style.flex = `${w} 1 0%`;
@@ -243,7 +240,7 @@ async function populateSection(cfg, el, areaWeights = null) {
         el.innerHTML = toolbarHtml + tpl;
 
         // Solo intentar cargar script.js si está marcado explícitamente
-        if (cfg.hasScript === true) {
+        if (renderer.script) {
             await loadSectionScript(cfg.id, templatePath, data, cfg, el);
         }
 
@@ -261,10 +258,10 @@ async function populateSection(cfg, el, areaWeights = null) {
             if (areaWeights && areaWeights[cfg.area] !== undefined) {
                 totalW = areaWeights[cfg.area];
             } else {
-                window.CVConfig.sections.forEach(sec => {
+                window.CVLayouts.resolveLayout(window.CVConfig).sections.forEach(({section:sec,area}) => {
                     if (sec.disabled) return;
                     const sw = sec.weight;
-                    if (sec.area === cfg.area && typeof sw === 'number' && sw > 0) {
+                    if (area === cfg.area && typeof sw === 'number' && sw > 0) {
                         totalW += sw;
                     }
                 });
@@ -288,29 +285,28 @@ async function populateSection(cfg, el, areaWeights = null) {
 /**
  * Función global expuesta para volver a renderizar el CV completo.
  */
-window.refreshCV = async function() {
-    console.log('🔄 Re-renderizando CV completo en tiempo real...');
-    await renderAllCV();
-    // Emitir evento para indicar que el CV se redibujó
-    document.dispatchEvent(new CustomEvent('cv-refreshed'));
+let renderQueue = Promise.resolve();
+function enqueueRender(work) {
+    const run = renderQueue.catch(()=>{}).then(work);
+    renderQueue = run;
+    return run;
+}
+window.refreshCV = function() {
+    return enqueueRender(async()=>{
+        await renderAllCV();
+        document.dispatchEvent(new CustomEvent('cv-refreshed'));
+    });
 };
-
-/**
- * Función global expuesta para volver a renderizar únicamente una sección.
- */
-window.refreshSection = async function(sectionId) {
-    console.log(`🔄 Re-renderizando sección individual: ${sectionId}...`);
-    const config = window.CVConfig;
-    if (!config) return;
-    const sec = config.sections.find(s => s.id === sectionId);
-    if (!sec || sec.disabled) return;
-    const el = document.getElementById(`section-${sectionId}`);
-    if (el) {
-        await populateSection(sec, el);
-        fitDocumentSections();
-    }
-    // Emitir evento para indicar que el CV se redibujó de alguna forma
-    document.dispatchEvent(new CustomEvent('cv-refreshed'));
+window.refreshSection = function(sectionId) {
+    return enqueueRender(async()=>{
+        const sec = window.CVConfig?.sections.find(s=>s.id===sectionId);
+        const el = document.getElementById('section-'+sectionId);
+        if(sec&&!sec.disabled&&el) {
+            await populateSection({...sec,area:el.closest('.area-container')?.dataset.area||sec.area},el);
+            fitDocumentSections();
+        }
+        document.dispatchEvent(new CustomEvent('cv-refreshed'));
+    });
 };
 
 function applyTheme(theme, layout) {
@@ -324,10 +320,12 @@ function applyTheme(theme, layout) {
     if (layout && layout.sectionGap) r.style.setProperty('--section-gap', layout.sectionGap);
 }
 
-function setupGrid(layout) {
+function setupGrid(plan) {
     const page = document.getElementById('cv-page');
-    page.style.gridTemplateColumns = layout.columns || '200px 1fr';
-    page.style.gridTemplateAreas = layout.gridAreas.map(r => `"${r}"`).join(' ');
+    page.dataset.layout = plan.variant.id;
+    page.style.gridTemplateColumns = plan.columns;
+    page.style.gridTemplateRows = plan.rows;
+    page.style.gridTemplateAreas = plan.gridAreas.map(r => `"${r}"`).join(' ');
 }
 
 function injectStyles(sectionId, path) {
@@ -440,21 +438,25 @@ function fitDocumentSections() {
         const sizes = distributeSectionSpace(flexible,budget);
         flexible.forEach((e,i)=>{e.el.style.flex = '0 0 '+Math.floor(sizes[i])+'px';});
         flexible.forEach(e=>e.el.__fitContent?.());
-        // Reassign unused space to sections that were compacted or still exceed their budget.
-        // Never shrink below measured visible content or the configured natural size for full sections.
-        const needy = flexible.filter(e=>e.el.querySelector('.is-minimized,.is-micro') || window.cvSectionContentHeight(e.el)>e.el.clientHeight+1);
-        if(needy.length){
+        // A visible clipping deficit beats aesthetic expansion or a summarized older item.
+        // Transfer free pixels first to actual overflow, then to compressed sections.
+        for(let pass=0;pass<4;pass++){
+            const clipped=flexible.filter(e=>window.cvSectionContentHeight(e.el)>e.el.clientHeight+1);
+            const needy=clipped.length?clipped:flexible.filter(e=>e.el.querySelector('.is-minimized,.is-micro'));
+            if(!needy.length)break;
             let freed=0;
             flexible.filter(e=>!needy.includes(e)).forEach(e=>{
                 const used=Math.ceil(window.cvSectionContentHeight(e.el))+2;
                 const current=e.el.clientHeight;
                 if(current>used+3){e.el.style.flex='0 0 '+used+'px';freed+=current-used;}
             });
-            const weights=needy.reduce((sum,e)=>sum+e.weight,0);
-            if(freed>0){
-                needy.forEach(e=>{e.el.style.flex='0 0 '+Math.floor(e.el.clientHeight+freed*e.weight/weights)+'px';});
-                needy.forEach(e=>e.el.__fitContent?.());
-            }
+            if(freed<=0)break;
+            const demand=e=>clipped.length?Math.max(1,window.cvSectionContentHeight(e.el)-e.el.clientHeight+2):e.weight;
+            const total=needy.reduce((sum,e)=>sum+demand(e),0);
+            const grants=needy.map(e=>({e,size:Math.floor(e.el.clientHeight+freed*demand(e)/total)}));
+            grants.forEach(({e,size})=>{e.el.style.flex='0 0 '+size+'px';});
+            needy.forEach(e=>e.el.__fitContent?.());
+            if(!clipped.length)break;
         }
         // Keep any residual space as balanced gaps between sections, not empty boxes.
         const used=sections.reduce((sum,el)=>sum+el.offsetHeight,0);

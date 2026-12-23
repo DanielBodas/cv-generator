@@ -137,13 +137,28 @@ function openGeneralSettingsModal() {
     window.CVDocuments?.showCV();
     const config = window.CVConfig;
     const debugLevel = config.layout?.debugLayout || 0;
+    const plan = window.CVLayouts.resolveLayout(config);
+    const gallery = window.CVLayouts.designs.map(d=>{
+        const shapes={original:'<b></b><i></i>',right:'<i></i><b></b>',header:'<b></b><i></i><b></b>',single:'<i></i>'};
+        return `<button type="button" class="cv-layout-choice" aria-pressed="${d.id===plan.variant.id}" data-design-choice="${d.id}">
+            <span class="cv-layout-mini" data-design="${d.id}" aria-hidden="true">${shapes[d.id]}</span>
+            <strong>${d.name}</strong><small>${d.description}</small></button>`;
+    }).join('');
+    const dimension=(id,label,value,min,max)=>`<label>${label}<input type="number" id="cv-dim-${id}" min="${min}" max="${max}" step="1" value="${value}" aria-label="${label}"><input type="range" min="${min}" max="${max}" step="1" value="${value}" id="cv-range-${id}" aria-label="${label}"></label>`;
+    const dimensions=(plan.areaNames.includes('sidebar')?dimension('width','Ancho lateral (px)',plan.width,160,320):'')+(plan.variant.id==='header'?dimension('topHeight','Altura cabecera (px)',plan.topHeight,115,230):'');
     const html = `
         <div class="modal-header">
-            <h2>Ajustes Generales</h2>
+            <h2>Diseño del CV</h2>
             <button class="btn-close" onclick="closeModal()">×</button>
         </div>
         <div class="modal-body">
 
+            <p class="modal-section-label">Distribución</p>
+            <div class="cv-layout-gallery">${gallery}</div>
+            <div class="cv-layout-dimensions">${dimensions}</div>
+            <p class="modal-help-text">Se conserva el contenido. Cada diseño recuerda sus posiciones y dimensiones.</p>
+            <p id="cv-layout-fit" class="modal-help-text cv-layout-fit" hidden aria-live="polite"></p>
+            <button type="button" class="modal-btn secondary-btn" style="margin:0 0 16px" onclick="openStructureModal()">Organizar secciones</button>
             <p class="modal-section-label">Colores Corporativos</p>
             <div class="form-group-grid">
                 <div class="form-group-row">
@@ -182,7 +197,7 @@ function openGeneralSettingsModal() {
                 </select>
             </div>
 
-            <p class="modal-section-label" style="margin-top:24px;">Depuración del Layout</p>
+            <details class="cv-layout-advanced"><summary>Ajustes técnicos</summary>
             <div class="form-group-single">
                 <label>Modo de visualización técnica</label>
                 <div class="debug-toggle-group" id="debug-toggle-group">
@@ -192,12 +207,44 @@ function openGeneralSettingsModal() {
                 </div>
             </div>
             <p class="modal-help-text">Muestra las cajas de grid, áreas y márgenes. Se restablece automáticamente al recargar la página.</p>
-
+            </details>
             <button class="modal-btn" onclick="saveGeneralSettings()">Guardar Ajustes</button>
         </div>
     `;
     showModal(html, 'btn-general-settings');
+    const modal=document.getElementById('general-settings-modal');
+    updateLayoutFitFeedback();
+    modal.querySelectorAll('[data-design-choice]').forEach(button=>button.addEventListener('click',()=>{
+        if(window.CVLayouts.selectDesign(config,button.dataset.designChoice)) {
+            saveConfig();
+            openGeneralSettingsModal();
+        }
+    }));
+    for(const key of ['width','topHeight']){
+        const input=document.getElementById('cv-dim-'+key),range=document.getElementById('cv-range-'+key);
+        if(!input||!range)continue;
+        range.oninput=()=>{input.value=range.value;};
+        const apply=source=>{
+            window.CVLayouts.setDimension(config,key,source.value);
+            const resolved=window.CVLayouts.resolveLayout(config);
+            input.value=range.value=resolved[key];
+            saveConfig();
+        };
+        range.onchange=()=>apply(range);input.onchange=()=>apply(input);
+    }
 }
+
+
+function updateLayoutFitFeedback(){
+    const label=document.getElementById('cv-layout-fit');if(!label)return;
+    const page=document.getElementById('cv-page');
+    const summarized=page.querySelectorAll('.is-minimized,.is-micro,.overflow-indicator').length;
+    const overflow=[...page.querySelectorAll('.cv-section')].some(el=>window.cvSectionContentHeight(el)>el.clientHeight+2);
+    label.hidden=!summarized&&!overflow;
+    label.textContent=overflow?'Hay secciones que necesitan más espacio. Ajusta la distribución antes de exportar.':
+        summarized?('Se han resumido '+summarized+(summarized===1?' elemento':' elementos')+' para encajar. No se eliminan datos.'):'';
+}
+document.addEventListener('cv-refreshed',updateLayoutFitFeedback);
 
 window.setDebugLevel = function (level) {
     document.querySelectorAll('.debug-toggle-btn').forEach(b => {
@@ -228,34 +275,30 @@ window.saveGeneralSettings = function () {
 /* ==========================================
    MODAL 2: ESTRUCTURA (CON TABS DE ZONAS EN PARALELO)
    ========================================== */
-window.activeStructureZone = 'sidebar';
+window.activeStructureZone = null;
 
 window.setStructureZone = function (zone) {
     window.activeStructureZone = zone;
-    document.getElementById('zone-tab-sidebar')?.classList.toggle('active', zone === 'sidebar');
-    document.getElementById('zone-tab-main')?.classList.toggle('active', zone === 'main');
+    document.querySelectorAll('[data-structure-zone]').forEach(button=>{
+        button.classList.toggle('active',button.dataset.structureZone===zone);
+        button.setAttribute('aria-pressed',String(button.dataset.structureZone===zone));
+    });
     renderStructureList();
 };
 
 function openStructureModal() {
     window.CVDocuments?.showCV();
-    window.activeStructureZone = 'sidebar'; // Default to sidebar
+    const plan=window.CVLayouts.resolveLayout(window.CVConfig);
+    if(!plan.areaNames.includes(window.activeStructureZone))window.activeStructureZone=plan.areaNames[0];
     const html = `
         <div class="modal-header">
-            <h2>Estructura de Secciones</h2>
+            <h2>Estructura</h2>
             <button class="btn-close" onclick="closeModal()">×</button>
         </div>
-        <p class="modal-desc-text">Activa, desactiva y reorganiza las secciones en las dos columnas principales de tu diseño.</p>
-
+        <p class="modal-desc-text">${plan.variant.name} · Orden, zona y peso de cada sección.</p>
         <div class="structure-zone-selector">
-            <button class="zone-tab-btn active" onclick="setStructureZone('sidebar')" id="zone-tab-sidebar">
-                <span>Columna Lateral (Sidebar)</span>
-            </button>
-            <button class="zone-tab-btn" onclick="setStructureZone('main')" id="zone-tab-main">
-                <span>Columna Principal (Main)</span>
-            </button>
+            ${plan.areas.map(zone=>`<button type="button" class="zone-tab-btn ${zone.id===window.activeStructureZone?'active':''}" data-structure-zone="${zone.id}" aria-pressed="${zone.id===window.activeStructureZone}">${zone.label}</button>`).join('')}
         </div>
-
         <div class="structure-column-content">
             <div id="structure-sections-list" class="structure-area-list"></div>
         </div>
@@ -266,6 +309,7 @@ function openStructureModal() {
         modalEl.classList.remove('modal-wide');
         modalEl.classList.add('modal-medium');
     }
+    document.querySelectorAll('[data-structure-zone]').forEach(button=>button.onclick=()=>window.setStructureZone(button.dataset.structureZone));
     renderStructureList();
 }
 
@@ -276,11 +320,11 @@ function renderStructureList() {
     listContainer.innerHTML = '';
 
     const config = window.CVConfig;
-    const activeZone = window.activeStructureZone || 'sidebar';
-    const zoneSecs = config.sections.filter(s => s.area === activeZone);
+    const plan=window.CVLayouts.resolveLayout(config);
+    const activeZone = window.activeStructureZone || plan.areaNames[0];
+    const zoneSecs = plan.sections.filter(e=>e.area===activeZone).map(e=>e.section);
 
     function buildItem(sec) {
-        const globalIndex = config.sections.indexOf(sec);
         const areaIndex = zoneSecs.indexOf(sec);
 
         const item = document.createElement('div');
@@ -368,8 +412,7 @@ function renderStructureList() {
         const updateWeightFromUI = (newVal) => {
             sec.weight = newVal;
             saveConfig();
-            // Refrescar el CV en vivo además de la lista
-            window.refreshCV();
+
         };
 
         weightSelect.onchange = () => {
@@ -432,10 +475,7 @@ function renderStructureList() {
         btnUp.disabled = areaIndex === 0;
         btnUp.onclick = () => {
             if (areaIndex > 0) {
-                const prevInArea = zoneSecs[areaIndex - 1];
-                const prevGlobal = config.sections.indexOf(prevInArea);
-                config.sections.splice(globalIndex, 1);
-                config.sections.splice(prevGlobal, 0, sec);
+                window.CVLayouts.reorderSection(config,sec.id,-1);
                 saveConfig();
                 renderStructureList();
             }
@@ -448,9 +488,7 @@ function renderStructureList() {
         btnDown.disabled = areaIndex === zoneSecs.length - 1;
         btnDown.onclick = () => {
             if (areaIndex < zoneSecs.length - 1) {
-                const nextInArea = zoneSecs[areaIndex + 1];
-                const nextGlobal = config.sections.indexOf(nextInArea);
-                config.sections.splice(nextGlobal + 1, 0, config.sections.splice(globalIndex, 1)[0]);
+                window.CVLayouts.reorderSection(config,sec.id,1);
                 saveConfig();
                 renderStructureList();
             }
@@ -463,10 +501,20 @@ function renderStructureList() {
         item.appendChild(name);
         item.appendChild(weightContainer);
         item.appendChild(controls);
+        if(plan.areas.length>1){
+            const row=document.createElement('label');row.className='struct-zone-row';
+            const title=document.createElement('span');title.textContent='Ubicación';
+            const select=document.createElement('select');select.className='struct-area-select';select.setAttribute('aria-label','Ubicación de '+name.textContent);
+            plan.areas.forEach(zone=>{const option=document.createElement('option');option.value=zone.id;option.textContent=zone.label;select.append(option);});
+            select.value=activeZone;
+            select.onchange=()=>{window.CVLayouts.moveSection(config,sec.id,select.value);saveConfig();window.setStructureZone(select.value);};
+            row.append(title,select);item.append(row);
+        }
         return item;
     }
 
     zoneSecs.forEach(sec => listContainer.appendChild(buildItem(sec)));
+    if(!zoneSecs.length){const empty=document.createElement('p');empty.className='modal-help-text';empty.textContent='Esta zona está vacía. Mueve aquí secciones desde otra zona.';listContainer.append(empty);}
 }
 
 function saveConfig() {
@@ -902,13 +950,13 @@ function changeSectionComponent(sectionId) {
         ];
 
     } else {
-        const currentMode = sec.mode || 'detailed';
+        const currentMode = sec.mode === 'compact' ? 'compact' : 'detailed';
 
         options = [
             {
                 id: 'detailed',
-                name: 'Estructura Detallada Clásica',
-                desc: 'Disposición corporativa clásica con descripciones completas, viñetas detalladas y fechas alineadas.',
+                name: 'Estándar',
+                desc: 'Presentación habitual de esta sección, con sus ajustes de espacio.',
                 previewHtml: `
                     <div class="component-preview-visual detailed-preview">
                         <div class="preview-line title"></div>
@@ -922,9 +970,9 @@ function changeSectionComponent(sectionId) {
                 }
             },
             {
-                id: 'visual',
-                name: 'Diseño Compacto / Visual',
-                desc: 'Estructura orientada al impacto visual que agrupa elementos con mayor densidad y optimiza el aire de página.',
+                id: 'compact',
+                name: 'Compacto',
+                desc: 'Reduce márgenes y tamaños de esta sección para aprovechar más espacio.',
                 previewHtml: `
                     <div class="component-preview-visual visual-preview">
                         <div class="preview-line title" style="width: 45%;"></div>
@@ -935,9 +983,9 @@ function changeSectionComponent(sectionId) {
                         </div>
                     </div>
                 `,
-                active: currentMode === 'visual',
+                active: currentMode === 'compact',
                 apply: () => {
-                    sec.mode = 'visual';
+                    sec.mode = 'compact';
                 }
             }
         ];
