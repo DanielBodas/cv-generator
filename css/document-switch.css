@@ -32,9 +32,14 @@
     .cv-document-thumb{top:2px;bottom:2px;left:2px;width:calc((100% - 4px)/2);}
     .cv-document-switch button{min-height:30px;font-size:12px;gap:3px;padding:3px 4px;}
     .cv-document-switch button svg{width:13px;height:13px;}
-    #cv-tools{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:3px;width:min(100%,440px);padding:4px;}
+    .cv-tool-shell{display:flex;align-items:stretch;gap:3px;width:min(100%,340px);padding:4px;min-width:0;margin:5px auto 0;}
+    #cv-tools{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));flex:1;min-width:0;gap:3px;}
+    .cv-tool-shell .cv-dock-toggle{width:36px;border-left:1px solid #e3e9f0;border-radius:0 6px 6px 0;}
+    .cv-tools-hidden .cv-tool-shell{width:auto;margin-top:3px;padding:0 7px;border-radius:20px;box-shadow:none;}
+    .cv-tools-hidden .cv-tool-shell .cv-dock-toggle{width:auto;min-height:26px;border:0;gap:6px;padding:3px 6px;}
+    .cv-tools-hidden .cv-dock-toggle span{display:inline;font-size:10px;}
+    .cv-tools-hidden .cv-dock-toggle svg{transform:rotate(180deg);}
     #cv-tools[hidden]{display:none!important;}
-    #cv-tools .dock-divider{display:none;}
     #cv-tools .dock-btn{width:100%;max-width:none;min-height:44px;min-width:0;padding:4px 1px;gap:4px;}
     #cv-tools .dock-label{font-size:10px;letter-spacing:-.15px;}
 }
@@ -42,8 +47,6 @@
     .cv-app-header .cv-brand-mark{display:none;}
     .cv-app-header .cv-brand .cv-dev-label{font-size:9px;overflow:hidden;text-overflow:ellipsis;}
     .cv-app-header .cv-account{width:32px;min-width:32px;min-height:34px;padding:5px;}
-    #cv-cloud-status.cv-sync{position:relative;inset:auto;flex:none;justify-content:center;min-width:20px;width:20px;min-height:34px;padding:3px;border-radius:8px;}
-    #cv-cloud-status-text{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;}
     .cv-document-switch{width:100px;}
     .cv-document-switch button svg{display:none;}
 }
@@ -51,9 +54,53 @@
     .cv-app-header{gap:4px;padding-inline:max(6px,env(safe-area-inset-left)) max(6px,env(safe-area-inset-right));}
     .cv-app-header .cv-account{width:30px;min-width:30px;padding:4px;}
     .cv-app-header .cv-app-actions{gap:2px;}
-    #cv-cloud-status.cv-sync{width:18px;min-width:18px;}
     .cv-document-switch{width:86px;}
     .cv-document-switch button{font-size:11px;padding-inline:2px;}
-    #cv-tools .dock-label{font-size:8.5px;}
+    #cv-tools .dock-label{font-size:10px;}
 }
 @media(prefers-reduced-motion:reduce){.cv-document-thumb{transition:none!important;}}
+
+
+/* Navigation is separate from document actions. Keep just three editing tools. */
+@media screen {
+    #cv-tools[hidden]{display:none!important;}
+    .cv-dock-toggle{display:flex;align-items:center;justify-content:center;flex:none;border:0;background:transparent;color:#73859a;cursor:pointer;border-radius:7px;min-width:28px;min-height:32px;font:600 11px Inter,sans-serif;touch-action:manipulation;}
+    .cv-dock-toggle:hover,.cv-dock-toggle:focus-visible{background:#edf3fa;color:#245b96;}
+    .cv-dock-toggle span{display:none;}
+    .cv-dock-toggle svg{flex:none;transition:transform .16s;}
+    #cv-zoom-fit.is-fit{color:#7b8998;}
+    #btn-print{background:#eef4fc;border-color:#dbe7f6;color:#245b96;}
+    #cv-account{position:relative;}
+    #cv-account .cv-account-sync{display:block;position:absolute;top:3px;right:3px;width:9px;height:9px;border:1.5px solid white;border-radius:50%;background:#aab5c2;pointer-events:none;}
+    #cv-account[data-sync=saved] .cv-account-sync,.cv-save-row[data-sync=saved] .cv-save-indicator{background:#23986b;}
+    #cv-account[data-sync=saving] .cv-account-sync,.cv-save-row[data-sync=saving] .cv-save-indicator{background:#d39a3c;}
+    #cv-account[data-sync=error] .cv-account-sync,.cv-save-row[data-sync=error] .cv-save-indicator{background:#b64149;}
+    #cv-account[data-sync=error]{border-color:#e4a0a5;color:#a73540;}
+    .cv-save-row{display:flex;align-items:center;gap:7px;margin-top:10px;padding-top:10px;border-top:1px solid #e2e8f0;color:#62768b;font:600 11px/1.35 Inter,sans-serif;flex-wrap:wrap;}
+    .cv-save-indicator{width:8px;height:8px;border-radius:50%;background:#aab5c2;flex:none;}
+    .cv-save-row[data-sync=error]{color:#a73540;}
+    .cv-retry{border:1px solid #dfe5ec;background:white;color:#245b96;border-radius:6px;padding:6px 8px;cursor:pointer;font:600 11px Inter,sans-serif;}
+    .cv-retry[hidden]{display:none;}
+    .cv-account-links{display:grid;gap:7px;margin:12px 0;}
+    .cv-account-link{display:grid;grid-template-columns:32px minmax(0,1fr) auto;align-items:center;gap:10px;width:100%;padding:11px 9px;border:1px solid #e0e6ee;border-radius:9px;background:#fff;color:#294a69;text-align:left;cursor:pointer;}
+    .cv-account-link:hover{background:#f1f6fc;}
+    .cv-account-link svg{width:30px;height:30px;padding:6px;box-sizing:border-box;border-radius:8px;background:#eef3f9;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;}
+    .cv-account-link strong,.cv-account-link small{display:block;white-space:normal;}
+    .cv-account-link strong{font:650 13px/1.4 Inter,sans-serif;}
+    .cv-account-link small{font:400 11px/1.4 Inter,sans-serif;color:#677b90;}
+    .cv-account-link i{font:600 18px Inter,sans-serif;color:#7890a6;}
+}
+@media screen and (min-width:1024px) {
+    .cv-tool-shell{padding:10px 8px;gap:6px;min-width:0;}
+    #cv-tools{display:flex;flex-direction:column;gap:4px;min-width:0;width:100%;}
+    .cv-tool-shell .cv-dock-toggle{order:-1;align-self:flex-end;height:30px;width:30px;min-height:30px;}
+    .cv-tool-shell .cv-dock-toggle svg{transform:rotate(90deg);}
+    .cv-tools-hidden .cv-tool-shell{padding:6px 1px;align-items:center;}
+    .cv-tools-hidden .cv-tool-shell .cv-dock-toggle{align-self:center;}
+    .cv-tools-hidden .cv-tool-shell .cv-dock-toggle svg{transform:rotate(-90deg);}
+}
+@media screen and (max-width:1023px){
+    #cv-tools .dock-btn .dock-label{font-size:11px;}
+    .cv-app-header #cv-account .cv-account-sync{display:block;}
+}
+@media(prefers-reduced-motion:reduce){.cv-dock-toggle svg{transition:none!important;}}

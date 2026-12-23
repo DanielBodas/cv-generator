@@ -48,26 +48,15 @@
             </button>
         </div>
         <div class="cv-app-actions">
-            <div class="cv-zoom-control">
-            <button type="button" class="cv-account cv-zoom-menu-toggle" id="cv-zoom-menu" aria-controls="cv-zoom-tools" aria-expanded="false" aria-label="Zoom del CV" title="Zoom del CV">
-                <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4m-9.5-12v5m-2.5-2.5h5"/></svg>
+            <button type="button" class="cv-account cv-fit-control" id="cv-zoom-fit" aria-label="Encajar documento" title="Encajar documento"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3H3v6m12-6h6v6m0 6v6h-6m-6 0H3v-6"/><rect x="8" y="6" width="8" height="12" rx="1"/></svg><span>Encajar</span></button>
+            <button type="button" onclick="window.CVCloud.printCV()" id="btn-print" title="Guardar como PDF" aria-label="Guardar como PDF" class="cv-account cv-pdf-control">
+                <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M13 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-9zM13 3v7h7M12 12v5m-3-3 3 3 3-3"/></svg><span>PDF</span>
             </button>
-            <div class="cv-zoom-tools hide-on-print" id="cv-zoom-tools" role="group" aria-label="Zoom del documento">
-                <button type="button" id="cv-zoom-out" aria-label="Alejar CV" title="Alejar CV"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 12h14"/></svg></button>
-                <output id="cv-zoom-value" aria-live="polite" aria-label="Nivel de zoom">100%</output>
-                <button type="button" id="cv-zoom-in" aria-label="Acercar CV" title="Acercar CV"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 12h14m-7-7v14"/></svg></button>
-                <button type="button" id="cv-zoom-fit" aria-label="Encajar CV completo" title="Encajar CV completo"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3H3v6m12-6h6v6m0 6v6h-6m-6 0H3v-6"/><rect x="8" y="6" width="8" height="12" rx="1"/></svg><span>Encajar</span></button>
-            </div>
-            </div>
-            <button id="cv-cloud-status" type="button" class="cv-sync" aria-live="polite"><span class="cv-sync-dot"></span><span id="cv-cloud-status-text">Conectando…</span></button>
             <button type="button" id="cv-overflow" class="cv-account cv-fit-warning" hidden title="Revisar espacio del CV" aria-label="Revisar espacio del CV" onclick="window.CVCloud.showFit()">
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10.3 4a2 2 0 0 1 3.4 0l8 14a2 2 0 0 1-1.7 3H4a2 2 0 0 1-1.7-3l8-14Z"/><path d="M12 9v4m0 4h.01"/></svg>
             </button>
-            <button id="cv-dock-toggle" type="button" class="cv-account cv-view-toggle" aria-controls="cv-tools" aria-expanded="true" aria-label="Ocultar herramientas" title="Ocultar herramientas">
-                <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 15h18m-9-5 3 3m-3-3-3 3"/></svg><span>Ocultar</span>
-            </button>
-            <button id="cv-account" type="button" class="cv-account" aria-label="Cuenta y accesos" title="Cuenta y accesos" onclick="window.CVCloud.showAccount()">
-                <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="8" r="3"/><path d="M4 20v-1a8 8 0 0 1 16 0v1"/></svg><span>Cuenta</span>
+            <button id="cv-account" type="button" class="cv-account" aria-label="Cuenta" title="Cuenta" onclick="window.CVCloud.showAccount()">
+                <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="8" r="3"/><path d="M4 20v-1a8 8 0 0 1 16 0v1"/></svg><span>Cuenta</span><span class="cv-account-sync" aria-hidden="true"></span>
             </button>
         </div>
     </header>
@@ -91,8 +80,8 @@
                 <main id="cv-letter-page" class="page-a4 cv-letter-page" hidden aria-label="Carta de presentación"></main>
             </div></div></div>
             <!-- Botones Flotantes (Menú Unificado) FUERA del A4 -->
-            <div id="cv-tools" class="floating-actions-menu hide-on-print" role="navigation" aria-label="Herramientas de edición">
-                <div class="cv-rail-heading" aria-hidden="true">Edición</div>
+            <div class="cv-tool-shell floating-actions-menu hide-on-print">
+              <div id="cv-tools" role="navigation" aria-label="Herramientas de edición">
                 <button id="btn-general-settings" title="Diseño" aria-label="Diseño" class="dock-btn">
                     <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none"
                         stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -112,32 +101,13 @@
                     </svg><span class="dock-label">Estructura</span>
                 </button>
                 <button id="btn-content" title="Contenido" aria-label="Contenido" class="dock-btn" onclick="window.CVCloud.showContent()"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 6H5a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-8"/><path d="m15 4 5 5M10 15l4-1 7-7-4-4-7 7-1 5Z"/></svg><span class="dock-label">Contenido</span></button>
-                <div class="dock-divider"></div>
-
-                <!-- Historial en la nube: mismo patrón de botones del dock -->
-                <button id="btn-history" title="Historial de versiones" aria-label="Historial de versiones" class="dock-btn" onclick="window.CVCloud.showHistory()">
-                    <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 1 3 6.7M3 12V6m0 6h6"/><path d="M12 7v5l3 2"/></svg><span class="dock-label">Versiones</span>
-                </button>
-                <!-- Backups / Exportar -->
-                <button id="btn-backups" title="Guardar / Cargar JSON" class="dock-btn">
-                    <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none"
-                        stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                        <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path>
-                        <polyline points="17 21 17 13 7 13 7 21"></polyline>
-                        <polyline points="7 3 7 8 15 8"></polyline>
-                    </svg><span class="dock-label">Archivo</span>
-                </button>
-                <input type="file" id="import-config-file" style="display: none;" accept=".json">
-
-                <button onclick="window.CVCloud.printCV()" id="btn-print" title="Guardar como PDF (Ctrl+P)" class="dock-btn">
-                    <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none"
-                        stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                        <polyline points="6 9 6 2 18 2 18 9"></polyline>
-                        <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path>
-                        <rect x="6" y="14" width="12" height="8"></rect>
-                    </svg><span class="dock-label">PDF</span>
-                </button>
+              </div>
+              <button id="cv-dock-toggle" type="button" class="cv-dock-toggle" aria-controls="cv-tools" aria-expanded="true" aria-label="Ocultar herramientas" title="Ocultar herramientas">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+                <span>Ocultar herramientas</span>
+              </button>
             </div>
+            <input type="file" id="import-config-file" style="display:none" accept=".json">
 
 
         </div>

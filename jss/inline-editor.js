@@ -2,7 +2,6 @@ document.addEventListener('DOMContentLoaded', () => {
     // Bindear botones del Dock (estáticos en el HTML, se bindean una sola vez)
     document.getElementById('btn-general-settings')?.addEventListener('click', () => openGeneralSettingsModal());
     document.getElementById('btn-structure')?.addEventListener('click', () => window.CVDocuments?.isLetter()?window.CVDocuments.showLetterPanel('recipient','btn-structure'):openStructureModal());
-    document.getElementById('btn-backups')?.addEventListener('click', openBackupsModal);
 
     // EVENT DELEGATION para toolbar inline (evita duplicados en cada re-render)
     // Un solo listener en el document captura todos los clics en botones de toolbar
@@ -83,7 +82,7 @@ window.addEventListener('orientationchange',()=>{panelBaseline=0;setTimeout(sync
 document.addEventListener('focusin',()=>requestAnimationFrame(syncPanelViewport));
 document.addEventListener('focusout',()=>requestAnimationFrame(syncPanelViewport));
 function setBackgroundInert(inert){
-    for(const node of document.querySelectorAll('.cv-app-header,.cv-stage,#cv-tools'))node.inert=inert;
+    for(const node of document.querySelectorAll('.cv-app-header,.cv-stage,.cv-tool-shell'))node.inert=inert;
 }
 function updatePanelMode() {
     const modal = document.getElementById('general-settings-modal');
@@ -104,7 +103,7 @@ desktopEditor.addEventListener('change', updatePanelMode);
 function setActiveEditorPanel(panel) {
     document.querySelectorAll('#cv-tools .dock-btn').forEach(button => {
         button.classList.toggle('is-active', button.id === panel);
-        if (button.id !== 'btn-print') button.setAttribute('aria-pressed',String(button.id === panel));
+        button.setAttribute('aria-pressed',String(button.id === panel));
     });
 }
 function revealEditorCard(card){
@@ -624,7 +623,7 @@ function openBackupsModal() {
             </div>
         </div>
     `;
-    showModal(html, 'btn-backups');
+    showModal(html, '', {back:window.CVCloud.showAccount,backLabel:'Volver a cuenta'});
 }
 
 window.exportBackup = function () {

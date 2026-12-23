@@ -36,7 +36,7 @@
     #general-settings-modal .form-group-row {min-width:0;gap:6px;padding:9px;background:var(--ed-subtle);border-color:var(--ed-line);min-height:51px;}
     #general-settings-modal .form-group-row label{font-size:13px;color:var(--ed-text);overflow-wrap:anywhere;}
     #general-settings-modal .color-picker-wrapper {flex:0 0 31px;width:31px;height:31px;}
-    #general-settings-modal .cv-content-panel #cv-content-list,#general-settings-modal .cv-account-panel .cv-access-list{max-height:none;overflow:visible;}
+    #general-settings-modal .cv-content-panel #cv-content-list{max-height:none;overflow:visible;}
     #general-settings-modal .cv-content-group {margin-bottom:14px;}
     #general-settings-modal .cv-content-row {min-height:44px;background:white;padding:10px 12px;border-radius:9px;margin-bottom:5px;}
     #general-settings-modal .cv-content-row>span:first-child{flex:1;}

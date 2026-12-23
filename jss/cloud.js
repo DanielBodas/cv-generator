@@ -6,10 +6,17 @@
     const workspaceURL=(id=profile.id)=>'/api/workspace?profile='+encodeURIComponent(id);
     const versionsURL=()=>'/api/versions?profile='+encodeURIComponent(profile.id);
     const updateProfileLabel=()=>{const el=document.getElementById('cv-profile-name');if(el){el.textContent=profile.name;el.title=profile.name;}};
-    const status = (message, error = false) => {
-        const el = document.getElementById('cv-cloud-status');
-        if (el) {const label=document.getElementById('cv-cloud-status-text');if(label) label.textContent=message==='Guardado en la nube'?'Guardado':message==='Sin sincronizar · pulsa para reintentar'?'Sin sincronizar':message==='Conflicto · exporta tu borrador'?'Conflicto':message;el.title=message;el.classList.toggle('cv-cloud-error',error);el.toggleAttribute('data-saving',message==='Guardando…');}
-    };
+    let syncMessage='Conectando…',syncError=false;
+    function renderSync(){
+        const el=document.getElementById('cv-account');
+        const state=syncError?'error':syncMessage==='Guardando…'?'saving':syncMessage==='Conectando…'?'connecting':'saved';
+        if(el){el.dataset.sync=state;el.title='Cuenta · '+syncMessage;el.setAttribute('aria-label','Cuenta · '+syncMessage);}
+        const row=document.getElementById('cv-account-sync-text');
+        if(row){row.textContent=syncMessage;row.parentElement.dataset.sync=state;}
+        const retry=document.getElementById('cv-sync-retry');
+        if(retry)retry.hidden=!(pending&&!blocked&&syncError);
+    }
+    const status=(message,error=false)=>{syncMessage=message;syncError=error;renderSync();};
     async function request(url, options = {}) {
         const response = await fetch(url, {cache:'no-store', ...options, headers:{'Content-Type':'application/json', ...(options.headers || {})}});
         let result; try { result = await response.json(); } catch { result = {}; }
@@ -104,7 +111,7 @@
     async function showHistory(){
         if(!authenticated)return;
         const html=`<div class="modal-header"><h2>Historial de versiones</h2><button class="btn-close" onclick="closeModal()">×</button></div><div class="modal-body cv-history"><p class="modal-desc-text">El historial pertenece al perfil activo. Guarda una versión del CV y su carta cuando quieras conservar el contenido y diseño de hoy.</p><form id="cv-save-version"><label for="cv-version-name">Nombre de la versión</label><div class="cv-history-row"><input id="cv-version-name" placeholder="Ej. Diciembre 2026" maxlength="100" required><button class="modal-btn" type="submit">Guardar</button></div></form><div id="cv-history-message" role="status"></div><p class="modal-section-label">Versiones guardadas</p><div id="cv-versions-list">Cargando…</div></div>`;
-        showModal(html, 'btn-history');
+        showModal(html, '', {back:showAccount,backLabel:'Volver a cuenta'});
         const list=document.getElementById('cv-versions-list'),message=document.getElementById('cv-history-message');
         const load=async()=>{try{const result=await request(versionsURL());list.replaceChildren();if(!result.versions.length)list.textContent='Todavía no hay versiones.';for(const entry of result.versions){const row=document.createElement('div');row.className='cv-version';const info=document.createElement('div');const name=document.createElement('strong');name.textContent=entry.name;const date=document.createElement('small');date.textContent=new Date(entry.createdAt).toLocaleString('es-ES');info.append(name,date);const btn=document.createElement('button');btn.className='cv-version-restore';btn.textContent='Restaurar';btn.onclick=async()=>{if(!confirm('¿Restaurar esta versión? Se guardará una copia del borrador actual.'))return;btn.disabled=true;try{await restore(entry._id);closeModal();}catch(e){message.textContent=e.message;btn.disabled=false;}};row.append(info,btn);list.append(row);}}catch(e){list.textContent=e.message;}};
         document.getElementById('cv-save-version').onsubmit=async e=>{e.preventDefault();const input=document.getElementById('cv-version-name'),btn=e.target.querySelector('button');btn.disabled=true;try{await saveVersion(input.value);input.value='';message.textContent='Versión guardada.';await load();}catch(e){message.textContent=e.message;}finally{btn.disabled=false;}};
@@ -177,23 +184,34 @@
         if(item.id===profile.id){revision=r.profile.revision;await switchProfile('original');}
         return r.profile;
     }
-    async function showAccount(){
+    function showAccount(){
         if(!authenticated)return;
-        showModal(`<div class="modal-header"><h2>Cuenta y accesos</h2><button class="btn-close" onclick="closeModal()">×</button></div><div class="modal-body cv-account-panel"><div class="cv-account-card"><strong id="cv-account-type">Sesión privada</strong><span id="cv-account-description"></span></div><div id="cv-install-account" class="cv-install-slot" data-cv-install-slot hidden></div><p class="modal-section-label">Actividad de acceso</p><p class="modal-desc-text">Últimos 100 inicios y cierres de sesión. El código de acceso no identifica personalmente a quien lo introduce.</p><div id="cv-access-list" class="cv-access-list" aria-live="polite">Cargando…</div><div id="cv-account-message" role="status" class="cv-cloud-error"></div><button id="cv-logout" class="modal-btn-action danger-action">Cerrar sesión</button></div>`);
+        showModal(`<div class="modal-header"><h2>Cuenta</h2><button class="btn-close" onclick="closeModal()">×</button></div>
+        <div class="modal-body cv-account-panel">
+            <div class="cv-account-card"><strong id="cv-account-type">Sesión privada</strong><span id="cv-account-description"></span>
+                <div class="cv-save-row" data-sync="connecting"><span class="cv-save-indicator" aria-hidden="true"></span><span id="cv-account-sync-text" role="status"></span><button type="button" id="cv-sync-retry" class="cv-retry" hidden>Reintentar</button></div>
+            </div>
+            <div class="cv-account-links">
+                <button type="button" id="btn-history" class="cv-account-link"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 1 3 6.7M3 12V6m0 6h6M12 7v5l3 2"/></svg><span><strong>Versiones</strong><small>Guardar o restaurar este perfil</small></span><i aria-hidden="true">›</i></button>
+                <button type="button" id="btn-backups" class="cv-account-link"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 9h18m-12 5h6M7 3h10"/></svg><span><strong>Archivo</strong><small>Importar o exportar una copia JSON</small></span><i aria-hidden="true">›</i></button>
+            </div>
+            <div id="cv-install-account" class="cv-install-slot" data-cv-install-slot hidden></div>
+            <div id="cv-account-message" role="status" class="cv-cloud-error"></div>
+            <button id="cv-logout" class="modal-btn-action danger-action">Cerrar sesión</button>
+        </div>`);
         window.CVInstall?.renderAll();
-        document.getElementById('cv-account-type').textContent=identity?.method==='google'?'Cuenta Google verificada':'Acceso mediante código';
-        document.getElementById('cv-account-description').textContent=identity?.verifiedEmail||'Identidad personal no verificada en esta modalidad.';
-        const list=document.getElementById('cv-access-list'),message=document.getElementById('cv-account-message');
+        document.getElementById('cv-account-type').textContent=identity?.method==='google'?'Cuenta Google':'Acceso mediante código';
+        document.getElementById('cv-account-description').textContent=identity?.verifiedEmail||'Sesión privada';
+        document.getElementById('btn-history').onclick=showHistory;
+        document.getElementById('btn-backups').onclick=()=>openBackupsModal();
+        document.getElementById('cv-sync-retry').onclick=()=>flush().catch(()=>{});
+        const message=document.getElementById('cv-account-message');
         document.getElementById('cv-logout').onclick=async()=>{try{await flush();await request('/api/session',{method:'DELETE'});location.reload();}catch(e){message.textContent=e.message;}};
-        try{const result=await request('/api/access-logs');list.replaceChildren();if(!result.logs.length)list.textContent='No hay accesos registrados todavía.';
-            const fmt=new Intl.DateTimeFormat('es-ES',{dateStyle:'medium',timeStyle:'short',timeZone:'Europe/Madrid'});
-            for(const log of result.logs){const row=document.createElement('div');row.className='cv-access-event';const name=document.createElement('strong');name.textContent=log.event==='logout'?'Sesión cerrada':'Inicio de sesión';const method=document.createElement('span');method.className='cv-event-method';method.textContent=(log.method==='google'?'Google':'Código')+(log.environment==='preview'?' · Dev':log.environment==='production'?' · Prod':'');const device=document.createElement('small');device.textContent=[log.verifiedEmail,log.device?.os,log.device?.browser].filter(Boolean).join(' · ')||'Sin datos de dispositivo';const time=document.createElement('span');time.className='cv-event-time';try{time.textContent=fmt.format(new Date(log.timestamp));}catch{time.textContent='Fecha no disponible';}row.append(name,method,device,time);list.append(row);}
-        }catch(e){list.textContent=e.message;}
+        renderSync();
     }
     document.addEventListener('cv-refreshed',()=>setTimeout(checkFit,100));
     document.addEventListener('cv-loaded',()=>{setTimeout(checkFit,100);if(matchMedia('(min-width: 1024px)').matches)showContent();});
     window.addEventListener('resize',()=>setTimeout(checkFit,100));
-    document.addEventListener('DOMContentLoaded',()=>{document.getElementById('cv-cloud-status').addEventListener('click',()=>{if(pending&&!blocked)flush().catch(()=>{});});});
     window.addEventListener('beforeunload',event=>{if(pending||inFlight){event.preventDefault();event.returnValue='';}});
     window.CVCloud={open,ready,showStartupError,queueSave,flush,showHistory,showAccount,showFit,showContent,printCV,restore,importDraft,listProfiles,getProfile,getLetter,setLetter,switchProfile,createProfile,updateProfile,archiveProfile,checkFit,isAuthenticated:()=>authenticated,isDevelopment:()=>environment==='preview'};
 })();

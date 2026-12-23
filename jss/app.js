@@ -502,14 +502,11 @@ window.adjustCVScale = function() {
     wrapper.style.left=((aw-layout.w)/2+layout.x)+'px';wrapper.style.top=((ah-layout.h)/2+layout.y)+'px';
     page.style.transform='scale('+layout.scale+')';
     viewport.classList.toggle('is-pannable',layout.maxX>0.5||layout.maxY>0.5);
-    const value=document.getElementById('cv-zoom-value');
-    if(value){const label=Math.round(layout.scale*100)+'%'; if(value.textContent!==label)value.textContent=label;}
-    document.getElementById('cv-zoom-out').disabled=layout.scale<=layout.fit+.001;
-    document.getElementById('cv-zoom-in').disabled=layout.scale>=CV_MAX_ZOOM-.001;
-    document.getElementById('cv-zoom-fit').classList.toggle('is-fit',cvZoom.scale===null&&Math.abs(cvZoom.x)<.5&&Math.abs(cvZoom.y)<.5);
-    const menu=document.getElementById('cv-zoom-menu');
-    menu.classList.toggle('is-zoomed',cvZoom.scale!==null);
-    menu.setAttribute('aria-label','Zoom y desplazamiento del CV');
+    const fitButton=document.getElementById('cv-zoom-fit');
+    const fitted=cvZoom.scale===null&&Math.abs(cvZoom.x)<.5&&Math.abs(cvZoom.y)<.5;
+    fitButton.classList.toggle('is-fit',fitted);
+    fitButton.title=fitted?'Documento encajado':'Encajar documento';
+
 };
 
 function fitCV() {cvZoom.scale=null;cvZoom.x=0;cvZoom.y=0;window.adjustCVScale();}
@@ -531,19 +528,7 @@ function setupCanvasZoom() {
     // Safari can emit native gesture events even when the canvas uses pointer
     // events. Scope suppression to the document, not the rest of the app.
     for(const event of ['gesturestart','gesturechange','gestureend'])viewport.addEventListener(event,e=>e.preventDefault(),{passive:false});
-    const toggle=document.getElementById('cv-zoom-menu'),control=toggle.parentElement;
-    const desktop=window.matchMedia('(min-width:1024px)');
-    const showMenu=open=>{
-        control.classList.toggle('is-open',open&&!desktop.matches);
-        toggle.setAttribute('aria-expanded',String(open&&!desktop.matches));
-    };
-    desktop.addEventListener('change',()=>{showMenu(false);window.adjustCVScale();});
-    toggle.addEventListener('click',()=>showMenu(!control.classList.contains('is-open')));
-    document.addEventListener('pointerdown',event=>{if(!control.contains(event.target))showMenu(false);});
-    document.addEventListener('keydown',event=>{if(event.key==='Escape'&&control.classList.contains('is-open')){showMenu(false);toggle.focus();}});
-    document.getElementById('cv-zoom-in').addEventListener('click',()=>zoomCV(cvZoom.layout.scale*1.25));
-    document.getElementById('cv-zoom-out').addEventListener('click',()=>zoomCV(cvZoom.layout.scale/1.25));
-    document.getElementById('cv-zoom-fit').addEventListener('click',()=>{fitCV();showMenu(false);});
+    document.getElementById('cv-zoom-fit').addEventListener('click',fitCV);
     viewport.addEventListener('wheel',event=>{
         if(!cvZoom.layout||event.target.closest('button,input,select,textarea'))return;
         event.preventDefault();
@@ -625,7 +610,7 @@ document.addEventListener('DOMContentLoaded',()=>{
         toggle.setAttribute('aria-expanded',String(!hidden));
         toggle.setAttribute('aria-label',hidden?'Mostrar herramientas':'Ocultar herramientas');
         toggle.title=toggle.getAttribute('aria-label');
-        toggle.querySelector('span').textContent=hidden?'Herramientas':'Ocultar';
+        toggle.querySelector('span').textContent=hidden?'Mostrar herramientas':'Ocultar herramientas';
         window.adjustCVScale();
     });
     setupCanvasZoom();
