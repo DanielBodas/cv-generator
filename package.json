@@ -1,17 +1,23 @@
 {
-    "name": "cv-generator",
-    "private": true,
-    "version": "1.0.0",
-    "type": "module",
-    "scripts": {
-        "dev": "vite",
-        "build": "vite build && node copy-assets.js",
-        "preview": "vite preview"
-    },
-    "devDependencies": {
-        "vite": "^5.0.0"
-    },
-    "dependencies": {
-        "playwright": "^1.62.1"
-    }
+  "name": "cv-generator",
+  "private": true,
+  "version": "2.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "test": "node --test test/*.test.js",
+    "preflight": "npm test && npm run build"
+  },
+  "devDependencies": {
+    "vite": "^5.4.0"
+  },
+  "dependencies": {
+    "mongodb": "^6.21.0",
+    "google-auth-library": "^10.5.0"
+  },
+  "engines": {
+    "node": "24.x"
+  }
 }
