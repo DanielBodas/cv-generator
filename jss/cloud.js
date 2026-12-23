@@ -113,13 +113,24 @@
     function showContent(){
         if(!authenticated)return;
         window.CVDocuments?.showCV();
-        showModal(`<div class="modal-header"><h2>Contenido del CV</h2><button class="btn-close" onclick="closeModal()">×</button></div><div class="modal-body cv-content-panel"><p class="modal-desc-text">Edita cualquier sección, aunque no esté visible en la hoja.</p><div id="cv-content-list"></div></div>`, "btn-content");
+        showModal(`<div class="modal-header"><h2>Contenido del CV</h2><button class="btn-close" onclick="closeModal()">×</button></div><div class="modal-body cv-content-panel"><div id="cv-content-list"></div></div><div class="modal-footer cv-panel-footer"><span class="cv-panel-autosave">Guardado automático</span><button type="button" class="modal-btn" onclick="closeModal()">Ver CV</button></div>`, "btn-content");
         const list=document.getElementById('cv-content-list');
-        for(const section of window.CVConfig.sections){
-            const row=document.createElement('button');row.type='button';row.className='cv-content-row';
-            const name=document.createElement('span');name.textContent=sectionNames[section.id]||section.id;
-            const badge=document.createElement('small');badge.textContent=section.disabled?'Oculto':'Editar';badge.className=section.disabled?'cv-content-hidden':'';
-            row.append(name,badge);row.onclick=()=>openDataEditorModal(section.id);list.append(row);
+        const plan=window.CVLayouts.resolveLayout(window.CVConfig);
+        for(const area of plan.areas){
+            const entries=plan.sections.filter(e=>e.area===area.id);
+            if(!entries.length)continue;
+            const group=document.createElement('section');group.className='cv-content-group';
+            const title=document.createElement('div');title.className='cv-editor-section-label';title.textContent=area.label;
+            const count=document.createElement('small');count.textContent=entries.length;title.append(count);group.append(title);
+            for(const {section} of entries){
+                const row=document.createElement('button');row.type='button';row.className='cv-content-row';
+                const name=document.createElement('span');name.textContent=sectionNames[section.id]||section.id;
+                row.append(name);
+                if(section.disabled){const badge=document.createElement('small');badge.textContent='Oculto';badge.className='cv-content-hidden';row.append(badge);}
+                const arrow=document.createElement('span');arrow.className='cv-content-arrow';arrow.textContent='›';arrow.setAttribute('aria-hidden','true');row.append(arrow);
+                row.onclick=()=>openDataEditorModal(section.id);group.append(row);
+            }
+            list.append(group);
         }
     }
     function printCV(){if(window.CVDocuments?.isLetter()&&!String(letter.body||'').trim()){window.CVDocuments.showLetterPanel();return;}if(checkFit()&&!confirm('Hay contenido que podría quedar fuera de A4. ¿Exportar el PDF de todos modos?'))return;window.print();}

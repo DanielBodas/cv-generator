@@ -1,7 +1,7 @@
 document.addEventListener('DOMContentLoaded', () => {
     // Bindear botones del Dock (estáticos en el HTML, se bindean una sola vez)
-    document.getElementById('btn-general-settings')?.addEventListener('click', openGeneralSettingsModal);
-    document.getElementById('btn-structure')?.addEventListener('click', openStructureModal);
+    document.getElementById('btn-general-settings')?.addEventListener('click', () => openGeneralSettingsModal());
+    document.getElementById('btn-structure')?.addEventListener('click', () => openStructureModal());
     document.getElementById('btn-backups')?.addEventListener('click', openBackupsModal);
 
     // EVENT DELEGATION para toolbar inline (evita duplicados en cada re-render)
@@ -63,7 +63,28 @@ function getGenericModal() {
 }
 
 const desktopEditor = window.matchMedia('(min-width: 1024px)');
-let modalTransitionTimer;
+let modalTransitionTimer, panelReturnFocus, panelOpen=false, panelBaseline=0;
+function syncPanelViewport(){
+    const modal=document.getElementById('general-settings-modal');
+    if(!modal||desktopEditor.matches)return;
+    const viewport=window.visualViewport;
+    const height=viewport?.height||innerHeight,focused=modal.contains(document.activeElement)&&document.activeElement?.matches('input:not([type=checkbox]):not([type=range]):not([type=color]),textarea,select');
+    panelBaseline=Math.max(panelBaseline,height);
+    const was=modal.hasAttribute('data-keyboard'),keyboard=Boolean((focused||was)&&panelBaseline-height>120);
+    modal.style.setProperty('--editor-view-height',height+'px');
+    modal.style.setProperty('--editor-view-top',(viewport?.offsetTop||0)+'px');
+    modal.toggleAttribute('data-keyboard',keyboard);
+    if(keyboard&&!was)requestAnimationFrame(()=>document.activeElement?.scrollIntoView({block:'nearest'}));
+}
+window.visualViewport?.addEventListener('resize',syncPanelViewport);
+window.visualViewport?.addEventListener('scroll',syncPanelViewport);
+window.addEventListener('resize',syncPanelViewport);
+window.addEventListener('orientationchange',()=>{panelBaseline=0;setTimeout(syncPanelViewport,200);});
+document.addEventListener('focusin',()=>requestAnimationFrame(syncPanelViewport));
+document.addEventListener('focusout',()=>requestAnimationFrame(syncPanelViewport));
+function setBackgroundInert(inert){
+    for(const node of document.querySelectorAll('.cv-app-header,.cv-stage,#cv-tools'))node.inert=inert;
+}
 function updatePanelMode() {
     const modal = document.getElementById('general-settings-modal');
     if (!modal) return;
@@ -74,6 +95,9 @@ function updatePanelMode() {
         modal.setAttribute('role','dialog');
         modal.setAttribute('aria-modal','true');
     }
+    if(panelOpen)modal.style.display='flex';
+    setBackgroundInert(panelOpen&&!desktopEditor.matches);
+    syncPanelViewport();
 }
 desktopEditor.addEventListener('change', updatePanelMode);
 
@@ -83,57 +107,93 @@ function setActiveEditorPanel(panel) {
         if (button.id !== 'btn-print') button.setAttribute('aria-pressed',String(button.id === panel));
     });
 }
-
-function showModal(contentHtml, panel = '') {
+function revealEditorCard(card){
+    if(!card)return;
+    const scroller=card.closest('.cv-panel-scroll');
+    if(!scroller)return;
+    const viewport=scroller.getBoundingClientRect(),r=card.getBoundingClientRect();
+    if(r.bottom>viewport.bottom||r.top<viewport.top)scroller.scrollTo({top:scroller.scrollTop+r.top-viewport.top-4,behavior:'auto'});
+}
+function editorTabs(tabs,active){
+    return '<nav class="cv-panel-nav" aria-label="Secciones de configuración">'+tabs.map(([id,label])=>
+        '<button type="button" class="cv-panel-tab" data-panel-tab="'+id+'" aria-pressed="'+(id===active)+'">'+label+'</button>').join('')+'</nav>';
+}
+function setEditorTab(id){
+    const modal=document.getElementById('general-settings-modal');
+    if(!modal?.querySelector('[data-panel-tab="'+id+'"]'))return;
+    modal.querySelectorAll('[data-panel-tab]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.panelTab===id)));
+    modal.querySelectorAll('[data-panel-page]').forEach(page=>page.hidden=page.dataset.panelPage!==id);
+    const scroll=modal.querySelector('.cv-panel-scroll');if(scroll)scroll.scrollTop=0;
+}
+function showModal(contentHtml, panel = '', options={}) {
     const { modal, overlay } = getGenericModal();
     clearTimeout(modalTransitionTimer);
-    // Opening an account or warning from focus mode shows the tools again on desktop.
+    if (!panelOpen){panelReturnFocus=document.activeElement;panelBaseline=window.visualViewport?.height||innerHeight;}
+    if(modal.contains(document.activeElement))document.activeElement?.blur();
     if (desktopEditor.matches && document.body.classList.contains('cv-tools-hidden')) {
         document.getElementById('cv-dock-toggle')?.click();
     }
-    modal.className = 'modal hide-on-print';
+    modal.className = 'modal hide-on-print';modal.removeAttribute('data-keyboard');
     modal.innerHTML = contentHtml;
     modal.scrollTop = 0;
-    const heading = modal.querySelector('.modal-header h2');
-    if (heading) {
-        heading.id = 'cv-editor-panel-heading';
-        modal.setAttribute('aria-labelledby',heading.id);
+    const header=modal.querySelector('.modal-header');
+    const heading=header?.querySelector('h2');
+    if(heading){heading.id='cv-editor-panel-heading';modal.setAttribute('aria-labelledby',heading.id);}
+    const close=header?.querySelector('.btn-close');if(close){close.type='button';close.setAttribute('aria-label','Cerrar panel');}
+    if(options.back&&header){
+        const back=document.createElement('button');back.type='button';back.className='cv-panel-back';
+        back.setAttribute('aria-label',options.backLabel||'Volver');back.innerHTML='<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>';
+        back.onclick=options.back;header.prepend(back);
     }
+    // One scroll surface, not nested scrolling boxes. Header/navigation/footer stay fixed.
+    const scroller=document.createElement('div');scroller.className='cv-panel-scroll';
+    const footer=Array.from(modal.children).find(el=>el.classList.contains('modal-footer'));
+    for(const node of [...modal.children]){
+        if(node===header||node===footer||node.classList.contains('cv-panel-nav'))continue;
+        scroller.appendChild(node);
+    }
+    modal.insertBefore(scroller,footer||null);
+    if(options.footer&&!footer){const f=document.createElement('div');f.className='modal-footer cv-panel-footer';f.innerHTML=options.footer;modal.append(f);}
+    modal.querySelectorAll('[data-panel-tab]').forEach(button=>button.onclick=()=>setEditorTab(button.dataset.panelTab));
+    panelOpen=true;
     updatePanelMode();
     setActiveEditorPanel(panel);
     document.body.classList.add('cv-panel-open');
-    overlay.style.display = 'block';
-    modal.style.display = 'block';
-    modalTransitionTimer = setTimeout(() => {
-        overlay.classList.add('show');
-        modal.classList.add('show');
-    }, 10);
+    overlay.style.display='block';
+    modal.style.display='flex';
+    modalTransitionTimer=setTimeout(()=>{overlay.classList.add('show');modal.classList.add('show');},10);
+    if(!desktopEditor.matches&&close)close.focus({preventScroll:true});
 }
 
 window.closeModal = function () {
-    const modal = document.getElementById('general-settings-modal');
-    const overlay = document.querySelector('.modal-overlay');
+    const modal=document.getElementById('general-settings-modal'),overlay=document.querySelector('.modal-overlay');
     clearTimeout(modalTransitionTimer);
-    modal?.classList.remove('show');
-    overlay?.classList.remove('show');
+    if(modal?.contains(document.activeElement))document.activeElement?.blur();
+    modal?.classList.remove('show');overlay?.classList.remove('show');
     setActiveEditorPanel('');
-    const hide = () => {
-        if (modal) modal.style.display = 'none';
-        if (overlay) overlay.style.display = 'none';
+    const hide=()=>{
+        if(modal){modal.style.display='none';modal.removeAttribute('data-keyboard');}if(overlay)overlay.style.display='none';
+        panelOpen=false;setBackgroundInert(false);
         document.body.classList.remove('cv-panel-open');
+        if(!desktopEditor.matches&&panelReturnFocus?.isConnected)panelReturnFocus.focus({preventScroll:true});
     };
-    if (desktopEditor.matches) hide();
-    else modalTransitionTimer = setTimeout(hide, 220);
+    if(desktopEditor.matches)hide();else modalTransitionTimer=setTimeout(hide,160);
 };
-
-document.addEventListener('keydown', event => {
-    if (event.key === 'Escape' && document.body.classList.contains('cv-panel-open')) window.closeModal();
+document.addEventListener('keydown',event=>{
+    if(event.key==='Escape'&&panelOpen)window.closeModal();
+    if(event.key==='Tab'&&panelOpen&&!desktopEditor.matches){
+        const modal=document.getElementById('general-settings-modal');
+        const items=[...modal.querySelectorAll('button:not(:disabled),input:not(:disabled),select:not(:disabled),textarea:not(:disabled),summary,a[href]')].filter(el=>el.getClientRects().length&&!el.closest('[hidden]'));
+        if(!items.length)return;
+        if(event.shiftKey&&document.activeElement===items[0]){event.preventDefault();items.at(-1).focus();}
+        else if(!event.shiftKey&&document.activeElement===items.at(-1)){event.preventDefault();items[0].focus();}
+    }
 });
 
 /* ==========================================
    MODAL 1: AJUSTES GENERALES
    ========================================== */
-function openGeneralSettingsModal() {
+function openGeneralSettingsModal(tab='layout') {
     window.CVDocuments?.showCV();
     const config = window.CVConfig;
     const debugLevel = config.layout?.debugLayout || 0;
@@ -151,45 +211,52 @@ function openGeneralSettingsModal() {
             <h2>Diseño del CV</h2>
             <button class="btn-close" onclick="closeModal()">×</button>
         </div>
-        <div class="modal-body">
-
-            <p class="modal-section-label">Distribución</p>
+        ${editorTabs([['layout','Plantilla'],['size','Medidas'],['style','Estilo']],tab)}
+        <div class="modal-body" data-panel-page="layout" ${tab==='layout'?'':'hidden'}>
+            <div class="cv-editor-section-label">Plantilla</div>
             <div class="cv-layout-gallery">${gallery}</div>
-            <div class="cv-layout-dimensions">${dimensions}</div>
-            <p class="modal-help-text">Se conserva el contenido. Cada diseño recuerda sus posiciones y dimensiones.</p>
             <p id="cv-layout-fit" class="modal-help-text cv-layout-fit" hidden aria-live="polite"></p>
-            <button type="button" class="modal-btn secondary-btn" style="margin:0 0 16px" onclick="openStructureModal()">Organizar secciones</button>
-            <p class="modal-section-label">Colores Corporativos</p>
+            <button type="button" class="cv-editor-link" onclick="openStructureModal(true)"><span><strong>Organizar secciones</strong><small>Posición, orden y espacio</small></span><span aria-hidden="true">›</span></button>
+        </div>
+        <div class="modal-body" data-panel-page="size" ${tab==='size'?'':'hidden'}>
+            <div class="cv-editor-section-label">Tamaño de las zonas</div>
+            <div class="cv-layout-dimensions">${dimensions || '<p class="cv-control-hint">Este diseño utiliza todo el ancho disponible.</p>'}
+                ${dimension('gap','Separación entre secciones',parseFloat(config.layout.sectionGap)||18,4,24)}
+            </div>
+            <p class="cv-control-hint">Las medidas no cambian el tamaño del PDF; ajustan cómo se reparte el espacio.</p>
+        </div>
+        <div class="modal-body" data-panel-page="style" ${tab==='style'?'':'hidden'}>
+            <div class="cv-editor-section-label">Colores</div>
             <div class="form-group-grid">
                 <div class="form-group-row">
-                    <label>Color Principal</label>
+                    <label for="inline-theme-primary">Principal</label>
                     <div class="color-picker-wrapper">
                         <input type="color" id="inline-theme-primary" value="${config.theme.primaryColor || '#1d3557'}">
                     </div>
                 </div>
                 <div class="form-group-row">
-                    <label>Color Sidebar</label>
+                    <label for="inline-theme-sidebar">Lateral</label>
                     <div class="color-picker-wrapper">
                         <input type="color" id="inline-theme-sidebar" value="${config.theme.sidebarColor || '#1d3557'}">
                     </div>
                 </div>
                 <div class="form-group-row">
-                    <label>Color Fondo</label>
+                    <label for="inline-theme-bg">Fondo</label>
                     <div class="color-picker-wrapper">
                         <input type="color" id="inline-theme-bg" value="${config.theme.backgroundColor || '#ffffff'}">
                     </div>
                 </div>
                 <div class="form-group-row">
-                    <label>Color Texto</label>
+                    <label for="inline-theme-text">Texto</label>
                     <div class="color-picker-wrapper">
                         <input type="color" id="inline-theme-text" value="${config.theme.textColor || '#1e293b'}">
                     </div>
                 </div>
             </div>
 
-            <p class="modal-section-label" style="margin-top:24px;">Tipografía</p>
+            <div class="cv-editor-section-label">Tipografía</div>
             <div class="form-group-single">
-                <label>Fuente del currículum</label>
+                <label for="inline-theme-font">Fuente del currículum</label>
                 <select id="inline-theme-font" class="dynamic-select">
                     <option value="'Inter', sans-serif" ${(config.theme.fontFamily || '').includes('Inter') ? 'selected' : ''}>Inter</option>
                     <option value="'Roboto', sans-serif" ${(config.theme.fontFamily || '').includes('Roboto') ? 'selected' : ''}>Roboto</option>
@@ -208,8 +275,8 @@ function openGeneralSettingsModal() {
             </div>
             <p class="modal-help-text">Muestra las cajas de grid, áreas y márgenes. Se restablece automáticamente al recargar la página.</p>
             </details>
-            <button class="modal-btn" onclick="saveGeneralSettings()">Guardar Ajustes</button>
         </div>
+        <div class="modal-footer cv-panel-footer"><span class="cv-panel-autosave">Guardado automático</span><button type="button" class="modal-btn" onclick="closeModal()">Ver CV</button></div>
     `;
     showModal(html, 'btn-general-settings');
     const modal=document.getElementById('general-settings-modal');
@@ -220,14 +287,18 @@ function openGeneralSettingsModal() {
             openGeneralSettingsModal();
         }
     }));
-    for(const key of ['width','topHeight']){
+    const themes={primary:'primaryColor',sidebar:'sidebarColor',bg:'backgroundColor',text:'textColor',font:'fontFamily'};
+    for(const [id,key] of Object.entries(themes)){
+        const control=document.getElementById('inline-theme-'+id);
+        control.addEventListener('change',()=>{config.theme[key]=control.value;saveConfig();});
+    }
+    for(const key of ['width','topHeight','gap']){
         const input=document.getElementById('cv-dim-'+key),range=document.getElementById('cv-range-'+key);
         if(!input||!range)continue;
         range.oninput=()=>{input.value=range.value;};
         const apply=source=>{
-            window.CVLayouts.setDimension(config,key,source.value);
-            const resolved=window.CVLayouts.resolveLayout(config);
-            input.value=range.value=resolved[key];
+            if(key==='gap'){const gap=Math.min(24,Math.max(4,Math.round(Number(source.value)||12)));config.layout.sectionGap=gap+'px';input.value=range.value=gap;}
+            else {window.CVLayouts.setDimension(config,key,source.value);const resolved=window.CVLayouts.resolveLayout(config);input.value=range.value=resolved[key];}
             saveConfig();
         };
         range.onchange=()=>apply(range);input.onchange=()=>apply(input);
@@ -246,29 +317,9 @@ function updateLayoutFitFeedback(){
 }
 document.addEventListener('cv-refreshed',updateLayoutFitFeedback);
 
-window.setDebugLevel = function (level) {
-    document.querySelectorAll('.debug-toggle-btn').forEach(b => {
-        b.classList.toggle('active', parseInt(b.dataset.level) === level);
-    });
-    window._pendingDebugLevel = level;
-};
-
-window.saveGeneralSettings = function () {
-    window.CVConfig.theme.primaryColor = document.getElementById('inline-theme-primary').value;
-    window.CVConfig.theme.sidebarColor = document.getElementById('inline-theme-sidebar').value;
-    window.CVConfig.theme.backgroundColor = document.getElementById('inline-theme-bg').value;
-    window.CVConfig.theme.textColor = document.getElementById('inline-theme-text').value;
-    window.CVConfig.theme.fontFamily = document.getElementById('inline-theme-font').value;
-
-    const activeDebugBtn = document.querySelector('.debug-toggle-btn.active');
-    const debugLevel = window._pendingDebugLevel !== undefined
-        ? window._pendingDebugLevel
-        : (activeDebugBtn ? parseInt(activeDebugBtn.dataset.level) : 0);
-    window._pendingDebugLevel = undefined;
-    window.CVConfig.layout.debugLayout = debugLevel;
-
-    window.CVCloud.queueSave();
-    closeModal();
+window.setDebugLevel = function(level) {
+    document.querySelectorAll('.debug-toggle-btn').forEach(b=>b.classList.toggle('active',Number(b.dataset.level)===level));
+    window.CVConfig.layout.debugLayout=level;
     window.refreshCV();
 };
 
@@ -276,245 +327,121 @@ window.saveGeneralSettings = function () {
    MODAL 2: ESTRUCTURA (CON TABS DE ZONAS EN PARALELO)
    ========================================== */
 window.activeStructureZone = null;
-
-window.setStructureZone = function (zone) {
-    window.activeStructureZone = zone;
+let expandedSection=null;
+function weightMode(sec){return sec.weight===true?'auto':typeof sec.weight==='number'&&sec.weight>0?'proportional':'fixed';}
+function weightSummary(sec){return weightMode(sec)==='fixed'?'Fijo':weightMode(sec)==='auto'?'Flexible':'Peso '+sec.weight;}
+function weightControl(sec,onChange=()=>{}) {
+    const wrap=document.createElement('div');wrap.className='cv-weight-control';
+    const title=document.createElement('div');title.className='cv-control-label';title.textContent='Espacio';
+    const modes=document.createElement('div');modes.className='cv-weight-modes';modes.setAttribute('role','group');modes.setAttribute('aria-label','Distribución de espacio');
+    const hints={fixed:'Solo el espacio necesario.',auto:'Se adapta al espacio disponible.',proportional:'Más peso = más prioridad de espacio.'};
+    const hint=document.createElement('p');hint.className='cv-control-hint';
+    const stepper=document.createElement('div');stepper.className='cv-weight-number';
+    const minus=document.createElement('button'),plus=document.createElement('button'),input=document.createElement('input');
+    minus.type=plus.type='button';minus.textContent='−';plus.textContent='+';
+    minus.setAttribute('aria-label','Reducir peso');plus.setAttribute('aria-label','Aumentar peso');
+    input.type='number';input.inputMode='numeric';input.min=1;input.max=99;input.step=1;input.setAttribute('aria-label','Peso de la sección');
+    input.value=weightMode(sec)==='proportional'?sec.weight:1;
+    const clamp=n=>Math.min(99,Math.max(1,Math.round(Number(n)||1)));
+    function update(){
+        const mode=weightMode(sec);
+        modes.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.mode===mode)));
+        stepper.hidden=mode!=='proportional';hint.textContent=hints[mode];
+    }
+    function apply(value){sec.weight=value;if(typeof value==='number'&&value>0)input.value=value;update();saveConfig();onChange();}
+    for(const [mode,label] of [['fixed','Fijo'],['auto','Flexible'],['proportional','Peso']]){
+        const b=document.createElement('button');b.type='button';b.dataset.mode=mode;b.textContent=label;
+        b.onclick=()=>apply(mode==='fixed'?0:mode==='auto'?true:clamp(input.value));modes.append(b);
+    }
+    minus.onclick=()=>apply(clamp(Number(input.value)-1));plus.onclick=()=>apply(clamp(Number(input.value)+1));
+    input.onchange=()=>apply(clamp(input.value));
+    stepper.append(minus,input,plus);wrap.append(title,modes,stepper,hint);update();return wrap;
+}
+window.setStructureZone = function(zone){
+    window.activeStructureZone=zone;expandedSection=null;
     document.querySelectorAll('[data-structure-zone]').forEach(button=>{
         button.classList.toggle('active',button.dataset.structureZone===zone);
         button.setAttribute('aria-pressed',String(button.dataset.structureZone===zone));
     });
     renderStructureList();
 };
-
-function openStructureModal() {
+function openStructureModal(fromDesign=false) {
     window.CVDocuments?.showCV();
     const plan=window.CVLayouts.resolveLayout(window.CVConfig);
     if(!plan.areaNames.includes(window.activeStructureZone))window.activeStructureZone=plan.areaNames[0];
-    const html = `
-        <div class="modal-header">
-            <h2>Estructura</h2>
-            <button class="btn-close" onclick="closeModal()">×</button>
+    expandedSection=null;
+    const short={top:'Cabecera',sidebar:'Lateral',main:'Principal'};
+    const html=`
+        <div class="modal-header"><h2>Estructura</h2><button class="btn-close" onclick="closeModal()">×</button></div>
+        <nav class="cv-panel-nav cv-zone-nav" aria-label="Zonas del CV">
+            ${plan.areas.map(zone=>`<button type="button" class="cv-panel-tab zone-tab-btn" data-structure-zone="${zone.id}" aria-pressed="${zone.id===window.activeStructureZone}">${short[zone.id]||zone.label}<small data-zone-count="${zone.id}"></small></button>`).join('')}
+        </nav>
+        <div class="modal-body cv-structure-panel">
+            <div class="cv-editor-section-label"><span>${plan.variant.name}</span><small>Configura cada sección</small></div>
+            <div id="structure-sections-list" class="cv-structure-list"></div>
         </div>
-        <p class="modal-desc-text">${plan.variant.name} · Orden, zona y peso de cada sección.</p>
-        <div class="structure-zone-selector">
-            ${plan.areas.map(zone=>`<button type="button" class="zone-tab-btn ${zone.id===window.activeStructureZone?'active':''}" data-structure-zone="${zone.id}" aria-pressed="${zone.id===window.activeStructureZone}">${zone.label}</button>`).join('')}
-        </div>
-        <div class="structure-column-content">
-            <div id="structure-sections-list" class="structure-area-list"></div>
-        </div>
-    `;
-    showModal(html, 'btn-structure');
-    const modalEl = document.getElementById('general-settings-modal');
-    if (modalEl) {
-        modalEl.classList.remove('modal-wide');
-        modalEl.classList.add('modal-medium');
-    }
+        <div class="modal-footer cv-panel-footer"><span class="cv-panel-autosave">Guardado automático</span><button type="button" class="modal-btn" onclick="closeModal()">Ver CV</button></div>`;
+    showModal(html,'btn-structure',fromDesign?{back:()=>openGeneralSettingsModal(),backLabel:'Volver a Diseño'}:{});
     document.querySelectorAll('[data-structure-zone]').forEach(button=>button.onclick=()=>window.setStructureZone(button.dataset.structureZone));
     renderStructureList();
 }
-
-function renderStructureList() {
-    const listContainer = document.getElementById('structure-sections-list');
-    if (!listContainer) return;
-
-    listContainer.innerHTML = '';
-
-    const config = window.CVConfig;
-    const plan=window.CVLayouts.resolveLayout(config);
-    const activeZone = window.activeStructureZone || plan.areaNames[0];
-    const zoneSecs = plan.sections.filter(e=>e.area===activeZone).map(e=>e.section);
-
-    function buildItem(sec) {
-        const areaIndex = zoneSecs.indexOf(sec);
-
-        const item = document.createElement('div');
-        item.className = `structure-item ${sec.disabled ? 'is-disabled' : ''}`;
-
-        // Toggle activo/inactivo (switch minimalista)
-        const toggle = document.createElement('label');
-        toggle.className = 'struct-toggle';
-        const checkbox = document.createElement('input');
-        checkbox.type = 'checkbox';
-        checkbox.checked = !sec.disabled;
-        checkbox.onchange = () => {
-            sec.disabled = !checkbox.checked;
-            saveConfig();
-            renderStructureList();
-        };
-        const slider = document.createElement('span');
-        slider.className = 'struct-slider';
-        toggle.appendChild(checkbox);
-        toggle.appendChild(slider);
-
-        // Nombre traducido de la sección
-        const name = document.createElement('span');
-        name.className = 'struct-name';
-        name.textContent = sectionNames[sec.id] || sec.id;
-
-        // Campo de peso (weight) intuitivo con selector y stepper
-        const weightContainer = document.createElement('div');
-        weightContainer.className = 'struct-weight-container';
-
-        const weightSelect = document.createElement('select');
-        weightSelect.className = 'struct-weight-select';
-        weightSelect.disabled = !!sec.disabled;
-
-        const optFixed = document.createElement('option');
-        optFixed.value = 'fixed';
-        optFixed.textContent = 'Fijo';
-
-        const optAuto = document.createElement('option');
-        optAuto.value = 'auto';
-        optAuto.textContent = 'Flexible';
-
-        const optProp = document.createElement('option');
-        optProp.value = 'proportional';
-        optProp.textContent = 'Proporcional';
-
-        weightSelect.appendChild(optFixed);
-        weightSelect.appendChild(optAuto);
-        weightSelect.appendChild(optProp);
-
-        // Determinar el valor seleccionado actual
-        if (sec.weight === true) {
-            weightSelect.value = 'auto';
-        } else if (typeof sec.weight === 'number' && sec.weight > 0) {
-            weightSelect.value = 'proportional';
-        } else {
-            weightSelect.value = 'fixed';
-        }
-
-        // Stepper para el modo proporcional
-        const stepperContainer = document.createElement('div');
-        stepperContainer.className = 'struct-weight-stepper';
-        if (weightSelect.value !== 'proportional') {
-            stepperContainer.style.display = 'none';
-        }
-
-        const btnMinus = document.createElement('button');
-        btnMinus.className = 'stepper-btn';
-        btnMinus.textContent = '-';
-        btnMinus.disabled = !!sec.disabled;
-
-        const numInput = document.createElement('input');
-        numInput.type = 'number';
-        numInput.className = 'stepper-input';
-        numInput.min = '1';
-        numInput.max = '99';
-        numInput.value = (typeof sec.weight === 'number' && sec.weight > 0) ? sec.weight : 1;
-        numInput.disabled = !!sec.disabled;
-
-        const btnPlus = document.createElement('button');
-        btnPlus.className = 'stepper-btn';
-        btnPlus.textContent = '+';
-        btnPlus.disabled = !!sec.disabled;
-
-        const updateWeightFromUI = (newVal) => {
-            sec.weight = newVal;
-            saveConfig();
-
-        };
-
-        weightSelect.onchange = () => {
-            if (weightSelect.value === 'fixed') {
-                stepperContainer.style.display = 'none';
-                updateWeightFromUI(0);
-            } else if (weightSelect.value === 'auto') {
-                stepperContainer.style.display = 'none';
-                updateWeightFromUI(true);
-            } else {
-                stepperContainer.style.display = 'flex';
-                const val = parseInt(numInput.value, 10) || 1;
-                updateWeightFromUI(val);
-            }
-        };
-
-        btnMinus.onclick = (e) => {
-            e.stopPropagation();
-            let val = parseInt(numInput.value, 10) || 1;
-            if (val > 1) {
-                val--;
-                numInput.value = val;
-                updateWeightFromUI(val);
-            }
-        };
-
-        btnPlus.onclick = (e) => {
-            e.stopPropagation();
-            let val = parseInt(numInput.value, 10) || 1;
-            if (val < 99) {
-                val++;
-                numInput.value = val;
-                updateWeightFromUI(val);
-            }
-        };
-
-        numInput.onchange = () => {
-            let val = parseInt(numInput.value, 10);
-            if (isNaN(val) || val < 1) val = 1;
-            if (val > 99) val = 99;
-            numInput.value = val;
-            updateWeightFromUI(val);
-        };
-
-        stepperContainer.appendChild(btnMinus);
-        stepperContainer.appendChild(numInput);
-        stepperContainer.appendChild(btnPlus);
-
-        weightContainer.appendChild(weightSelect);
-        weightContainer.appendChild(stepperContainer);
-
-        // Controles de ordenamiento lineal
-        const controls = document.createElement('div');
-        controls.className = 'struct-controls';
-
-        const btnUp = document.createElement('button');
-        btnUp.innerHTML = '▲';
-        btnUp.className = 'struct-btn';
-        btnUp.title = 'Mover arriba';
-        btnUp.disabled = areaIndex === 0;
-        btnUp.onclick = () => {
-            if (areaIndex > 0) {
-                window.CVLayouts.reorderSection(config,sec.id,-1);
-                saveConfig();
-                renderStructureList();
-            }
-        };
-
-        const btnDown = document.createElement('button');
-        btnDown.innerHTML = '▼';
-        btnDown.className = 'struct-btn';
-        btnDown.title = 'Mover abajo';
-        btnDown.disabled = areaIndex === zoneSecs.length - 1;
-        btnDown.onclick = () => {
-            if (areaIndex < zoneSecs.length - 1) {
-                window.CVLayouts.reorderSection(config,sec.id,1);
-                saveConfig();
-                renderStructureList();
-            }
-        };
-
-        controls.appendChild(btnUp);
-        controls.appendChild(btnDown);
-
-        item.appendChild(toggle);
-        item.appendChild(name);
-        item.appendChild(weightContainer);
-        item.appendChild(controls);
-        if(plan.areas.length>1){
-            const row=document.createElement('label');row.className='struct-zone-row';
-            const title=document.createElement('span');title.textContent='Ubicación';
-            const select=document.createElement('select');select.className='struct-area-select';select.setAttribute('aria-label','Ubicación de '+name.textContent);
-            plan.areas.forEach(zone=>{const option=document.createElement('option');option.value=zone.id;option.textContent=zone.label;select.append(option);});
-            select.value=activeZone;
-            select.onchange=()=>{window.CVLayouts.moveSection(config,sec.id,select.value);saveConfig();window.setStructureZone(select.value);};
-            row.append(title,select);item.append(row);
-        }
-        return item;
+function renderStructureList(){
+    const list=document.getElementById('structure-sections-list');if(!list)return;
+    const config=window.CVConfig,plan=window.CVLayouts.resolveLayout(config),activeZone=window.activeStructureZone||plan.areaNames[0];
+    const sections=plan.sections.filter(e=>e.area===activeZone).map(e=>e.section);
+    for(const area of plan.areas){
+        const counter=document.querySelector('[data-zone-count="'+area.id+'"]');
+        if(counter)counter.textContent=plan.sections.filter(e=>e.area===area.id&&!e.section.disabled).length;
     }
-
-    zoneSecs.forEach(sec => listContainer.appendChild(buildItem(sec)));
-    if(!zoneSecs.length){const empty=document.createElement('p');empty.className='modal-help-text';empty.textContent='Esta zona está vacía. Mueve aquí secciones desde otra zona.';listContainer.append(empty);}
+    list.replaceChildren();
+    function item(sec,index){
+        const card=document.createElement('div');card.className='cv-struct-card'+(sec.disabled?' is-disabled':'');
+        const head=document.createElement('div');head.className='cv-struct-head';
+        const expand=document.createElement('button');expand.type='button';expand.className='cv-struct-open';expand.setAttribute('aria-expanded',String(expandedSection===sec.id));
+        const name=document.createElement('strong');name.textContent=sectionNames[sec.id]||sec.id;
+        const summary=document.createElement('small');summary.textContent=sec.disabled?'Oculto':weightSummary(sec);
+        const info=document.createElement('span');info.className='cv-struct-info';info.append(name,summary);
+        const chevron=document.createElement('span');chevron.className='cv-editor-chevron';chevron.textContent='⌄';chevron.setAttribute('aria-hidden','true');
+        expand.append(info,chevron);
+        const toggle=document.createElement('label');toggle.className='cv-editor-switch';
+        const checkbox=document.createElement('input');checkbox.type='checkbox';checkbox.checked=!sec.disabled;checkbox.setAttribute('aria-label','Mostrar '+name.textContent);
+        const slider=document.createElement('span');toggle.append(checkbox,slider);
+        checkbox.onchange=()=>{sec.disabled=!checkbox.checked;saveConfig();renderStructureList();};
+        head.append(expand,toggle);
+        const body=document.createElement('div');body.className='cv-struct-body';body.hidden=expandedSection!==sec.id;
+        expand.onclick=()=>{
+            const next=expandedSection===sec.id?null:sec.id;
+            expandedSection=next;
+            for(const other of list.querySelectorAll('.cv-struct-card')){
+                const isOpen=other.dataset.section===next;
+                other.querySelector('.cv-struct-open').setAttribute('aria-expanded',String(isOpen));
+                other.querySelector('.cv-struct-body').hidden=!isOpen;
+            }
+            if(next)revealEditorCard(card);
+        };
+        const position=document.createElement('div');position.className='cv-struct-position';
+        const positionText=document.createElement('span');positionText.textContent='Orden · '+(index+1)+' de '+sections.length;
+        const up=document.createElement('button'),down=document.createElement('button');up.type=down.type='button';
+        up.textContent='↑';down.textContent='↓';up.setAttribute('aria-label','Mover '+name.textContent+' arriba');down.setAttribute('aria-label','Mover '+name.textContent+' abajo');
+        up.disabled=index===0;down.disabled=index===sections.length-1;
+        up.onclick=()=>{window.CVLayouts.reorderSection(config,sec.id,-1);saveConfig();renderStructureList();};
+        down.onclick=()=>{window.CVLayouts.reorderSection(config,sec.id,1);saveConfig();renderStructureList();};
+        position.append(positionText,up,down);body.append(position);
+        if(plan.areas.length>1){
+            const row=document.createElement('label');row.className='cv-struct-location';
+            const title=document.createElement('span');title.textContent='Ubicación';
+            const select=document.createElement('select');select.className='dynamic-select';select.setAttribute('aria-label','Ubicación de '+name.textContent);
+            plan.areas.forEach(z=>{const option=document.createElement('option');option.value=z.id;option.textContent=z.label;select.append(option);});
+            select.value=activeZone;
+            select.onchange=()=>{window.CVLayouts.moveSection(config,sec.id,select.value);saveConfig();window.setStructureZone(select.value);expandedSection=sec.id;renderStructureList();};
+            row.append(title,select);body.append(row);
+        }
+        body.append(weightControl(sec,()=>{summary.textContent=sec.disabled?'Oculto':weightSummary(sec);}));
+        card.dataset.section=sec.id;card.append(head,body);return card;
+    }
+    sections.forEach((sec,index)=>list.append(item(sec,index)));
+    if(expandedSection)revealEditorCard([...list.children].find(el=>el.dataset.section===expandedSection));
+    if(!sections.length){const empty=document.createElement('p');empty.className='cv-editor-empty';empty.textContent='No hay secciones en esta zona.';list.append(empty);}
 }
 
 function saveConfig() {
@@ -526,323 +453,148 @@ function saveConfig() {
 /* ==========================================
    MODAL 3: DATOS DE SECCIÓN (CON ACORDEONES/COLLAPSIBLES)
    ========================================== */
-function openDataEditorModal(sectionId) {
+function sectionPresentationControls(sectionId,root) {
+    const sec=window.CVConfig.sections.find(s=>s.id===sectionId);
+    if(!sec)return;
+    const appearance=document.createElement('div');appearance.className='cv-editor-card';
+    const title=document.createElement('div');title.className='cv-control-label';title.textContent='Presentación';
+    const options=document.createElement('div');options.className='cv-section-variants';
+    const language=sectionId==='languages';
+    const variants=language?[['bars','Barras de nivel','▰▰▱'],['pills','Etiquetas','Aa · Bb']]:[['detailed','Estándar','☰'],['compact','Compacto','≡']];
+    const current=()=>language?(sec.component||'bars'):(sec.mode==='compact'?'compact':'detailed');
+    for(const [id,label,icon] of variants){
+        const button=document.createElement('button');button.type='button';button.dataset.variant=id;button.setAttribute('aria-pressed',String(current()===id));
+        const diagram=document.createElement('span');diagram.className='cv-variant-symbol';diagram.textContent=icon;diagram.setAttribute('aria-hidden','true');
+        const text=document.createElement('strong');text.textContent=label;button.append(diagram,text);
+        button.onclick=()=>{if(language)sec.component=id;else sec.mode=id;options.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.variant===id)));saveConfig();};options.append(button);
+    }
+    appearance.append(title,options);root.append(appearance);
+    const space=document.createElement('div');space.className='cv-editor-card';space.append(weightControl(sec));root.append(space);
+    const placement=document.createElement('div');placement.className='cv-editor-card';
+    const plan=window.CVLayouts.resolveLayout(window.CVConfig),area=plan.sections.find(e=>e.section.id===sectionId)?.area;
+    if(plan.areas.length>1){
+        const location=document.createElement('label');location.className='cv-struct-location';
+        const label=document.createElement('span');label.textContent='Zona del CV';
+        const select=document.createElement('select');select.className='dynamic-select';select.setAttribute('aria-label','Zona del CV');
+        for(const z of plan.areas){const opt=document.createElement('option');opt.value=z.id;opt.textContent=z.label;select.append(opt);}
+        select.value=area;select.onchange=()=>{window.CVLayouts.moveSection(window.CVConfig,sectionId,select.value);saveConfig();};location.append(label,select);placement.append(location);
+    }
+    const visibility=document.createElement('label');visibility.className='cv-editor-check';
+    const show=document.createElement('input');show.type='checkbox';show.checked=!sec.disabled;show.onchange=()=>{sec.disabled=!show.checked;saveConfig();};
+    visibility.append(show,document.createTextNode('Mostrar en el CV'));placement.append(visibility);
+    if(sectionId==='experience'||sectionId==='education'){
+        const limit=document.createElement('label');limit.className='cv-struct-location';
+        const label=document.createElement('span');label.textContent='Máximo de elementos (vacío = todos)';
+        const input=document.createElement('input');input.type='number';input.inputMode='numeric';input.min=1;input.max=99;input.value=sec.maxItems||'';input.className='dynamic-input';
+        input.onchange=()=>{if(!input.value)delete sec.maxItems;else sec.maxItems=Math.max(1,Math.min(99,Math.round(Number(input.value)||1)));input.value=sec.maxItems||'';saveConfig();};limit.append(label,input);placement.append(limit);
+    }
+    if(sectionId==='experience'){
+        const timeline=document.createElement('label');timeline.className='cv-editor-check';
+        const check=document.createElement('input');check.type='checkbox';check.checked=sec.showJourney!==false;check.onchange=()=>{sec.showJourney=check.checked;saveConfig();};
+        timeline.append(check,document.createTextNode('Mostrar línea temporal'));placement.append(timeline);
+    }
+    root.append(placement);
+}
+function openDataEditorModal(sectionId,tab='data',openPath=null,previousScroll=0) {
     window.CVDocuments?.showCV();
-    const sectionNameStr = sectionNames[sectionId] || sectionId.toUpperCase();
-    const html = `
-        <div class="modal-header">
-            <h2>Editar Contenido: ${sectionNameStr}</h2>
-            <button class="btn-close" onclick="closeModal()">×</button>
-        </div>
-        <p class="modal-desc-text">Modifica directamente la información de esta sección del currículum. Los cambios se guardan automáticamente.</p>
-        <div class="modal-body" id="data-editor-form" style="max-height:55vh; overflow-y:auto; padding-right:12px;">
-            <div id="section-weight-editor-container" style="margin-bottom: 20px; padding-bottom: 16px; border-bottom: 1.5px dashed #e4e4e7;"></div>
+    const sectionNameStr=sectionNames[sectionId]||sectionId.toUpperCase();
+    const html=`
+        <div class="modal-header"><h2>${sectionNameStr}</h2><button class="btn-close" onclick="closeModal()">×</button></div>
+        ${editorTabs([['data','Contenido'],['presentation','Presentación']],tab)}
+        <div class="modal-body" data-panel-page="data" ${tab==='data'?'':'hidden'}>
             <div id="section-data-fields-container"></div>
         </div>
-        <div class="modal-footer" style="margin-top: 16px; padding-top: 16px; border-top: 1px solid #e4e4e7; display: flex; justify-content: flex-end;">
-            <button class="modal-btn secondary-btn" style="width: auto; padding: 10px 24px; margin-top: 0;" onclick="closeModal()">Finalizar Edición</button>
+        <div class="modal-body" data-panel-page="presentation" ${tab==='presentation'?'':'hidden'}>
+            <div id="section-presentation-controls"></div>
         </div>
-    `;
-    showModal(html, 'btn-content');
-    const modalEl = document.getElementById('general-settings-modal');
-    if (modalEl) {
-        modalEl.classList.add('modal-medium');
-    }
-
-    const weightCont = document.getElementById('section-weight-editor-container');
-    const formCont = document.getElementById('section-data-fields-container');
-    const data = window.CVSectionsData[sectionId];
-    if (!data) return;
-
-    // Render configuration section weight editor
-    const config = window.CVConfig;
-    const sec = config.sections.find(s => s.id === sectionId);
-    if (sec) {
-        const weightSectionLabel = document.createElement('p');
-        weightSectionLabel.className = 'modal-section-label';
-        weightSectionLabel.textContent = 'Distribución de Espacio (Peso)';
-        weightCont.appendChild(weightSectionLabel);
-
-        const weightFormGroup = document.createElement('div');
-        weightFormGroup.className = 'section-modal-weight-group';
-
-        const weightSelect = document.createElement('select');
-        weightSelect.className = 'dynamic-select section-modal-weight-select';
-
-        const optFixed = document.createElement('option');
-        optFixed.value = 'fixed';
-        optFixed.textContent = 'Fijo (Tamaño mínimo según contenido)';
-
-        const optAuto = document.createElement('option');
-        optAuto.value = 'auto';
-        optAuto.textContent = 'Flexible (Ocupa espacio restante)';
-
-        const optProp = document.createElement('option');
-        optProp.value = 'proportional';
-        optProp.textContent = 'Proporcional (Peso relativo específico)';
-
-        weightSelect.appendChild(optFixed);
-        weightSelect.appendChild(optAuto);
-        weightSelect.appendChild(optProp);
-
-        if (sec.weight === true) {
-            weightSelect.value = 'auto';
-        } else if (typeof sec.weight === 'number' && sec.weight > 0) {
-            weightSelect.value = 'proportional';
-        } else {
-            weightSelect.value = 'fixed';
-        }
-
-        const stepperContainer = document.createElement('div');
-        stepperContainer.className = 'struct-weight-stepper';
-        if (weightSelect.value !== 'proportional') {
-            stepperContainer.style.display = 'none';
-        }
-
-        const btnMinus = document.createElement('button');
-        btnMinus.className = 'stepper-btn';
-        btnMinus.textContent = '-';
-
-        const numInput = document.createElement('input');
-        numInput.type = 'number';
-        numInput.className = 'stepper-input';
-        numInput.min = '1';
-        numInput.max = '99';
-        numInput.value = (typeof sec.weight === 'number' && sec.weight > 0) ? sec.weight : 1;
-
-        const btnPlus = document.createElement('button');
-        btnPlus.className = 'stepper-btn';
-        btnPlus.textContent = '+';
-
-        const updateWeightFromUI = (newVal) => {
-            sec.weight = newVal;
-            saveConfig();
-            window.refreshCV();
-        };
-
-        weightSelect.onchange = () => {
-            if (weightSelect.value === 'fixed') {
-                stepperContainer.style.display = 'none';
-                updateWeightFromUI(0);
-            } else if (weightSelect.value === 'auto') {
-                stepperContainer.style.display = 'none';
-                updateWeightFromUI(true);
-            } else {
-                stepperContainer.style.display = 'flex';
-                const val = parseInt(numInput.value, 10) || 1;
-                updateWeightFromUI(val);
-            }
-        };
-
-        btnMinus.onclick = (e) => {
-            e.stopPropagation();
-            let val = parseInt(numInput.value, 10) || 1;
-            if (val > 1) {
-                val--;
-                numInput.value = val;
-                updateWeightFromUI(val);
-            }
-        };
-
-        btnPlus.onclick = (e) => {
-            e.stopPropagation();
-            let val = parseInt(numInput.value, 10) || 1;
-            if (val < 99) {
-                val++;
-                numInput.value = val;
-                updateWeightFromUI(val);
-            }
-        };
-
-        numInput.onchange = () => {
-            let val = parseInt(numInput.value, 10);
-            if (isNaN(val) || val < 1) val = 1;
-            if (val > 99) val = 99;
-            numInput.value = val;
-            updateWeightFromUI(val);
-        };
-
-        stepperContainer.appendChild(btnMinus);
-        stepperContainer.appendChild(numInput);
-        stepperContainer.appendChild(btnPlus);
-
-        weightFormGroup.appendChild(weightSelect);
-        weightFormGroup.appendChild(stepperContainer);
-        weightCont.appendChild(weightFormGroup);
-    }
-
-    generatePremiumFormFields(data, formCont, [], sectionId, false);
+        <div class="modal-footer cv-panel-footer"><span class="cv-panel-autosave">Guardado automático</span><button type="button" class="modal-btn" onclick="closeModal()">Ver CV</button></div>`;
+    showModal(html,'btn-content',{back:()=>window.CVCloud.showContent(),backLabel:'Volver a Contenido'});
+    const form=document.getElementById('section-data-fields-container'),data=window.CVSectionsData[sectionId];
+    if(data)generatePremiumFormFields(data,form,[],sectionId,openPath);
+    sectionPresentationControls(sectionId,document.getElementById('section-presentation-controls'));
+    const scroll=document.querySelector('#general-settings-modal .cv-panel-scroll');
+    if(previousScroll&&scroll)scroll.scrollTop=previousScroll;
+    if(openPath){const card=[...form.querySelectorAll('[data-item-path]')].find(el=>el.dataset.itemPath===JSON.stringify(openPath));if(card)revealEditorCard(card);}
 }
-
-function extractItemHeaderTitle(item, defaultTitle) {
-    if (typeof item !== 'object' || item === null) return String(item);
-    const candidates = ['role', 'company', 'category', 'title', 'degree', 'institution', 'name', 'label', 'idioma', 'skill'];
-    for (const key of candidates) {
-        if (item[key] && typeof item[key] === 'string' && item[key].trim() !== '') {
-            return item[key].trim();
-        }
+const fieldNames={
+    name:'Nombre',roles:'Perfiles profesionales',role:'Puesto o función',company:'Empresa',dates:'Periodo',description:'Descripción',
+    text:'Texto',label:'Título',degree:'Titulación',school:'Centro',year:'Año',tags:'Etiquetas',category:'Categoría',items:'Elementos',
+    skills:'Competencias',experience:'Trayectoria',education:'Formación',initiatives:'Iniciativas',highlights:'Hitos',languages:'Idiomas',
+    code:'Nivel',pct:'Dominio (%)',organization:'Organización',email:'Correo',phone:'Teléfono',location:'Ubicación',linkedin:'LinkedIn',
+    github:'GitHub',photo:'Ruta de la foto',headline:'Titular',title:'Título',institution:'Institución'
+};
+function fieldLabel(key){return fieldNames[key]||key.replace(/_/g,' ').replace(/^./,c=>c.toUpperCase());}
+function newArrayItem(key,items){
+    const schemas={experience:{role:'',company:'',dates:'',description:'',tags:''},education:{degree:'',school:'',year:'',tags:''},initiatives:{role:'',organization:''},highlights:{label:'',text:''},skills:{category:'',items:[]},languages:{name:'',code:'',pct:0},roles:''};
+    const exemplar=items.find(item=>typeof item==='object'&&item!==null);
+    if(exemplar)return Object.fromEntries(Object.entries(exemplar).map(([k,v])=>[k,Array.isArray(v)?[]:typeof v==='number'?0:typeof v==='boolean'?false:typeof v==='object'&&v!==null?{}:'']));
+    if(Object.hasOwn(schemas,key))return structuredClone(schemas[key]);
+    return items.some(v=>typeof v==='number')?0:'';
+}
+function extractItemHeaderTitle(item,defaultTitle){
+    if(typeof item!=='object'||item===null)return String(item)||defaultTitle;
+    for(const key of ['role','degree','category','title','name','label','company','organization','institution','idioma','skill']){
+        if(typeof item[key]==='string'&&item[key].trim())return item[key].trim();
     }
     return defaultTitle;
 }
-
-function generatePremiumFormFields(obj, parentElement, pathKeys, sectionId, forceCollapse = false) {
-    if (typeof obj !== 'object' || obj === null) return;
-
-    Object.entries(obj).forEach(([key, val]) => {
-        const currentPath = [...pathKeys, key];
-        const labelText = key.replace(/_/g, ' ').toUpperCase();
-
-        const formGroup = document.createElement('div');
-        formGroup.className = 'form-group-dynamic';
-
-        if (typeof val === 'string' || typeof val === 'number') {
-            const label = document.createElement('label');
-            label.innerText = labelText;
-            label.className = 'field-label';
-            formGroup.appendChild(label);
-
-            let input;
-            if (typeof val === 'string' && val.length > 50) {
-                input = document.createElement('textarea');
-                input.rows = 3;
-            } else {
-                input = document.createElement('input');
-                input.type = typeof val === 'number' ? 'number' : 'text';
-            }
-            input.value = val;
-            input.className = 'dynamic-input';
-
-            input.addEventListener('change', (e) => {
-                const finalVal = typeof val === 'number' ? parseFloat(e.target.value) : e.target.value;
-                updateNestedValue(window.CVSectionsData[sectionId], currentPath, finalVal);
-                window.CVCloud.queueSave();
-                window.refreshCV();
-            });
-            formGroup.appendChild(input);
-            parentElement.appendChild(formGroup);
-
-        } else if (Array.isArray(val)) {
-            const label = document.createElement('label');
-            label.className = 'form-section-header';
-            label.innerHTML = `<span>${labelText}</span>`;
-            formGroup.appendChild(label);
-
-            const arrayContainer = document.createElement('div');
-            arrayContainer.className = 'array-container';
-
-            val.forEach((item, idx) => {
-                const itemCard = document.createElement('div');
-                itemCard.className = 'array-item collapsed'; // Collapsed by default
-
-                // Header del Accordion/Colapsable
-                const itemHeader = document.createElement('div');
-                itemHeader.className = 'array-item-header';
-
-                const itemTitleText = extractItemHeaderTitle(item, `Elemento ${idx + 1}`);
-                const itemTitleSpan = document.createElement('span');
-                itemTitleSpan.className = 'array-item-title';
-                itemTitleSpan.innerText = itemTitleText;
-
-                const caretSpan = document.createElement('span');
-                caretSpan.className = 'array-item-caret';
-                caretSpan.innerHTML = '▼';
-
-                itemHeader.appendChild(itemTitleSpan);
-                itemHeader.appendChild(caretSpan);
-
-                // Contenido del Accordion
-                const itemBody = document.createElement('div');
-                itemBody.className = 'array-item-body';
-
-                // Toggle click handler para colapsar/expandir
-                itemHeader.onclick = (e) => {
-                    if (e.target.closest('.btn-delete-item')) return;
-
-                    const isCollapsed = itemCard.classList.contains('collapsed');
-                    if (isCollapsed) {
-                        itemCard.classList.remove('collapsed');
-                        caretSpan.style.transform = 'rotate(180deg)';
-                    } else {
-                        itemCard.classList.add('collapsed');
-                        caretSpan.style.transform = 'rotate(0deg)';
-                    }
-                };
-
-                const controls = document.createElement('div');
-                controls.className = 'array-controls';
-
-                const btnDel = document.createElement('button');
-                btnDel.innerText = 'Eliminar';
-                btnDel.className = 'btn-delete-item';
-                btnDel.onclick = (e) => {
-                    e.preventDefault();
-                    e.stopPropagation();
-                    if (window.CVCloud.isDevelopment() && !confirm('Vas a eliminar este elemento del CV real. ¿Continuar?')) return;
-                    val.splice(idx, 1);
-                    window.CVCloud.queueSave();
-                    window.refreshSection(sectionId);
-                    openDataEditorModal(sectionId); // re-render modal
-                };
-
-                controls.appendChild(btnDel);
-                itemBody.appendChild(controls);
-
-                if (typeof item === 'object' && item !== null) {
-                    generatePremiumFormFields(item, itemBody, [...currentPath, idx], sectionId, forceCollapse);
-                } else {
-                    const input = document.createElement('input');
-                    input.type = 'text';
-                    input.value = String(item);
-                    input.className = 'dynamic-input';
-                    input.onchange = (e) => {
-                        updateNestedValue(window.CVSectionsData[sectionId], [...currentPath, idx], e.target.value);
-                        window.CVCloud.queueSave();
-                        window.refreshSection(sectionId);
-                    };
-                    itemBody.appendChild(input);
+function generatePremiumFormFields(obj,parent,pathKeys,sectionId,openPath=null){
+    if(typeof obj!=='object'||obj===null)return;
+    const save=()=>{window.CVCloud.queueSave();window.refreshSection(sectionId);};
+    const pathMatches=path=>Array.isArray(openPath)&&path.every((v,i)=>openPath[i]===v);
+    for(const [key,val] of Object.entries(obj)){
+        const path=[...pathKeys,key],labelText=fieldLabel(key);
+        const group=document.createElement('div');group.className='form-group-dynamic';
+        if(typeof val==='string'||typeof val==='number'||typeof val==='boolean'){
+            const label=document.createElement('label');label.className='field-label';label.textContent=labelText;
+            const multiline=typeof val==='string'&&(val.length>70||['description','text','summary'].includes(key));
+            const input=document.createElement(multiline?'textarea':'input');
+            input.id='cv-field-'+sectionId+'-'+path.map(v=>String(v).replace(/[^a-zA-Z0-9_-]/g,'-')).join('-');label.htmlFor=input.id;
+            if(multiline)input.rows=4;
+            else input.type=typeof val==='number'?'number':typeof val==='boolean'?'checkbox':key==='email'?'email':key==='phone'?'tel':'text';
+            if(typeof val==='boolean')input.checked=val;else input.value=val;
+            input.className='dynamic-input';
+            input.onchange=()=>{const value=typeof val==='number'?Number(input.value):typeof val==='boolean'?input.checked:input.value;if(typeof value==='number'&&!Number.isFinite(value))return;updateNestedValue(window.CVSectionsData[sectionId],path,value);const card=input.closest('.array-item');if(card){const head=card.querySelector(':scope > .array-item-header .array-item-title');if(head)head.textContent=extractItemHeaderTitle(obj,head.textContent);}save();};
+            group.append(label,input);parent.append(group);
+        }else if(Array.isArray(val)){
+            const label=document.createElement('div');label.className='cv-editor-section-label';label.textContent=labelText;
+            const count=document.createElement('small');count.textContent=String(val.length);label.append(count);
+            group.append(label);
+            const array=document.createElement('div');array.className='array-container cv-edit-array';
+            const reopen=(p=null)=>{const scroll=document.querySelector('#general-settings-modal .cv-panel-scroll')?.scrollTop||0;openDataEditorModal(sectionId,'data',p,scroll);};
+            val.forEach((item,idx)=>{
+                const itemPath=[...path,idx];
+                const remove=document.createElement('button');remove.type='button';remove.className='cv-inline-delete';remove.setAttribute('aria-label','Eliminar '+extractItemHeaderTitle(item,'elemento '+(idx+1)));remove.textContent='Eliminar';
+                remove.onclick=e=>{e.preventDefault();e.stopPropagation();if(!confirm('¿Eliminar este elemento del CV?'))return;val.splice(idx,1);save();reopen(pathKeys);};
+                if(typeof item!=='object'||item===null){
+                    const row=document.createElement('div');row.className='cv-primitive-row';
+                    const input=document.createElement('input');input.className='dynamic-input';input.type=typeof item==='number'?'number':'text';input.value=String(item??'');input.setAttribute('aria-label',labelText+' '+(idx+1));
+                    input.onchange=()=>{const v=typeof item==='number'?Number(input.value):input.value;if(typeof v==='number'&&!Number.isFinite(v))return;val[idx]=v;save();};row.append(input,remove);array.append(row);return;
                 }
-
-                itemCard.appendChild(itemHeader);
-                itemCard.appendChild(itemBody);
-                arrayContainer.appendChild(itemCard);
+                const card=document.createElement('div');card.className='array-item'+(pathMatches(itemPath)?'':' collapsed');card.dataset.itemPath=JSON.stringify(itemPath);
+                const header=document.createElement('button');header.type='button';header.className='array-item-header';header.setAttribute('aria-expanded',String(pathMatches(itemPath)));
+                const title=document.createElement('span');title.className='array-item-title';title.textContent=extractItemHeaderTitle(item,'Elemento '+(idx+1));
+                const caret=document.createElement('span');caret.className='cv-editor-chevron';caret.textContent='⌄';caret.setAttribute('aria-hidden','true');header.append(title,caret);
+                const body=document.createElement('div');body.className='array-item-body';
+                header.onclick=()=>{const open=card.classList.contains('collapsed');for(const sibling of array.children){if(sibling===card)continue;sibling.classList.add('collapsed');sibling.querySelector(':scope > .array-item-header')?.setAttribute('aria-expanded','false');}card.classList.toggle('collapsed',!open);header.setAttribute('aria-expanded',String(open));if(open)revealEditorCard(card);};
+                generatePremiumFormFields(item,body,itemPath,sectionId,openPath);
+                const actions=document.createElement('div');actions.className='cv-array-actions';actions.append(remove);body.append(actions);
+                card.append(header,body);array.append(card);
             });
-
-            const btnAdd = document.createElement('button');
-            btnAdd.className = 'btn-add-item';
-            btnAdd.innerText = `+ Añadir elemento a ${labelText}`;
-            btnAdd.onclick = (e) => {
-                e.preventDefault();
-                let newItem = typeof val[0] === 'object' ? Object.keys(val[0]).reduce((acc, k) => ({ ...acc, [k]: "" }), {}) : "";
-                val.push(newItem);
-                window.CVCloud.queueSave();
-                window.refreshSection(sectionId);
-                openDataEditorModal(sectionId);
-            };
-
-            formGroup.appendChild(arrayContainer);
-            formGroup.appendChild(btnAdd);
-            parentElement.appendChild(formGroup);
-
-        } else if (typeof val === 'object' && val !== null) {
-            const label = document.createElement('label');
-            label.className = 'form-section-header';
-            label.innerHTML = `<span>${labelText}</span>`;
-            formGroup.appendChild(label);
-
-            const subContainer = document.createElement('div');
-            subContainer.className = 'form-object-container';
-
-            generatePremiumFormFields(val, subContainer, currentPath, sectionId, forceCollapse);
-            formGroup.appendChild(subContainer);
-            parentElement.appendChild(formGroup);
+            const add=document.createElement('button');add.type='button';add.className='btn-add-item';add.textContent='+ Añadir';
+            add.onclick=()=>{val.push(newArrayItem(key,val));save();reopen([...path,val.length-1]);};
+            group.append(array,add);parent.append(group);
+        }else if(typeof val==='object'&&val!==null){
+            const label=document.createElement('div');label.className='cv-editor-section-label';label.textContent=labelText;
+            const nested=document.createElement('div');nested.className='form-object-container';
+            generatePremiumFormFields(val,nested,path,sectionId,openPath);group.append(label,nested);parent.append(group);
         }
-    });
+    }
 }
-
-function updateNestedValue(obj, path, value) {
-    let current = obj;
-    for (let i = 0; i < path.length - 1; i++) current = current[path[i]];
-    current[path[path.length - 1]] = value;
+function updateNestedValue(obj,path,value){
+    let current=obj;
+    for(let i=0;i<path.length-1;i++)current=current[path[i]];
+    current[path[path.length-1]]=value;
 }
 
 /* ==========================================
@@ -896,181 +648,8 @@ window.resetToFactory = async function () {
    CAMBIO DE COMPONENTES DE DISEÑO (CON VISUAL PREVIEWS)
    ========================================== */
 function changeSectionComponent(sectionId) {
-    window.CVDocuments?.showCV();
-    const config = window.CVConfig;
-    const sec = config.sections.find(s => s.id === sectionId);
-    if (!sec) return;
-
-    let options = [];
-
-    if (sectionId === 'languages') {
-        const current = sec.component || 'bars';
-
-        options = [
-            {
-                id: 'bars',
-                name: 'Barras de Nivel Gráficas',
-                desc: 'Muestra los idiomas con barras de progreso de fluidez elegantes, optimizadas para la barra lateral.',
-                previewHtml: `
-                    <div class="component-preview-visual bars-preview">
-                        <div class="preview-bar-row">
-                            <span class="preview-lbl">Inglés</span>
-                            <div class="preview-bar-line">
-                                <div class="preview-bar-fill" style="width: 85%;"></div>
-                            </div>
-                        </div>
-                        <div class="preview-bar-row">
-                            <span class="preview-lbl">Francés</span>
-                            <div class="preview-bar-line">
-                                <div class="preview-bar-fill" style="width: 60%;"></div>
-                            </div>
-                        </div>
-                    </div>
-                `,
-                active: current === 'bars',
-                apply: () => {
-                    sec.component = 'bars';
-                }
-            },
-            {
-                id: 'pills',
-                name: 'Etiquetas Modernas (Pills)',
-                desc: 'Muestra los idiomas como etiquetas compactas en línea, ideale para optimizar espacio vertical.',
-                previewHtml: `
-                    <div class="component-preview-visual pills-preview">
-                        <span class="preview-pill">Inglés (C1)</span>
-                        <span class="preview-pill">Francés (B2)</span>
-                    </div>
-                `,
-                active: current === 'pills',
-                apply: () => {
-                    sec.component = 'pills';
-                }
-            }
-        ];
-
-    } else {
-        const currentMode = sec.mode === 'compact' ? 'compact' : 'detailed';
-
-        options = [
-            {
-                id: 'detailed',
-                name: 'Estándar',
-                desc: 'Presentación habitual de esta sección, con sus ajustes de espacio.',
-                previewHtml: `
-                    <div class="component-preview-visual detailed-preview">
-                        <div class="preview-line title"></div>
-                        <div class="preview-line text" style="width: 90%;"></div>
-                        <div class="preview-line text" style="width: 75%;"></div>
-                    </div>
-                `,
-                active: currentMode === 'detailed',
-                apply: () => {
-                    sec.mode = 'detailed';
-                }
-            },
-            {
-                id: 'compact',
-                name: 'Compacto',
-                desc: 'Reduce márgenes y tamaños de esta sección para aprovechar más espacio.',
-                previewHtml: `
-                    <div class="component-preview-visual visual-preview">
-                        <div class="preview-line title" style="width: 45%;"></div>
-                        <div class="preview-row">
-                            <span class="preview-box"></span>
-                            <span class="preview-box"></span>
-                            <span class="preview-box"></span>
-                        </div>
-                    </div>
-                `,
-                active: currentMode === 'compact',
-                apply: () => {
-                    sec.mode = 'compact';
-                }
-            }
-        ];
-    }
-
-    const sectionNameStr =
-        sectionNames[sectionId] || sectionId.toUpperCase();
-
-    let html = `
-        <div class="modal-header">
-            <h2>Diseño Visual: ${sectionNameStr}</h2>
-            <button class="btn-close" onclick="closeModal()">×</button>
-        </div>
-
-        <p class="modal-desc-text">
-            Selecciona la variante de visualización preferida para esta sección de tu CV.
-        </p>
-
-        <div class="modal-body">
-            <div class="component-options-grid">
-    `;
-
-    options.forEach((opt, idx) => {
-        html += `
-            <div class="component-option-card ${opt.active ? 'active' : ''}"
-                 onclick="selectComponentOption('${sectionId}', ${idx})">
-
-                <div class="option-card-preview">
-                    ${opt.previewHtml}
-                </div>
-
-                <div class="option-card-meta">
-                    <div class="option-card-title-row">
-                        <span class="option-card-title">${opt.name}</span>
-                        ${opt.active
-                ? '<span class="active-badge">Seleccionado</span>'
-                : ''}
-                    </div>
-
-                    <p class="option-card-desc">${opt.desc}</p>
-                </div>
-
-            </div>
-        `;
-    });
-
-    html += `
-            </div>
-        </div>
-    `;
-
-    showModal(html, 'btn-content');
-
-    const modalEl =
-        document.getElementById('general-settings-modal');
-
-    if (modalEl) {
-        modalEl.classList.add('modal-medium');
-    }
-
-    // Guardamos las opciones para poder seleccionarlas
-    window._tempOptions = options;
+    openDataEditorModal(sectionId,'presentation');
 }
-
-
-/*
- * Selecciona una variante de diseño
- */
-window.selectComponentOption = function (sectionId, index) {
-    if (!window._tempOptions || !window._tempOptions[index]) {
-        return;
-    }
-
-    // Aplicar la opción seleccionada
-    window._tempOptions[index].apply();
-
-    // Guardar configuración
-    window.CVCloud.queueSave();
-
-    // Cerrar modal
-    closeModal();
-
-    // Actualizar CV
-    window.refreshCV();
-};
 async function inputImport(file) {
     try {
         if (file.size > 1000000) throw new Error('Archivo demasiado grande.');

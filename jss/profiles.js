@@ -94,13 +94,12 @@
           ${edit?'':'<label>Partir de<select id="cv-profile-source"></select></label><p class="modal-help-text">Se crea una copia independiente; el CV de origen no cambia.</p>'}
           <p id="cv-profile-form-message" class="cv-cloud-error" role="status"></p>
           <button type="submit" class="modal-btn">${edit?'Guardar perfil':'Crear perfil'}</button>
-          <button type="button" class="cv-profile-back" id="cv-profile-back">Volver a mis perfiles</button>
+
           ${edit&&item.id!=='original'?'<button type="button" id="cv-profile-archive" class="cv-profile-back danger-action">Archivar perfil</button>':''}
-        </form>`);
+        </form>`,'',{back:showProfiles,backLabel:'Volver a mis perfiles'});
         const f=document.getElementById('cv-profile-form'),name=document.getElementById('cv-profile-title'),role=document.getElementById('cv-profile-role'),company=document.getElementById('cv-profile-company'),message=document.getElementById('cv-profile-form-message'),source=document.getElementById('cv-profile-source');
         if(item){name.value=item.name;role.value=item.targetRole||'';company.value=item.company||'';}
         else profiles.filter(p=>!p.archived).forEach(p=>{const option=element('option','',p.name);option.value=p.id;option.selected=p.id===cloud().getProfile().id;source.append(option);});
-        document.getElementById('cv-profile-back').onclick=showProfiles;
         f.onsubmit=async e=>{e.preventDefault();const button=f.querySelector('[type=submit]');button.disabled=true;message.textContent='';
             try{const meta={name:name.value,targetRole:role.value,company:company.value};
                 if(edit){await cloud().updateProfile(meta,item);await showProfiles();}
@@ -115,21 +114,24 @@
         if(!cloud().isAuthenticated())return;
         showLetter();
         showModal(`<div class="modal-header"><h2>Carta de presentación</h2><button class="btn-close" onclick="closeModal()">×</button></div>
-        <div class="modal-body cv-letter-editor">
-          <div class="cv-letter-toolbar"><button type="button" id="cv-letter-return" class="cv-profile-back">‹ Ver CV</button><button type="button" class="cv-profile-back" id="cv-letter-pdf">PDF carta</button></div>
-          <details class="cv-letter-form-section" open><summary>Destinatario</summary><div class="cv-letter-fields">
-            <label>Empresa<input data-letter="company" maxlength="160" placeholder="Empresa"></label>
-            <label>Puesto<input data-letter="role" maxlength="160" placeholder="Puesto objetivo"></label>
-            <label>Persona / equipo<input data-letter="recipient" maxlength="160" placeholder="Opcional"></label>
-            <label>Fecha<input data-letter="date" type="date"></label></div></details>
+        ${editorTabs([['recipient','Datos'],['letter','Carta'],['signature','Firma']],'letter')}
+        <div class="modal-body cv-letter-editor" data-panel-page="recipient" hidden>
+          <div class="cv-editor-section-label">Destinatario</div>
+          <label>Empresa<input data-letter="company" maxlength="160" placeholder="Empresa"></label>
+          <label>Puesto<input data-letter="role" maxlength="160" placeholder="Puesto objetivo"></label>
+          <label>Persona / equipo<input data-letter="recipient" maxlength="160" placeholder="Opcional"></label>
+          <label>Fecha<input data-letter="date" type="date"></label>
+        </div>
+        <div class="modal-body cv-letter-editor" data-panel-page="letter">
           <div class="cv-letter-template"><select id="cv-letter-language" aria-label="Idioma del borrador"><option value="es">Español</option><option value="en">English</option></select><button type="button" id="cv-letter-template" class="cv-profile-edit">Crear borrador</button></div>
           <label>Asunto<input data-letter="subject" maxlength="200" placeholder="Candidatura"></label>
           <label>Saludo<input data-letter="greeting" maxlength="200" placeholder="Estimado equipo…"></label>
           <label>Texto de la carta<textarea data-letter="body" maxlength="20000" rows="9" placeholder="Presenta tu motivación y experiencia relevante"></textarea></label>
-          <details class="cv-letter-form-section"><summary>Despedida y firma</summary><div class="cv-letter-fields">
-            <label>Despedida<input data-letter="closing" maxlength="200"></label><label>Firma<input data-letter="signature" maxlength="160"></label></div></details>
-          <p class="modal-help-text">Los cambios se guardan automáticamente en este perfil.</p>
-        </div>`,'btn-letter');
+        </div>
+        <div class="modal-body cv-letter-editor" data-panel-page="signature" hidden>
+          <label>Despedida<input data-letter="closing" maxlength="200"></label><label>Firma<input data-letter="signature" maxlength="160"></label>
+        </div>
+        <div class="modal-footer cv-panel-footer"><button type="button" class="cv-editor-secondary" id="cv-letter-pdf">PDF carta</button><button type="button" class="modal-btn" onclick="closeModal()">Ver carta</button></div>`,'btn-letter',{back:()=>{showCV();closeModal();},backLabel:'Volver al CV'});
         const fields=[...document.querySelectorAll('[data-letter]')];
         const hydrate=()=>{const l=cloud().getLetter();fields.forEach(f=>f.value=l[f.dataset.letter]||'');};
         hydrate();
@@ -137,7 +139,6 @@
             cloud().setLetter({...cloud().getLetter(),[f.dataset.letter]:f.value});
             renderLetter();cloud().checkFit();
         }));
-        document.getElementById('cv-letter-return').onclick=()=>cloud().showContent();
         document.getElementById('cv-letter-pdf').onclick=()=>cloud().printCV();
         document.getElementById('cv-letter-template').onclick=()=>{
             const old=cloud().getLetter();
