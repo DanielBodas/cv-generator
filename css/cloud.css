@@ -143,3 +143,30 @@ body {background-color:var(--cv-shell-bg);background-image:radial-gradient(#bac6
 @media screen and (max-width:1023px) {
     #general-settings-modal {max-height:85dvh;overflow-y:auto;}
 }
+
+/* Canvas zoom never changes the real document dimensions or the editor panels. */
+@media screen {
+    .cv-stage {display:flex;flex-direction:column;align-items:stretch;}
+    .cv-paper-window {position:relative;flex:1;min-width:0;min-height:0;overflow:hidden;touch-action:none;outline:none;}
+    .cv-paper-window:focus-visible {outline:2px solid #7fa8d4;outline-offset:-2px;border-radius:4px;}
+    .cv-paper-window.is-pannable {cursor:grab;user-select:none;-webkit-user-select:none;}
+    .cv-paper-window.is-dragging,.cv-paper-window.is-dragging * {cursor:grabbing!important;}
+    .cv-paper-window.is-dragging .inline-toolbar {visibility:hidden;}
+    #cv-wrapper {position:absolute;}
+    .cv-zoom-tools {display:flex;align-items:center;gap:2px;border:1px solid var(--cv-shell-border);border-radius:8px;background:#fff;padding:3px;flex:none;color:#40546c;font:600 11px Inter,sans-serif;}
+    .cv-zoom-tools button {border:0;background:transparent;color:inherit;min-width:29px;height:29px;border-radius:5px;padding:4px;display:flex;align-items:center;justify-content:center;gap:5px;cursor:pointer;font:600 11px Inter,sans-serif;}
+    .cv-zoom-tools button:hover {background:#eaf1fa;color:#245b96;}
+    .cv-zoom-tools button:disabled {opacity:.35;cursor:default;background:transparent;}
+    #cv-zoom-value {min-width:40px;text-align:center;font-variant-numeric:tabular-nums;}
+    #cv-zoom-fit {padding:4px 8px;border-left:1px solid #e6ebf0;margin-left:2px;}
+    #cv-zoom-fit.is-fit {color:#245b96;background:#edf3fa;}
+}
+@media screen and (max-width:1023px) {
+    .cv-stage > .cv-zoom-tools {align-self:center;margin:4px 0 0;padding:2px 3px;}
+    .cv-stage > .cv-zoom-tools button {height:29px;min-width:34px;}
+}
+@media print {
+    .cv-paper-window {display:block!important;position:static!important;width:auto!important;height:auto!important;overflow:visible!important;}
+    #cv-wrapper {left:auto!important;top:auto!important;}
+    .cv-zoom-tools {display:none!important;}
+}

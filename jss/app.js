@@ -467,42 +467,149 @@ function fitDocumentSections() {
 window.fitDocumentSections = fitDocumentSections;
 
 /**
- * Encaja el A4 completo en el espacio de pantalla, no solo en el ancho.
- * El tamaño y la distribución imprimibles no dependen del dispositivo.
+ * Zoom is screen-only. A null scale is fit mode; manual scale and pan do not
+ * modify the A4 layout, CV settings, data, or PDF output.
  */
+const cvZoom = {scale:null, x:0, y:0, layout:null};
+const CV_MAX_ZOOM = 3;
+function clamp(value, min, max) {return Math.min(max,Math.max(min,value));}
+function computeCVZoomLayout(width,height,availableWidth,availableHeight,scale,x,y) {
+    const fit = Math.min(1,availableWidth/width,availableHeight/height);
+    const zoom = scale === null ? fit : clamp(scale,fit,CV_MAX_ZOOM);
+    const w=width*zoom,h=height*zoom;
+    const maxX=Math.max(0,(w-availableWidth)/2),maxY=Math.max(0,(h-availableHeight)/2);
+    return {fit,scale:zoom,w,h,maxX,maxY,x:maxX===0?0:clamp(x,-maxX,maxX),y:maxY===0?0:clamp(y,-maxY,maxY)};
+}
+function zoomPanAt(x,y,anchorX,anchorY,oldScale,newScale) {
+    const ratio = newScale/oldScale;
+    return {x:anchorX-(anchorX-x)*ratio,y:anchorY-(anchorY-y)*ratio};
+}
+
 window.adjustCVScale = function() {
-    const page = document.getElementById('cv-page');
-    const wrapper = document.getElementById('cv-wrapper');
-    const stage = wrapper?.parentElement;
-    if (!page || !stage || window.matchMedia('print').matches) return;
-    const style = getComputedStyle(stage);
-    const availableWidth = stage.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
-    const availableHeight = stage.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom);
-    const width = page.offsetWidth, height = page.offsetHeight;
-    if (!(width > 0 && height > 0 && availableWidth > 0 && availableHeight > 0)) return;
-    const scale = Math.min(1, availableWidth / width, availableHeight / height);
-    wrapper.style.width = `${width * scale}px`;
-    wrapper.style.height = `${height * scale}px`;
-    page.style.transform = `scale(${scale})`;
+    const page=document.getElementById('cv-page'),wrapper=document.getElementById('cv-wrapper');
+    const viewport=wrapper?.parentElement;
+    if (!page || !viewport || window.matchMedia('print').matches) return;
+    const width=page.offsetWidth,height=page.offsetHeight,aw=viewport.clientWidth,ah=viewport.clientHeight;
+    if (!(width>0&&height>0&&aw>0&&ah>0)) return;
+    const layout=computeCVZoomLayout(width,height,aw,ah,cvZoom.scale,cvZoom.x,cvZoom.y);
+    cvZoom.layout=layout;cvZoom.x=layout.x;cvZoom.y=layout.y;
+    if(cvZoom.scale!==null)cvZoom.scale=layout.scale;
+    wrapper.style.width=layout.w+'px';wrapper.style.height=layout.h+'px';
+    wrapper.style.left=((aw-layout.w)/2+layout.x)+'px';wrapper.style.top=((ah-layout.h)/2+layout.y)+'px';
+    page.style.transform='scale('+layout.scale+')';
+    viewport.classList.toggle('is-pannable',layout.maxX>0.5||layout.maxY>0.5);
+    const value=document.getElementById('cv-zoom-value');
+    if(value){const label=Math.round(layout.scale*100)+'%'; if(value.textContent!==label)value.textContent=label;}
+    document.getElementById('cv-zoom-out').disabled=layout.scale<=layout.fit+.001;
+    document.getElementById('cv-zoom-in').disabled=layout.scale>=CV_MAX_ZOOM-.001;
+    document.getElementById('cv-zoom-fit').classList.toggle('is-fit',cvZoom.scale===null);
 };
 
-document.addEventListener('DOMContentLoaded', () => {
-    const toggle = document.getElementById('cv-dock-toggle');
-    const tools = document.getElementById('cv-tools');
-    const stage = document.querySelector('.cv-stage');
-    toggle.addEventListener('click', () => {
-        const hidden = !tools.hidden;
-        tools.hidden = hidden;
-        document.body.classList.toggle('cv-tools-hidden', hidden);
-        toggle.setAttribute('aria-expanded', String(!hidden));
-        toggle.setAttribute('aria-label', hidden ? 'Mostrar herramientas' : 'Ocultar herramientas');
-        toggle.title = toggle.getAttribute('aria-label');
-        toggle.querySelector('span').textContent = hidden ? 'Herramientas' : 'Ocultar';
+function fitCV() {cvZoom.scale=null;cvZoom.x=0;cvZoom.y=0;window.adjustCVScale();}
+function zoomCV(next,clientX,clientY) {
+    const layout=cvZoom.layout,viewport=document.querySelector('.cv-paper-window');
+    if(!layout||!viewport)return;
+    const scale=clamp(next,layout.fit,CV_MAX_ZOOM);
+    if(scale<=layout.fit+.001){fitCV();return;}
+    const rect=viewport.getBoundingClientRect();
+    const ax=clientX==null?0:clientX-rect.left-rect.width/2;
+    const ay=clientY==null?0:clientY-rect.top-rect.height/2;
+    const pan=zoomPanAt(cvZoom.x,cvZoom.y,ax,ay,layout.scale,scale);
+    cvZoom.scale=scale;cvZoom.x=pan.x;cvZoom.y=pan.y;window.adjustCVScale();
+}
+function panCV(dx,dy) {cvZoom.x+=dx;cvZoom.y+=dy;window.adjustCVScale();}
+
+function setupCanvasZoom() {
+    const viewport=document.querySelector('.cv-paper-window'),toolbar=document.getElementById('cv-zoom-tools');
+    const stage=document.querySelector('.cv-stage'),actions=document.querySelector('.cv-app-actions');
+    const desktop=window.matchMedia('(min-width:1024px)');
+    const placeToolbar=()=>{if(desktop.matches)actions.prepend(toolbar);else stage.append(toolbar);window.adjustCVScale();};
+    desktop.addEventListener('change',placeToolbar);placeToolbar();
+    document.getElementById('cv-zoom-in').addEventListener('click',()=>zoomCV(cvZoom.layout.scale*1.25));
+    document.getElementById('cv-zoom-out').addEventListener('click',()=>zoomCV(cvZoom.layout.scale/1.25));
+    document.getElementById('cv-zoom-fit').addEventListener('click',fitCV);
+    viewport.addEventListener('wheel',event=>{
+        if(!cvZoom.layout||event.target.closest('button,input,select,textarea'))return;
+        event.preventDefault();
+        const delta=event.deltaY*(event.deltaMode===1?16:event.deltaMode===2?100:1);
+        zoomCV(cvZoom.layout.scale*Math.exp(clamp(-delta*.002,-.5,.5)),event.clientX,event.clientY);
+    },{passive:false});
+    viewport.addEventListener('dblclick',event=>{
+        if(event.target.closest('button,a,input,select,textarea'))return;
+        if(cvZoom.scale===null)zoomCV(Math.max(1.25,cvZoom.layout.scale*1.8),event.clientX,event.clientY);
+        else fitCV();
+    });
+    viewport.addEventListener('keydown',event=>{
+        if(event.target!==viewport||!cvZoom.layout)return;
+        const key=event.key;
+        if(key==='+'||key==='=')zoomCV(cvZoom.layout.scale*1.25);
+        else if(key==='-')zoomCV(cvZoom.layout.scale/1.25);
+        else if(key==='0'||key==='Home')fitCV();
+        else if(key==='ArrowLeft')panCV(60,0);
+        else if(key==='ArrowRight')panCV(-60,0);
+        else if(key==='ArrowUp')panCV(0,60);
+        else if(key==='ArrowDown')panCV(0,-60);
+        else return;
+        event.preventDefault();
+    });
+    const pointers=new Map();
+    let dragged=false;
+    const interactive='button,a,input,select,textarea,[contenteditable=true]';
+    const point=e=>({x:e.clientX,y:e.clientY});
+    const capture=id=>{try{viewport.setPointerCapture(id);}catch{}};
+    viewport.addEventListener('pointerdown',event=>{
+        if(event.button!==0||event.target.closest(interactive))return;
+        if(!pointers.size)dragged=false;
+        pointers.set(event.pointerId,{...point(event),startX:event.clientX,startY:event.clientY});
+        if(pointers.size===2){
+            dragged=true;for(const id of pointers.keys())capture(id);
+        }
+    });
+    viewport.addEventListener('pointermove',event=>{
+        if(!pointers.has(event.pointerId)||!cvZoom.layout)return;
+        const old=pointers.get(event.pointerId),next=point(event);
+        if(pointers.size===2){
+            const other=[...pointers.entries()].find(([id])=>id!==event.pointerId)[1];
+            const before=Math.hypot(old.x-other.x,old.y-other.y),after=Math.hypot(next.x-other.x,next.y-other.y);
+            if(before>1&&after>1){
+                zoomCV(cvZoom.layout.scale*after/before,(old.x+other.x)/2,(old.y+other.y)/2);
+                panCV((next.x-old.x)/2,(next.y-old.y)/2);
+            }
+            dragged=true;
+        }else if(viewport.classList.contains('is-pannable')){
+            if(!dragged&&Math.hypot(next.x-old.startX,next.y-old.startY)>4){dragged=true;capture(event.pointerId);}
+            if(dragged)panCV(next.x-old.x,next.y-old.y);
+        }
+        pointers.set(event.pointerId,{...old,...next});
+        if(dragged){viewport.classList.add('is-dragging');event.preventDefault();}
+    });
+    const end=event=>{
+        pointers.delete(event.pointerId);
+        if(!pointers.size){viewport.classList.remove('is-dragging');setTimeout(()=>{if(!pointers.size)dragged=false;},0);}
+    };
+    viewport.addEventListener('pointerup',end);viewport.addEventListener('pointercancel',end);
+    viewport.addEventListener('lostpointercapture',event=>{if(pointers.has(event.pointerId))end(event);});
+    viewport.addEventListener('pointerleave',event=>{if(!viewport.hasPointerCapture(event.pointerId))end(event);});
+    viewport.addEventListener('click',event=>{if(dragged){event.preventDefault();event.stopPropagation();}},true);
+    viewport.addEventListener('dragstart',event=>{if(viewport.classList.contains('is-pannable'))event.preventDefault();});
+    new ResizeObserver(window.adjustCVScale).observe(viewport);
+}
+
+document.addEventListener('DOMContentLoaded',()=>{
+    const toggle=document.getElementById('cv-dock-toggle'),tools=document.getElementById('cv-tools');
+    toggle.addEventListener('click',()=>{
+        const hidden=!tools.hidden;
+        tools.hidden=hidden;
+        document.body.classList.toggle('cv-tools-hidden',hidden);
+        toggle.setAttribute('aria-expanded',String(!hidden));
+        toggle.setAttribute('aria-label',hidden?'Mostrar herramientas':'Ocultar herramientas');
+        toggle.title=toggle.getAttribute('aria-label');
+        toggle.querySelector('span').textContent=hidden?'Herramientas':'Ocultar';
         window.adjustCVScale();
     });
-    new ResizeObserver(window.adjustCVScale).observe(stage);
+    setupCanvasZoom();
     window.adjustCVScale();
 });
-window.addEventListener('resize', window.adjustCVScale);
-window.visualViewport?.addEventListener('resize', window.adjustCVScale);
-window.addEventListener('afterprint', window.adjustCVScale);
+window.addEventListener('resize',window.adjustCVScale);
+window.visualViewport?.addEventListener('resize',window.adjustCVScale);
+window.addEventListener('afterprint',window.adjustCVScale);

@@ -26,3 +26,17 @@ test('section scripts load as native modules without unsafe-eval',async()=>{
         assert.equal(typeof m.onOverflow,'function');
     }
 });
+
+test('fit mode keeps the whole page within the viewport and clamps pan',()=>{
+    const r=context.computeCVZoomLayout(794,1123,600,700,null,300,-400);
+    assert.ok(r.w<=600&&r.h<=700);
+    assert.equal(r.x,0); assert.equal(r.y,0);
+});
+test('manual zoom clamps panning to page edges and maximum magnification',()=>{
+    const r=context.computeCVZoomLayout(794,1123,600,700,4,99999,-99999);
+    assert.equal(r.scale,3); assert.equal(r.x,r.maxX); assert.equal(r.y,-r.maxY);
+});
+test('pointer-anchored zoom preserves the location under the cursor',()=>{
+    const r=context.zoomPanAt(20,30,100,150,1,2);
+    assert.equal(r.x,-60); assert.equal(r.y,-90);
+});
