@@ -109,6 +109,8 @@ async function renderAllCV() {
     // 2. Cargar y renderizar cada sección individualmente y en paralelo.
     const renderPromises = activeShells.map(({ cfg, el }) => populateSection(cfg, el, areaWeights));
     await Promise.all(renderPromises);
+    await document.fonts.ready;
+    fitDocumentSections();
 
     if (document.getElementById('loading-screen')) {
         document.getElementById('loading-screen').remove();
@@ -305,6 +307,7 @@ window.refreshSection = async function(sectionId) {
     const el = document.getElementById(`section-${sectionId}`);
     if (el) {
         await populateSection(sec, el);
+        fitDocumentSections();
     }
     // Emitir evento para indicar que el CV se redibujó de alguna forma
     document.dispatchEvent(new CustomEvent('cv-refreshed'));
@@ -355,105 +358,274 @@ function injectStyles(sectionId, path) {
 
 async function loadSectionScript(id, path, data, cfg, el) {
     try {
-        const res = await fetch(`${path}/script.js`);
-        if (!res.ok) return;
-        const code = await res.text();
-        const scriptName = `section_${id.replace(/-/g, '_')}_script`;
-        const fn = new Function('data', 'cfg', 'el', `${code}`);
-        const result = fn(data, cfg, el);
-        window[scriptName] = result;
-        if (result && typeof result.init === 'function') result.init(data, cfg, el);
+        // A real ES module works under Vercel's CSP without unsafe-eval.
+        const url = new URL(path + '/script.js', document.baseURI).href;
+        const result = await import(url);
+        if (typeof result.init === 'function') result.init(data, cfg, el);
+        el.__fitContent = typeof result.onOverflow === 'function' ? () => result.onOverflow(el, cfg) : null;
     } catch (e) {
         console.error(`[Script] Error en ${id}:`, e);
     }
 }
 
-/**
- * Función de escalado inteligente para encajar la hoja A4 en la pantalla en dispositivos móviles o pequeños.
- */
-window.adjustCVScale = function() {
-    const page = document.getElementById('cv-page');
-    const wrapper = document.getElementById('cv-wrapper');
-    if (!page || !wrapper) return;
 
-    const viewport = wrapper.parentElement;
-    if (!viewport) return;
-
-    // Obtener de forma robusta las dimensiones reales del contenedor padre (.cv-viewport)
-    // restando sus paddings dinámicos (que varían por CSS o en móvil/escritorio)
-    const style = window.getComputedStyle(viewport);
-    const paddingLeft = parseFloat(style.paddingLeft) || 0;
-    const paddingRight = parseFloat(style.paddingRight) || 0;
-    const availableWidth = viewport.clientWidth - paddingLeft - paddingRight;
-
-    // Dimensiones originales del folio A4 según la hoja de estilos CSS (794px x 1123px)
-    const pageOriginalWidth = 794;
-    const pageOriginalHeight = 1123;
-
-    console.log("adjustCVScale - availableWidth:", availableWidth, "pageOriginalWidth:", pageOriginalWidth);
-
-    if (availableWidth < pageOriginalWidth) {
-        const scale = availableWidth / pageOriginalWidth;
-        console.log("adjustCVScale - scaling to:", scale);
-
-        // Usamos posicionamiento absoluto para que no dependa del centrado de flexbox del padre al transformarse
-        page.style.position = 'absolute';
-        page.style.left = '0';
-        page.style.top = '0';
-        page.style.transform = `scale(${scale})`;
-        page.style.transformOrigin = 'top left';
-
-        // El contenedor externo debe adaptarse al tamaño escalado exacto para centrarse y fluir correctamente
-        const scaledWidth = pageOriginalWidth * scale;
-        const scaledHeight = pageOriginalHeight * scale;
-        wrapper.style.width = `${scaledWidth}px`;
-        wrapper.style.height = `${scaledHeight}px`;
-        wrapper.style.position = 'relative';
-    } else {
-        page.style.transform = 'none';
-        page.style.position = 'static';
-        page.style.left = 'auto';
-        page.style.top = 'auto';
-        wrapper.style.width = 'auto';
-        wrapper.style.height = 'auto';
-        wrapper.style.position = 'relative';
-    }
+/** Measure normal-flow content only: floating edit/debug controls do not occupy paper. */
+window.cvSectionContentHeight = function(el) {
+    const children = [...el.children].filter(child => {
+        const style = getComputedStyle(child);
+        return style.display !== 'none' && style.position !== 'absolute' && style.position !== 'fixed';
+    });
+    const style = getComputedStyle(el);
+    return Math.max(0, ...children.map(child => child.offsetTop + child.offsetHeight +
+        (parseFloat(getComputedStyle(child).marginBottom) || 0))) + (parseFloat(style.paddingBottom) || 0);
 };
 
-// Registrar eventos de redimensionamiento y preparación para impresión
-window.addEventListener('resize', () => {
-    if (typeof window.adjustCVScale === 'function') {
-        window.adjustCVScale();
-    }
-});
-
-// Usar ResizeObserver para detectar de manera proactiva cualquier cambio de dimensiones en .cv-viewport
-// (por ejemplo al colapsar/expandir paneles laterales) y auto-ajustar el escalado instantáneamente.
-document.addEventListener('DOMContentLoaded', () => {
-    const viewport = document.querySelector('.cv-viewport');
-    if (viewport && typeof window.adjustCVScale === 'function') {
-        const resizeObserver = new ResizeObserver(() => {
-            window.adjustCVScale();
+/** First reserve actual content needs, then share remaining space by configured priority. */
+function distributeSectionSpace(entries, available) {
+    const budgets = entries.map(e => e.minimum);
+    let remaining = Math.max(0, available - budgets.reduce((a,b) => a+b, 0));
+    // Water-fill up to natural content height; small sections cannot hoard a large share.
+    for (let pass = 0; pass <= entries.length && remaining > .1; pass++) {
+        const active = entries.map((e,i) => ({...e,i})).filter(e => budgets[e.i] + .1 < e.natural);
+        if (!active.length) break;
+        const total = active.reduce((sum,e) => sum + e.weight, 0);
+        const pool = remaining;
+        active.forEach(e => {
+            const amount = Math.min(e.natural - budgets[e.i], pool * e.weight / total);
+            budgets[e.i] += amount; remaining -= amount;
         });
-        resizeObserver.observe(viewport);
     }
-});
+    const expandable = entries.map((e,i) => ({...e,i})).filter(e => e.expandable);
+    if (expandable.length && remaining > 0) {
+        const total = expandable.reduce((sum,e) => sum + e.weight, 0);
+        expandable.forEach(e => { budgets[e.i] += remaining * e.weight / total; });
+    }
+    return budgets;
+}
 
-// Desactivar el escalado de pantalla móvil al imprimir para que el PDF se genere en un folio A4 real y normal
-window.addEventListener('beforeprint', () => {
-    const page = document.getElementById('cv-page');
-    const wrapper = document.getElementById('cv-wrapper');
-    if (page) {
-        page.style.transform = 'none';
-        page.style.transformOrigin = 'initial';
-    }
-    if (wrapper) {
-        wrapper.style.height = 'auto';
-    }
-});
+function fitDocumentSections() {
+    const config = window.CVConfig;
+    if (!config) return;
+    document.querySelectorAll('#cv-page .area-container').forEach(area => {
+        area.style.rowGap = '0px';
+        const sections = [...area.querySelectorAll(':scope > .cv-section')].filter(el => getComputedStyle(el).position !== 'absolute');
+        const entries = sections.map(el => {
+            const cfg = config.sections.find(sec => el.id === 'section-' + sec.id);
+            el.style.flex = '0 0 auto';
+            el.style.removeProperty('height');
+            el.__measuring = true;
+            el.__fitContent?.(); // reset any prior compression to measure content demand
+            el.__measuring = false;
+            const natural = Math.ceil(Math.max(el.offsetHeight, window.cvSectionContentHeight(el)));
+            const weight = typeof cfg?.weight === 'number' && cfg.weight > 0 ? cfg.weight : 1;
+            return {el, natural, weight, fixed: !cfg?.weight || !el.__fitContent,
+                expandable: Boolean(cfg?.weight && el.__fitContent)};
+        });
+        const style = getComputedStyle(area);
+        const vertical = (parseFloat(style.paddingTop)||0) + (parseFloat(style.paddingBottom)||0);
+        const margins = sections.reduce((total,el) => {
+            const css = getComputedStyle(el);
+            return total + (parseFloat(css.marginTop)||0) + (parseFloat(css.marginBottom)||0);
+        }, 0);
+        const available = Math.max(0, area.clientHeight - vertical - margins - 2);
+        const fixed = entries.filter(e => e.fixed);
+        const flexible = entries.filter(e => !e.fixed);
+        const budget = Math.max(0, available - fixed.reduce((sum,e) => sum+e.natural,0));
+        const totalNatural = flexible.reduce((sum,e)=>sum+e.natural,0);
+        // A small content floor protects headings; explicit weights govern the rest.
+        const floors = flexible.map(e => Math.min(e.natural, Math.max(40, Math.min(80, e.natural*.35))));
+        const floorTotal = floors.reduce((sum,n)=>sum+n,0);
+        flexible.forEach((e,i) => {e.minimum = totalNatural <= budget ? e.natural :
+            floors[i]*Math.min(1,budget/Math.max(1,floorTotal));});
+        const sizes = distributeSectionSpace(flexible,budget);
+        flexible.forEach((e,i)=>{e.el.style.flex = '0 0 '+Math.floor(sizes[i])+'px';});
+        flexible.forEach(e=>e.el.__fitContent?.());
+        // Reassign unused space to sections that were compacted or still exceed their budget.
+        // Never shrink below measured visible content or the configured natural size for full sections.
+        const needy = flexible.filter(e=>e.el.querySelector('.is-minimized,.is-micro') || window.cvSectionContentHeight(e.el)>e.el.clientHeight+1);
+        if(needy.length){
+            let freed=0;
+            flexible.filter(e=>!needy.includes(e)).forEach(e=>{
+                const used=Math.ceil(window.cvSectionContentHeight(e.el))+2;
+                const current=e.el.clientHeight;
+                if(current>used+3){e.el.style.flex='0 0 '+used+'px';freed+=current-used;}
+            });
+            const weights=needy.reduce((sum,e)=>sum+e.weight,0);
+            if(freed>0){
+                needy.forEach(e=>{e.el.style.flex='0 0 '+Math.floor(e.el.clientHeight+freed*e.weight/weights)+'px';});
+                needy.forEach(e=>e.el.__fitContent?.());
+            }
+        }
+        // Keep any residual space as balanced gaps between sections, not empty boxes.
+        const used=sections.reduce((sum,el)=>sum+el.offsetHeight,0);
+        const leftover=available-used;
+        if(leftover>4 && sections.length>1){
+            area.style.rowGap=Math.min(8,Math.floor(leftover/(sections.length-1)))+'px';
+        }else area.style.rowGap='0px';
+    });
+}
+window.fitDocumentSections = fitDocumentSections;
 
-window.addEventListener('afterprint', () => {
-    if (typeof window.adjustCVScale === 'function') {
+/**
+ * Zoom is screen-only. A null scale is fit mode; manual scale and pan do not
+ * modify the A4 layout, CV settings, data, or PDF output.
+ */
+const cvZoom = {scale:null, x:0, y:0, layout:null};
+const CV_MAX_ZOOM = 3;
+function clamp(value, min, max) {return Math.min(max,Math.max(min,value));}
+function computeCVZoomLayout(width,height,availableWidth,availableHeight,scale,x,y) {
+    const fit = Math.min(1,availableWidth/width,availableHeight/height);
+    const zoom = scale === null ? fit : clamp(scale,fit,CV_MAX_ZOOM);
+    const w=width*zoom,h=height*zoom;
+    // Pan is always available, including the free margins when the page fits.
+    const maxX=Math.abs(w-availableWidth)/2;
+    const maxY=Math.abs(h-availableHeight)/2;
+    return {fit,scale:zoom,w,h,maxX,maxY,x:maxX===0?0:clamp(x,-maxX,maxX),y:maxY===0?0:clamp(y,-maxY,maxY)};
+}
+function zoomPanAt(x,y,anchorX,anchorY,oldScale,newScale) {
+    const ratio = newScale/oldScale;
+    return {x:anchorX-(anchorX-x)*ratio,y:anchorY-(anchorY-y)*ratio};
+}
+
+window.adjustCVScale = function() {
+    const page=document.getElementById('cv-page'),wrapper=document.getElementById('cv-wrapper');
+    const viewport=wrapper?.parentElement;
+    if (!page || !viewport || window.matchMedia('print').matches) return;
+    const width=page.offsetWidth,height=page.offsetHeight,aw=viewport.clientWidth,ah=viewport.clientHeight;
+    if (!(width>0&&height>0&&aw>0&&ah>0)) return;
+    const layout=computeCVZoomLayout(width,height,aw,ah,cvZoom.scale,cvZoom.x,cvZoom.y);
+    cvZoom.layout=layout;cvZoom.x=layout.x;cvZoom.y=layout.y;
+    if(cvZoom.scale!==null)cvZoom.scale=layout.scale;
+    wrapper.style.width=layout.w+'px';wrapper.style.height=layout.h+'px';
+    wrapper.style.left=((aw-layout.w)/2+layout.x)+'px';wrapper.style.top=((ah-layout.h)/2+layout.y)+'px';
+    page.style.transform='scale('+layout.scale+')';
+    viewport.classList.toggle('is-pannable',layout.maxX>0.5||layout.maxY>0.5);
+    const value=document.getElementById('cv-zoom-value');
+    if(value){const label=Math.round(layout.scale*100)+'%'; if(value.textContent!==label)value.textContent=label;}
+    document.getElementById('cv-zoom-out').disabled=layout.scale<=layout.fit+.001;
+    document.getElementById('cv-zoom-in').disabled=layout.scale>=CV_MAX_ZOOM-.001;
+    document.getElementById('cv-zoom-fit').classList.toggle('is-fit',cvZoom.scale===null&&Math.abs(cvZoom.x)<.5&&Math.abs(cvZoom.y)<.5);
+    const menu=document.getElementById('cv-zoom-menu');
+    menu.classList.toggle('is-zoomed',cvZoom.scale!==null);
+    menu.setAttribute('aria-label','Zoom y desplazamiento del CV');
+};
+
+function fitCV() {cvZoom.scale=null;cvZoom.x=0;cvZoom.y=0;window.adjustCVScale();}
+function zoomCV(next,clientX,clientY) {
+    const layout=cvZoom.layout,viewport=document.querySelector('.cv-paper-window');
+    if(!layout||!viewport)return;
+    const scale=clamp(next,layout.fit,CV_MAX_ZOOM);
+    if(scale<=layout.fit+.001){fitCV();return;}
+    const rect=viewport.getBoundingClientRect();
+    const ax=clientX==null?0:clientX-rect.left-rect.width/2;
+    const ay=clientY==null?0:clientY-rect.top-rect.height/2;
+    const pan=zoomPanAt(cvZoom.x,cvZoom.y,ax,ay,layout.scale,scale);
+    cvZoom.scale=scale;cvZoom.x=pan.x;cvZoom.y=pan.y;window.adjustCVScale();
+}
+function panCV(dx,dy) {cvZoom.x+=dx;cvZoom.y+=dy;window.adjustCVScale();}
+
+function setupCanvasZoom() {
+    const viewport=document.querySelector('.cv-paper-window');
+    const toggle=document.getElementById('cv-zoom-menu'),control=toggle.parentElement;
+    const desktop=window.matchMedia('(min-width:1024px)');
+    const showMenu=open=>{
+        control.classList.toggle('is-open',open&&!desktop.matches);
+        toggle.setAttribute('aria-expanded',String(open&&!desktop.matches));
+    };
+    desktop.addEventListener('change',()=>{showMenu(false);window.adjustCVScale();});
+    toggle.addEventListener('click',()=>showMenu(!control.classList.contains('is-open')));
+    document.addEventListener('pointerdown',event=>{if(!control.contains(event.target))showMenu(false);});
+    document.addEventListener('keydown',event=>{if(event.key==='Escape'&&control.classList.contains('is-open')){showMenu(false);toggle.focus();}});
+    document.getElementById('cv-zoom-in').addEventListener('click',()=>zoomCV(cvZoom.layout.scale*1.25));
+    document.getElementById('cv-zoom-out').addEventListener('click',()=>zoomCV(cvZoom.layout.scale/1.25));
+    document.getElementById('cv-zoom-fit').addEventListener('click',()=>{fitCV();showMenu(false);});
+    viewport.addEventListener('wheel',event=>{
+        if(!cvZoom.layout||event.target.closest('button,input,select,textarea'))return;
+        event.preventDefault();
+        const unit=event.deltaMode===1?16:event.deltaMode===2?100:1;
+        if(!event.ctrlKey&&!event.metaKey&&(event.shiftKey||Math.abs(event.deltaX)>Math.abs(event.deltaY))){
+            panCV(-(event.deltaX||(event.shiftKey?event.deltaY:0))*unit,-(event.shiftKey?0:event.deltaY)*unit);return;
+        }
+        const delta=event.deltaY*unit;
+        zoomCV(cvZoom.layout.scale*Math.exp(clamp(-delta*.002,-.5,.5)),event.clientX,event.clientY);
+    },{passive:false});
+    viewport.addEventListener('dblclick',event=>{
+        if(event.target.closest('button,a,input,select,textarea'))return;
+        if(cvZoom.scale===null)zoomCV(Math.max(1.25,cvZoom.layout.scale*1.8),event.clientX,event.clientY);
+        else fitCV();
+    });
+    viewport.addEventListener('keydown',event=>{
+        if(event.target!==viewport||!cvZoom.layout)return;
+        const key=event.key;
+        if(key==='+'||key==='=')zoomCV(cvZoom.layout.scale*1.25);
+        else if(key==='-')zoomCV(cvZoom.layout.scale/1.25);
+        else if(key==='0'||key==='Home')fitCV();
+        else if(key==='ArrowLeft')panCV(60,0);
+        else if(key==='ArrowRight')panCV(-60,0);
+        else if(key==='ArrowUp')panCV(0,60);
+        else if(key==='ArrowDown')panCV(0,-60);
+        else return;
+        event.preventDefault();
+    });
+    const pointers=new Map();
+    let dragged=false;
+    const interactive='button,a,input,select,textarea,[contenteditable=true]';
+    const point=e=>({x:e.clientX,y:e.clientY});
+    const capture=id=>{try{viewport.setPointerCapture(id);}catch{}};
+    viewport.addEventListener('pointerdown',event=>{
+        if(event.button!==0||event.target.closest(interactive))return;
+        if(!pointers.size)dragged=false;
+        pointers.set(event.pointerId,{...point(event),startX:event.clientX,startY:event.clientY});
+        if(viewport.classList.contains('is-pannable')){viewport.focus({preventScroll:true});capture(event.pointerId);event.preventDefault();}
+        if(pointers.size===2){
+            dragged=true;for(const id of pointers.keys())capture(id);
+        }
+    });
+    viewport.addEventListener('pointermove',event=>{
+        if(!pointers.has(event.pointerId)||!cvZoom.layout)return;
+        const old=pointers.get(event.pointerId),next=point(event);
+        if(pointers.size===2){
+            const other=[...pointers.entries()].find(([id])=>id!==event.pointerId)[1];
+            const before=Math.hypot(old.x-other.x,old.y-other.y),after=Math.hypot(next.x-other.x,next.y-other.y);
+            if(before>1&&after>1){
+                zoomCV(cvZoom.layout.scale*after/before,(old.x+other.x)/2,(old.y+other.y)/2);
+                panCV((next.x-old.x)/2,(next.y-old.y)/2);
+            }
+            dragged=true;
+        }else if(viewport.classList.contains('is-pannable')){
+            if(!dragged&&Math.hypot(next.x-old.startX,next.y-old.startY)>4){dragged=true;capture(event.pointerId);}
+            if(dragged)panCV(next.x-old.x,next.y-old.y);
+        }
+        pointers.set(event.pointerId,{...old,...next});
+        if(dragged){viewport.classList.add('is-dragging');event.preventDefault();}
+    });
+    const end=event=>{
+        pointers.delete(event.pointerId);
+        if(!pointers.size){viewport.classList.remove('is-dragging');setTimeout(()=>{if(!pointers.size)dragged=false;},0);}
+    };
+    viewport.addEventListener('pointerup',end);viewport.addEventListener('pointercancel',end);
+    viewport.addEventListener('lostpointercapture',event=>{if(pointers.has(event.pointerId))end(event);});
+    viewport.addEventListener('pointerleave',event=>{if(!viewport.hasPointerCapture(event.pointerId))end(event);});
+    viewport.addEventListener('click',event=>{if(dragged){event.preventDefault();event.stopPropagation();}},true);
+    viewport.addEventListener('dragstart',event=>{if(viewport.classList.contains('is-pannable'))event.preventDefault();});
+    new ResizeObserver(window.adjustCVScale).observe(viewport);
+}
+
+document.addEventListener('DOMContentLoaded',()=>{
+    const toggle=document.getElementById('cv-dock-toggle'),tools=document.getElementById('cv-tools');
+    toggle.addEventListener('click',()=>{
+        const hidden=!tools.hidden;
+        tools.hidden=hidden;
+        document.body.classList.toggle('cv-tools-hidden',hidden);
+        toggle.setAttribute('aria-expanded',String(!hidden));
+        toggle.setAttribute('aria-label',hidden?'Mostrar herramientas':'Ocultar herramientas');
+        toggle.title=toggle.getAttribute('aria-label');
+        toggle.querySelector('span').textContent=hidden?'Herramientas':'Ocultar';
         window.adjustCVScale();
-    }
+    });
+    setupCanvasZoom();
+    window.adjustCVScale();
 });
+window.addEventListener('resize',window.adjustCVScale);
+window.visualViewport?.addEventListener('resize',window.adjustCVScale);
+window.addEventListener('afterprint',window.adjustCVScale);

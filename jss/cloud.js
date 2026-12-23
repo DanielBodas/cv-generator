@@ -63,7 +63,7 @@
     }
     async function open() {
         status('Conectando…');
-        const session=await request('/api/session');identity=session.identity;environment=session.environment;
+        const session=await request('/api/session');identity=session.identity;environment=session.environment;window.CVInstall?.setEnvironment(environment);
         if(!session.authenticated)await login(session);else loading();
         const workspace=await request('/api/workspace');
         if(!workspace.draft?.masterConfig||!workspace.draft?.sectionsData)throw new Error('No se encontró el CV migrado.');
@@ -73,7 +73,7 @@
     function ready() {const label=document.getElementById('cv-dev-label');if(label)label.hidden=environment!=='preview';document.body.classList.remove('cv-locked');document.getElementById('cv-access-layer')?.setAttribute('aria-hidden','true');setTimeout(checkFit,100);}
     function checkFit() {
         const button=document.getElementById('cv-overflow');if(!button)return;
-        const overflow=[...document.querySelectorAll('#cv-page .area-container')].some(el=>el.scrollHeight>el.clientHeight+3||el.scrollWidth>el.clientWidth+3);
+        const overflow=[...document.querySelectorAll('#cv-page .area-container')].some(el=>el.scrollHeight>el.clientHeight+3||el.scrollWidth>el.clientWidth+3) || [...document.querySelectorAll('#cv-page .cv-section')].some(el=>getComputedStyle(el).position!=='absolute' && window.cvSectionContentHeight?.(el)>el.clientHeight+2);
         button.hidden=!overflow;return overflow;
     }
     function showFit() {showModal(`<div class="modal-header"><h2>Espacio del documento</h2><button class="btn-close" onclick="closeModal()">×</button></div><div class="modal-body"><p class="modal-desc-text">Hay contenido que podría quedar fuera de la hoja A4. Revisa los pesos de las secciones o compacta el texto antes de exportar. No se ha eliminado ningún dato de tu CV.</p><button class="modal-btn" onclick="closeModal();document.getElementById('btn-structure').click()">Revisar estructura</button></div>`);}
@@ -100,7 +100,7 @@
     async function showHistory(){
         if(!authenticated)return;
         const html=`<div class="modal-header"><h2>Historial de versiones</h2><button class="btn-close" onclick="closeModal()">×</button></div><div class="modal-body cv-history"><p class="modal-desc-text">El CV actual es tu borrador de trabajo. Guarda una versión cuando quieras conservar exactamente el contenido y diseño de hoy.</p><form id="cv-save-version"><label for="cv-version-name">Nombre de la versión</label><div class="cv-history-row"><input id="cv-version-name" placeholder="Ej. Diciembre 2026" maxlength="100" required><button class="modal-btn" type="submit">Guardar</button></div></form><div id="cv-history-message" role="status"></div><p class="modal-section-label">Versiones guardadas</p><div id="cv-versions-list">Cargando…</div></div>`;
-        showModal(html);
+        showModal(html, 'btn-history');
         const list=document.getElementById('cv-versions-list'),message=document.getElementById('cv-history-message');
         const load=async()=>{try{const result=await request('/api/versions');list.replaceChildren();if(!result.versions.length)list.textContent='Todavía no hay versiones.';for(const entry of result.versions){const row=document.createElement('div');row.className='cv-version';const info=document.createElement('div');const name=document.createElement('strong');name.textContent=entry.name;const date=document.createElement('small');date.textContent=new Date(entry.createdAt).toLocaleString('es-ES');info.append(name,date);const btn=document.createElement('button');btn.className='cv-version-restore';btn.textContent='Restaurar';btn.onclick=async()=>{if(!confirm('¿Restaurar esta versión? Se guardará una copia del borrador actual.'))return;btn.disabled=true;try{await restore(entry._id);closeModal();}catch(e){message.textContent=e.message;btn.disabled=false;}};row.append(info,btn);list.append(row);}}catch(e){list.textContent=e.message;}};
         document.getElementById('cv-save-version').onsubmit=async e=>{e.preventDefault();const input=document.getElementById('cv-version-name'),btn=e.target.querySelector('button');btn.disabled=true;try{await saveVersion(input.value);input.value='';message.textContent='Versión guardada.';await load();}catch(e){message.textContent=e.message;}finally{btn.disabled=false;}};
@@ -108,7 +108,7 @@
     }
     function showContent(){
         if(!authenticated)return;
-        showModal(`<div class="modal-header"><h2>Contenido del CV</h2><button class="btn-close" onclick="closeModal()">×</button></div><div class="modal-body cv-content-panel"><p class="modal-desc-text">Edita cualquier sección, aunque no esté visible en la hoja.</p><div id="cv-content-list"></div></div>`);
+        showModal(`<div class="modal-header"><h2>Contenido del CV</h2><button class="btn-close" onclick="closeModal()">×</button></div><div class="modal-body cv-content-panel"><p class="modal-desc-text">Edita cualquier sección, aunque no esté visible en la hoja.</p><div id="cv-content-list"></div></div>`, "btn-content");
         const list=document.getElementById('cv-content-list');
         for(const section of window.CVConfig.sections){
             const row=document.createElement('button');row.type='button';row.className='cv-content-row';
@@ -120,7 +120,8 @@
     function printCV(){if(checkFit()&&!confirm('Hay contenido que podría quedar fuera de A4. ¿Exportar el PDF de todos modos?'))return;window.print();}
     async function showAccount(){
         if(!authenticated)return;
-        showModal(`<div class="modal-header"><h2>Cuenta y accesos</h2><button class="btn-close" onclick="closeModal()">×</button></div><div class="modal-body cv-account-panel"><div class="cv-account-card"><strong id="cv-account-type">Sesión privada</strong><span id="cv-account-description"></span></div><p class="modal-section-label">Actividad de acceso</p><p class="modal-desc-text">Últimos 100 inicios y cierres de sesión. El código de acceso no identifica personalmente a quien lo introduce.</p><div id="cv-access-list" class="cv-access-list" aria-live="polite">Cargando…</div><div id="cv-account-message" role="status" class="cv-cloud-error"></div><button id="cv-logout" class="modal-btn-action danger-action">Cerrar sesión</button></div>`);
+        showModal(`<div class="modal-header"><h2>Cuenta y accesos</h2><button class="btn-close" onclick="closeModal()">×</button></div><div class="modal-body cv-account-panel"><div class="cv-account-card"><strong id="cv-account-type">Sesión privada</strong><span id="cv-account-description"></span></div><div id="cv-install-account" class="cv-install-slot" data-cv-install-slot hidden></div><p class="modal-section-label">Actividad de acceso</p><p class="modal-desc-text">Últimos 100 inicios y cierres de sesión. El código de acceso no identifica personalmente a quien lo introduce.</p><div id="cv-access-list" class="cv-access-list" aria-live="polite">Cargando…</div><div id="cv-account-message" role="status" class="cv-cloud-error"></div><button id="cv-logout" class="modal-btn-action danger-action">Cerrar sesión</button></div>`);
+        window.CVInstall?.renderAll();
         document.getElementById('cv-account-type').textContent=identity?.method==='google'?'Cuenta Google verificada':'Acceso mediante código';
         document.getElementById('cv-account-description').textContent=identity?.verifiedEmail||'Identidad personal no verificada en esta modalidad.';
         const list=document.getElementById('cv-access-list'),message=document.getElementById('cv-account-message');
@@ -131,7 +132,7 @@
         }catch(e){list.textContent=e.message;}
     }
     document.addEventListener('cv-refreshed',()=>setTimeout(checkFit,100));
-    document.addEventListener('cv-loaded',()=>setTimeout(checkFit,100));
+    document.addEventListener('cv-loaded',()=>{setTimeout(checkFit,100);if(matchMedia('(min-width: 1024px)').matches)showContent();});
     window.addEventListener('resize',()=>setTimeout(checkFit,100));
     document.addEventListener('DOMContentLoaded',()=>{document.getElementById('cv-cloud-status').addEventListener('click',()=>{if(pending&&!blocked)flush().catch(()=>{});});});
     window.addEventListener('beforeunload',event=>{if(pending||inFlight){event.preventDefault();event.returnValue='';}});

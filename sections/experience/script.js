@@ -31,7 +31,7 @@ function init(data, cfg, el) {
         });
     });
 
-    setupOverflowController(el, cfg);
+
 }
 
 function renderJourneyTimeline(items, container) {
@@ -70,23 +70,15 @@ function renderJourneyTimeline(items, container) {
 
 function onOverflow(el, cfg) {
     const items = Array.from(el.querySelectorAll('.exp-item'));
-    const parentArea = el.closest('.area-container');
 
-    const isOver = () => {
-        const selfOver = el.scrollHeight > (el.clientHeight + 4);
-        const areaOver = parentArea && parentArea.scrollHeight > (parentArea.clientHeight + 4);
-        return selfOver || areaOver;
-    };
+    const isOver = () => !el.__measuring && window.cvSectionContentHeight(el) > el.clientHeight + 1;
 
-    const hasRoom = () => {
-        const selfRoom = el.scrollHeight < (el.clientHeight - 10);
-        const areaRoom = parentArea && parentArea.scrollHeight < (parentArea.clientHeight - 10);
-        return selfRoom && areaRoom;
-    };
+    const hasRoom = () => !el.__measuring && window.cvSectionContentHeight(el) < el.clientHeight - 3;
 
     // Reset completo
     items.forEach(item => item.classList.remove('is-minimized', 'is-micro'));
     el.classList.remove('mode-compact', 'mode-tight');
+    if (cfg.mode === 'compact') el.classList.add('mode-compact');
 
     let gap = 24;
     let roleFz = 12.2;
@@ -105,26 +97,16 @@ function onOverflow(el, cfg) {
 
     update();
 
-    // PASO 1: Colapsar de abajo hacia arriba en modo minimizado ultra-compacto
-    for (let i = items.length - 1; i > 0; i--) {
-        if (!isOver()) break;
-        items[i].classList.add('is-minimized');
-    }
-
-    // PASO 2: Activar modo compact si aún hay overflow
-    if (isOver()) {
-        el.classList.add('mode-compact');
-    }
-
-    // PASO 3: Compresión suave de tipografía y gap
+    // Reducir primero el aire vertical, conservando el contenido de cada puesto.
     let safety = 0;
     while (isOver() && safety < 35) {
         if (gap > 12) gap -= 0.5;
         if (roleFz > 11.2) roleFz -= 0.05;
         if (descLh > 1.34) descLh -= 0.01;
-        update();
-        safety++;
+        update(); safety++;
     }
+    for (let i = items.length - 1; i > 0 && isOver(); i--) items[i].classList.add('is-minimized');
+    if (isOver()) el.classList.add('mode-compact');
 
     // PASO 4: Último recurso — colapsar también el primero
     if (isOver() && items.length > 0) {
@@ -149,47 +131,4 @@ function onOverflow(el, cfg) {
     }
 }
 
-function setupOverflowController(el, cfg) {
-    const parentArea = el.closest('.area-container');
-
-    if (el.__overflowController) {
-        if (el.__overflowController.ro) el.__overflowController.ro.disconnect();
-        window.removeEventListener('resize', el.__overflowController.onResize);
-    }
-
-    let timerId = null;
-    let isRunning = false;
-    let lastRunAt = 0;
-
-    const run = () => {
-        if (isRunning) return;
-        isRunning = true;
-        try {
-            onOverflow(el, cfg);
-            lastRunAt = Date.now();
-        } finally {
-            requestAnimationFrame(() => { isRunning = false; });
-        }
-    };
-
-    const schedule = () => {
-        const now = Date.now();
-        if (now - lastRunAt < 180) return;
-        clearTimeout(timerId);
-        timerId = setTimeout(run, 90);
-    };
-
-    window.addEventListener('resize', schedule);
-
-    let ro = null;
-    if (typeof ResizeObserver !== 'undefined') {
-        ro = new ResizeObserver(schedule);
-        ro.observe(el);
-        if (parentArea) ro.observe(parentArea);
-    }
-
-    el.__overflowController = { ro, onResize: schedule };
-    schedule();
-}
-
-return { init, onOverflow };
+export { init, onOverflow };

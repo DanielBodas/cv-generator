@@ -5,24 +5,15 @@
  */
 
 function init(data, cfg, el) {
-    setupOverflowController(el, cfg);
+
 }
 
 function onOverflow(el, cfg) {
     const items = Array.from(el.querySelectorAll('.iniciatives-card'));
-    const parentArea = el.closest('.area-container');
 
-    const isOver = () => {
-        const selfOver = el.scrollHeight > (el.clientHeight + 4);
-        const areaOver = parentArea && parentArea.scrollHeight > (parentArea.clientHeight + 4);
-        return selfOver || areaOver;
-    };
+    const isOver = () => !el.__measuring && window.cvSectionContentHeight(el) > el.clientHeight + 1;
 
-    const hasRoom = () => {
-        const selfRoom = el.scrollHeight < (el.clientHeight - 8);
-        const areaRoom = parentArea && parentArea.scrollHeight < (parentArea.clientHeight - 10);
-        return selfRoom && areaRoom;
-    };
+    const hasRoom = () => !el.__measuring && window.cvSectionContentHeight(el) < el.clientHeight - 3;
 
     // Reset
     items.forEach(item => item.classList.remove('is-minimized'));
@@ -45,23 +36,17 @@ function onOverflow(el, cfg) {
 
     update();
 
-    // PASO 1: Colapsar de abajo hacia arriba
-    for (let i = items.length - 1; i > 0; i--) {
-        if (!isOver()) break;
-        items[i].classList.add('is-minimized');
-    }
-
-    // PASO 2: Compresión suave si aún desborda
+    // Priorizar las tarjetas completas; reducir el padding antes de minimizarlas.
     let safety = 0;
     while (isOver() && safety < 40) {
-        if (roleFz > 8.2) { roleFz -= 0.1; orgFz -= 0.08; }
-        if (padH > 5)       padH   -= 0.3;
-        if (padV > 3)       padV   -= 0.3;
-        if (gap > 4)        gap    -= 0.3;
-        if (iconSize > 18)  iconSize -= 0.5;
-        update();
-        safety++;
+        if (roleFz > 9.1) { roleFz -= 0.07; orgFz -= 0.045; }
+        if (padH > 6) padH -= 0.25;
+        if (padV > 4) padV -= 0.25;
+        if (gap > 5) gap -= 0.25;
+        if (iconSize > 18) iconSize -= 0.5;
+        update(); safety++;
     }
+    for (let i = items.length - 1; i > 0 && isOver(); i--) items[i].classList.add('is-minimized');
 
     // PASO 3: Último recurso — colapsar el primero también
     if (isOver()) {
@@ -87,47 +72,4 @@ function onOverflow(el, cfg) {
     }
 }
 
-function setupOverflowController(el, cfg) {
-    const parentArea = el.closest('.area-container');
-
-    if (el.__overflowController) {
-        if (el.__overflowController.ro) el.__overflowController.ro.disconnect();
-        window.removeEventListener('resize', el.__overflowController.onResize);
-    }
-
-    let timerId = null;
-    let isRunning = false;
-    let lastRunAt = 0;
-
-    const run = () => {
-        if (isRunning) return;
-        isRunning = true;
-        try {
-            onOverflow(el, cfg);
-            lastRunAt = Date.now();
-        } finally {
-            requestAnimationFrame(() => { isRunning = false; });
-        }
-    };
-
-    const schedule = () => {
-        const now = Date.now();
-        if (now - lastRunAt < 180) return;
-        clearTimeout(timerId);
-        timerId = setTimeout(run, 90);
-    };
-
-    window.addEventListener('resize', schedule);
-
-    let ro = null;
-    if (typeof ResizeObserver !== 'undefined') {
-        ro = new ResizeObserver(schedule);
-        ro.observe(el);
-        if (parentArea) ro.observe(parentArea);
-    }
-
-    el.__overflowController = { ro, onResize: schedule };
-    schedule();
-}
-
-return { init, onOverflow };
+export { init, onOverflow };
