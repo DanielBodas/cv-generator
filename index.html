@@ -4,7 +4,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>CV Generator & Configurator</title>
+    <title>CV Studio · Editor privado</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link
@@ -13,16 +13,35 @@
     <link rel="icon" type="image/svg+xml" href="favicon.svg">
     <link rel="stylesheet" href="css/main.css">
     <link rel="stylesheet" href="css/inline-editor.css">
+    <link rel="stylesheet" href="css/cloud.css">
+    <meta name="robots" content="noindex,nofollow">
 </head>
 
-<body>
+<body class="cv-locked">
 
+    <div id="cv-access-layer" class="cv-access-layer hide-on-print" role="dialog" aria-modal="true" aria-label="Acceso a CV Studio">
+        <section class="cv-access-card">
+            <div class="cv-access-brand"><span class="cv-brand-mark">CV</span><span>CV Studio<small>Espacio privado</small></span></div>
+            <div id="cv-access-content" aria-live="polite"><div class="cv-loading-indicator"></div><h2>Abriendo tu espacio</h2><p>Comprobando la sesión…</p></div>
+        </section>
+    </div>
+    <header class="cv-app-header hide-on-print">
+        <div class="cv-brand"><span class="cv-brand-mark">CV</span><span>CV Studio<small>Mi currículum</small></span></div>
+        <div class="cv-app-actions">
+            <button id="cv-cloud-status" type="button" class="cv-sync" aria-live="polite"><span class="cv-sync-dot"></span><span id="cv-cloud-status-text">Conectando…</span></button>
+            <button id="cv-account" type="button" class="cv-account" aria-label="Cuenta y accesos" title="Cuenta y accesos" onclick="window.CVCloud.showAccount()">
+                <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="8" r="3"/><path d="M4 20v-1a8 8 0 0 1 16 0v1"/></svg><span>Cuenta</span>
+            </button>
+        </div>
+    </header>
     <div class="app-container">
         <!-- Contenedor del CV -->
         <div class="cv-viewport">
             
             <!-- Botones Flotantes (Menú Unificado) FUERA del A4 -->
             <div class="floating-actions-menu hide-on-print">
+                <!-- Acceso directo al contenido sin depender del hover en la hoja -->
+                <button id="btn-content" title="Editar contenido" aria-label="Editar contenido" class="dock-btn" onclick="window.CVCloud.showContent()"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 6H5a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-8"/><path d="m15 4 5 5M10 15l4-1 7-7-4-4-7 7-1 5Z"/></svg><span class="dock-label">Contenido</span></button>
                 <!-- Estructura -->
                 <button id="btn-structure" title="Estructura (Ordenar Secciones)" class="dock-btn">
                     <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none"
@@ -33,7 +52,7 @@
                         <line x1="3" y1="6" x2="3.01" y2="6"></line>
                         <line x1="3" y1="12" x2="3.01" y2="12"></line>
                         <line x1="3" y1="18" x2="3.01" y2="18"></line>
-                    </svg>
+                    </svg><span class="dock-label">Estructura</span>
                 </button>
 
                 <!-- Ajustes Generales -->
@@ -42,11 +61,15 @@
                         stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                         <circle cx="12" cy="12" r="3"></circle>
                         <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
-                    </svg>
+                    </svg><span class="dock-label">Diseño</span>
                 </button>
 
                 <div class="dock-divider"></div>
 
+                <!-- Historial en la nube: mismo patrón de botones del dock -->
+                <button id="btn-history" title="Historial de versiones" aria-label="Historial de versiones" class="dock-btn" onclick="window.CVCloud.showHistory()">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 1 3 6.7M3 12V6m0 6h6"/><path d="M12 7v5l3 2"/></svg><span class="dock-label">Versiones</span>
+                </button>
                 <!-- Backups / Exportar -->
                 <button id="btn-backups" title="Guardar / Cargar JSON" class="dock-btn">
                     <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none"
@@ -54,17 +77,17 @@
                         <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path>
                         <polyline points="17 21 17 13 7 13 7 21"></polyline>
                         <polyline points="7 3 7 8 15 8"></polyline>
-                    </svg>
+                    </svg><span class="dock-label">Archivo</span>
                 </button>
                 <input type="file" id="import-config-file" style="display: none;" accept=".json">
 
-                <button onclick="window.print()" id="btn-print" title="Guardar como PDF (Ctrl+P)" class="dock-btn">
+                <button onclick="window.CVCloud.printCV()" id="btn-print" title="Guardar como PDF (Ctrl+P)" class="dock-btn">
                     <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none"
                         stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                         <polyline points="6 9 6 2 18 2 18 9"></polyline>
                         <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path>
                         <rect x="6" y="14" width="12" height="8"></rect>
-                    </svg>
+                    </svg><span class="dock-label">PDF</span>
                 </button>
             </div>
 
@@ -73,6 +96,7 @@
                 <!-- Aquí inyectaremos los settings generales (colores, fuentes) -->
             </div>
 
+            <div class="cv-canvas-caption hide-on-print"><span>VISTA DE CV</span><span id="cv-dev-label" class="cv-dev-label" hidden title="Los cambios de desarrollo modifican el CV real">Desarrollo · CV real</span><span>Documento A4</span><button type="button" id="cv-overflow" hidden onclick="window.CVCloud.showFit()">Revisar espacio</button></div>
             <!-- Contenedor para escalado del A4 en móvil -->
             <div id="cv-wrapper">
                 <!-- Hoja A4 pura, sin botones dentro -->
@@ -87,6 +111,7 @@
 
     <script>
         function handleScriptError(scriptName) {
+            if (window.CVCloud?.showStartupError) { window.CVCloud.showStartupError('No se pudo cargar el editor. Recarga la página.'); return; }
             const loadingScreen = document.getElementById('loading-screen');
             if (loadingScreen) {
                 loadingScreen.innerHTML = `
@@ -99,6 +124,7 @@
             }
         }
     </script>
+    <script src="jss/cloud.js"></script>
     <script src="jss/app.js" onerror="handleScriptError('jss/app.js')"></script>
     <script src="jss/inline-editor.js" onerror="handleScriptError('jss/inline-editor.js')"></script>
 </body>

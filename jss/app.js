@@ -12,33 +12,23 @@ document.addEventListener('DOMContentLoaded', initCVStart);
 async function initCVStart() {
     console.group('%c🚀 CV Engine: Iniciando carga inteligente...', 'color: #1d3557; font-weight: bold; font-size: 14px;');
     try {
-        // 1. Cargar Configuración Maestra
-        const savedConfig = localStorage.getItem('cv_master_config');
-
-        // Siempre cargamos el master.json como referencia de defectos
-        const configRes = await fetch('./config/master.json');
-        if (!configRes.ok) throw new Error('No se pudo cargar config/master.json');
-        const defaultConfig = await configRes.json();
-
-        if (savedConfig) {
-            window.CVConfig = JSON.parse(savedConfig);
-            // Sanear valores problemáticos que no deben persistir entre sesiones
-            sanitizeConfig(window.CVConfig, defaultConfig);
-            console.log('📦 Configuración cargada de localStorage (saneada)');
-        } else {
-            window.CVConfig = defaultConfig;
-            localStorage.setItem('cv_master_config', JSON.stringify(window.CVConfig));
-            console.log('📡 Configuración cargada del servidor por defecto');
-        }
+        // La base de datos es la única fuente de datos. No hay fallback a JSON público
+        // ni a versiones locales que puedan sobrescribir el CV migrado.
+        const draft = await window.CVCloud.open();
+        window.CVConfig = draft.masterConfig;
+        window.CVSectionsData = draft.sectionsData;
+        if (window.CVConfig.layout) window.CVConfig.layout.debugLayout = 0;
 
         // 2. Ejecutar renderizado
         await renderAllCV();
+        window.CVCloud.ready();
 
         // Notificar que el CV se ha cargado inicializado (por si el panel de control está escuchando)
         document.dispatchEvent(new CustomEvent('cv-loaded'));
 
     } catch (err) {
-        console.error('❌ Error crítico en inicio:', err);
+        console.error('Error de inicio del CV', err.message);
+        window.CVCloud?.showStartupError(err.message);
         const loadingScreen = document.getElementById('loading-screen');
         if (loadingScreen) {
             loadingScreen.innerHTML = `
@@ -46,37 +36,12 @@ async function initCVStart() {
                     <h3 style="margin: 0 0 10px 0; font-size: 18px; font-weight: 600;">❌ Error crítico de inicialización</h3>
                     <p style="font-size: 14px; margin: 0 0 15px 0; color: #991b1b; line-height: 1.5;">Ocurrió un error inesperado al intentar construir o cargar tu CV:</p>
                     <pre style="background: #ffffff; color: #b91c1c; padding: 12px; border: 1px solid #fca5a5; border-radius: 6px; font-size: 12px; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; text-align: left; overflow-x: auto; max-height: 250px; margin-bottom: 15px;">${err.stack || err.message || err}</pre>
-                    <p style="font-size: 12px; color: #7f1d1d; margin: 0; line-height: 1.5; opacity: 0.85;">Revisa la consola del navegador o el formato del archivo <strong>config/master.json</strong> y de los datos JSON de las secciones.</p>
+                    <p style="font-size: 12px; color: #7f1d1d; margin: 0; line-height: 1.5; opacity: 0.85;">No se han modificado los datos. Recarga la página para volver a intentar la conexión.</p>
                 </div>
             `;
         }
     } finally {
         console.groupEnd();
-    }
-}
-
-/**
- * Sanea la configuración cargada de localStorage para corregir valores
- * problemáticos o desactualizados vs el master.json de referencia.
- */
-function sanitizeConfig(config, defaultConfig) {
-    // debugLayout nunca debe persistir entre sesiones
-    if (config.layout) {
-        config.layout.debugLayout = 0;
-    }
-
-    // Asegurar que todas las secciones del default existen en el config guardado
-    // y tienen los campos de estructura correctos (mode, area, weight)
-    if (config.sections && defaultConfig.sections) {
-        defaultConfig.sections.forEach(defSec => {
-            const saved = config.sections.find(s => s.id === defSec.id);
-            if (saved) {
-                // Restaurar campos estructurales si han quedado en un estado no válido
-                if (!saved.area) saved.area = defSec.area;
-                if (!saved.mode) saved.mode = defSec.mode;
-                if (saved.weight === undefined) saved.weight = defSec.weight;
-            }
-        });
     }
 }
 
@@ -201,19 +166,11 @@ async function populateSection(cfg, el, areaWeights = null) {
         if (!htmlRes.ok) throw new Error(`Error al cargar plantilla de ${sectionId}`);
         let tpl = await htmlRes.text();
 
-        // Cargar Datos de la Sección (de Memoria, localStorage o Red)
-        let data = window.CVSectionsData[sectionId];
-        if (!data) {
-            const savedData = localStorage.getItem(`cv_section_data_${sectionId}`);
-            if (savedData) {
-                data = JSON.parse(savedData);
-                window.CVSectionsData[sectionId] = data;
-            } else {
-                const dataRes = await fetch(`${sectionRootPath}/data.json`);
-                data = dataRes.ok ? await dataRes.json() : {};
-                window.CVSectionsData[sectionId] = data;
-                localStorage.setItem(`cv_section_data_${sectionId}`, JSON.stringify(data));
-            }
+        // Renderizar sin alterar los datos originales almacenados.
+        let data = window.CVSectionsData[sectionId] || {};
+        if (sectionId === 'profile') {
+            data = { ...data, photo: /^\.?\/?sections\/profile\/photo\.svg$/.test(data.photo || '') ? '/api/photo' : data.photo,
+                photo_fallback: './sections/profile/base_photo.svg' };
         }
 
         await injectStyles(sectionId, templatePath);

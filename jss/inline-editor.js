@@ -25,23 +25,9 @@ document.addEventListener('DOMContentLoaded', () => {
     document.getElementById('import-config-file')?.addEventListener('change', (e) => {
         const file = e.target.files[0];
         if (!file) return;
-        const reader = new FileReader();
-        reader.onload = function (evt) {
-            try {
-                const data = JSON.parse(evt.target.result);
-                if (data.masterConfig) localStorage.setItem('cv_master_config', JSON.stringify(data.masterConfig));
-                if (data.sectionsData) {
-                    Object.keys(data.sectionsData).forEach(k => {
-                        localStorage.setItem(`cv_section_data_${k}`, JSON.stringify(data.sectionsData[k]));
-                    });
-                }
-                alert('Carga de datos exitosa.');
-                location.reload();
-            } catch (err) {
-                alert('Error al leer el archivo JSON.');
-            }
-        };
-        reader.readAsText(file);
+        inputImport(file);
+        e.target.value = '';
+
     });
 });
 
@@ -191,7 +177,7 @@ window.saveGeneralSettings = function () {
     window._pendingDebugLevel = undefined;
     window.CVConfig.layout.debugLayout = debugLevel;
 
-    localStorage.setItem('cv_master_config', JSON.stringify(window.CVConfig));
+    window.CVCloud.queueSave();
     closeModal();
     window.refreshCV();
 };
@@ -440,7 +426,7 @@ function renderStructureList() {
 }
 
 function saveConfig() {
-    localStorage.setItem('cv_master_config', JSON.stringify(window.CVConfig));
+    window.CVCloud.queueSave();
     window.refreshCV();
     triggerSaveAnimation();
 }
@@ -636,7 +622,7 @@ function generatePremiumFormFields(obj, parentElement, pathKeys, sectionId, forc
             input.addEventListener('change', (e) => {
                 const finalVal = typeof val === 'number' ? parseFloat(e.target.value) : e.target.value;
                 updateNestedValue(window.CVSectionsData[sectionId], currentPath, finalVal);
-                localStorage.setItem(`cv_section_data_${sectionId}`, JSON.stringify(window.CVSectionsData[sectionId]));
+                window.CVCloud.queueSave();
                 window.refreshCV();
             });
             formGroup.appendChild(input);
@@ -698,8 +684,9 @@ function generatePremiumFormFields(obj, parentElement, pathKeys, sectionId, forc
                 btnDel.onclick = (e) => {
                     e.preventDefault();
                     e.stopPropagation();
+                    if (window.CVCloud.isDevelopment() && !confirm('Vas a eliminar este elemento del CV real. ¿Continuar?')) return;
                     val.splice(idx, 1);
-                    localStorage.setItem(`cv_section_data_${sectionId}`, JSON.stringify(window.CVSectionsData[sectionId]));
+                    window.CVCloud.queueSave();
                     window.refreshSection(sectionId);
                     openDataEditorModal(sectionId); // re-render modal
                 };
@@ -716,7 +703,7 @@ function generatePremiumFormFields(obj, parentElement, pathKeys, sectionId, forc
                     input.className = 'dynamic-input';
                     input.onchange = (e) => {
                         updateNestedValue(window.CVSectionsData[sectionId], [...currentPath, idx], e.target.value);
-                        localStorage.setItem(`cv_section_data_${sectionId}`, JSON.stringify(window.CVSectionsData[sectionId]));
+                        window.CVCloud.queueSave();
                         window.refreshSection(sectionId);
                     };
                     itemBody.appendChild(input);
@@ -734,7 +721,7 @@ function generatePremiumFormFields(obj, parentElement, pathKeys, sectionId, forc
                 e.preventDefault();
                 let newItem = typeof val[0] === 'object' ? Object.keys(val[0]).reduce((acc, k) => ({ ...acc, [k]: "" }), {}) : "";
                 val.push(newItem);
-                localStorage.setItem(`cv_section_data_${sectionId}`, JSON.stringify(window.CVSectionsData[sectionId]));
+                window.CVCloud.queueSave();
                 window.refreshSection(sectionId);
                 openDataEditorModal(sectionId);
             };
@@ -771,11 +758,11 @@ function updateNestedValue(obj, path, value) {
 function openBackupsModal() {
     const html = `
         <div class="modal-header">
-            <h2>Copia de Seguridad y Datos</h2>
+            <h2>Archivo del CV</h2>
             <button class="btn-close" onclick="closeModal()">×</button>
         </div>
         <div class="modal-body" style="display:flex; flex-direction:column; gap:16px;">
-            <p class="modal-desc-text">Administra las configuraciones y el contenido de tu currículum. Puedes exportar una copia local o importar datos previamente guardados en formato JSON corporativo.</p>
+            <p class="modal-desc-text">Tus cambios se guardan en la base de datos. Puedes exportar una copia JSON o importar otra configuración sin perder las versiones históricas.</p>
 
             <div class="backup-actions-list">
                 <button class="modal-btn-action" onclick="exportBackup()">
@@ -786,13 +773,6 @@ function openBackupsModal() {
                 <button class="modal-btn-action secondary-action" onclick="document.getElementById('import-config-file').click()">
                     <span class="action-title">Importar Archivo de Ajustes</span>
                     <span class="action-desc">Sube una copia de seguridad para restaurar la configuración anterior.</span>
-                </button>
-
-                <div class="backup-divider"></div>
-
-                <button class="modal-btn-action danger-action" onclick="resetToFactory()">
-                    <span class="action-title">Restablecer Currículum</span>
-                    <span class="action-desc">Borra todos los cambios locales y restaura la configuración empresarial inicial.</span>
                 </button>
             </div>
         </div>
@@ -812,11 +792,10 @@ window.exportBackup = function () {
     dlAnchorElem.click();
 };
 
-window.resetToFactory = function () {
-    if (confirm('¿Estás seguro de que deseas restablecer todos los datos del currículum de fábrica? Se perderán todas tus personalizaciones.')) {
-        localStorage.clear();
-        location.reload();
-    }
+window.resetToFactory = async function () {
+    if (!confirm('¿Restaurar el CV original? Se guardará una copia del borrador actual.')) return;
+    try { await window.CVCloud.restore('original-02b50c7'); closeModal(); }
+    catch (err) { alert(err.message); }
 };
 
 /* ==========================================
@@ -989,10 +968,7 @@ window.selectComponentOption = function (sectionId, index) {
     window._tempOptions[index].apply();
 
     // Guardar configuración
-    localStorage.setItem(
-        'cv_master_config',
-        JSON.stringify(window.CVConfig)
-    );
+    window.CVCloud.queueSave();
 
     // Cerrar modal
     closeModal();
@@ -1000,3 +976,13 @@ window.selectComponentOption = function (sectionId, index) {
     // Actualizar CV
     window.refreshCV();
 };
+async function inputImport(file) {
+    try {
+        if (file.size > 1000000) throw new Error('Archivo demasiado grande.');
+        const data = JSON.parse(await file.text());
+        if (!data.masterConfig || !data.sectionsData) throw new Error('No es una copia válida del CV original.');
+        if (!confirm('¿Importar el archivo como borrador? Se guardará una copia histórica del CV actual.')) return;
+        await window.CVCloud.importDraft(data);
+        closeModal();
+    } catch (err) { alert(err.message); }
+}
