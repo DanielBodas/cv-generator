@@ -503,6 +503,7 @@ window.adjustCVScale = function() {
     document.getElementById('cv-zoom-out').disabled=layout.scale<=layout.fit+.001;
     document.getElementById('cv-zoom-in').disabled=layout.scale>=CV_MAX_ZOOM-.001;
     document.getElementById('cv-zoom-fit').classList.toggle('is-fit',cvZoom.scale===null);
+    document.getElementById('cv-zoom-menu').classList.toggle('is-zoomed',cvZoom.scale!==null);
 };
 
 function fitCV() {cvZoom.scale=null;cvZoom.x=0;cvZoom.y=0;window.adjustCVScale();}
@@ -520,14 +521,20 @@ function zoomCV(next,clientX,clientY) {
 function panCV(dx,dy) {cvZoom.x+=dx;cvZoom.y+=dy;window.adjustCVScale();}
 
 function setupCanvasZoom() {
-    const viewport=document.querySelector('.cv-paper-window'),toolbar=document.getElementById('cv-zoom-tools');
-    const stage=document.querySelector('.cv-stage'),actions=document.querySelector('.cv-app-actions');
+    const viewport=document.querySelector('.cv-paper-window');
+    const toggle=document.getElementById('cv-zoom-menu'),control=toggle.parentElement;
     const desktop=window.matchMedia('(min-width:1024px)');
-    const placeToolbar=()=>{if(desktop.matches)actions.prepend(toolbar);else stage.append(toolbar);window.adjustCVScale();};
-    desktop.addEventListener('change',placeToolbar);placeToolbar();
+    const showMenu=open=>{
+        control.classList.toggle('is-open',open&&!desktop.matches);
+        toggle.setAttribute('aria-expanded',String(open&&!desktop.matches));
+    };
+    desktop.addEventListener('change',()=>{showMenu(false);window.adjustCVScale();});
+    toggle.addEventListener('click',()=>showMenu(!control.classList.contains('is-open')));
+    document.addEventListener('pointerdown',event=>{if(!control.contains(event.target))showMenu(false);});
+    document.addEventListener('keydown',event=>{if(event.key==='Escape'&&control.classList.contains('is-open')){showMenu(false);toggle.focus();}});
     document.getElementById('cv-zoom-in').addEventListener('click',()=>zoomCV(cvZoom.layout.scale*1.25));
     document.getElementById('cv-zoom-out').addEventListener('click',()=>zoomCV(cvZoom.layout.scale/1.25));
-    document.getElementById('cv-zoom-fit').addEventListener('click',fitCV);
+    document.getElementById('cv-zoom-fit').addEventListener('click',()=>{fitCV();showMenu(false);});
     viewport.addEventListener('wheel',event=>{
         if(!cvZoom.layout||event.target.closest('button,input,select,textarea'))return;
         event.preventDefault();
