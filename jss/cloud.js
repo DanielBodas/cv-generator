@@ -1,10 +1,10 @@
 /* Private storage adapter for the original CV renderer. */
 (() => {
     let revision = null, pending = false, inFlight = null, timer = null, blocked = false;
-    let authenticated = false;
+    let authenticated = false, identity = null;
     const status = (message, error = false) => {
         const el = document.getElementById('cv-cloud-status');
-        if (el) {el.textContent = message; el.classList.toggle('cv-cloud-error', error);}
+        if (el) {const label=document.getElementById('cv-cloud-status-text');if(label) label.textContent=message==='Guardado en la nube'?'Guardado':message==='Sin sincronizar · pulsa para reintentar'?'Sin sincronizar':message==='Conflicto · exporta tu borrador'?'Conflicto':message;el.title=message;el.classList.toggle('cv-cloud-error',error);el.toggleAttribute('data-saving',message==='Guardando…');}
     };
     async function request(url, options = {}) {
         const response = await fetch(url, {cache:'no-store', ...options, headers:{'Content-Type':'application/json', ...(options.headers || {})}});
@@ -19,35 +19,53 @@
         if (copy.masterConfig.layout) copy.masterConfig.layout.debugLayout=0;
         return copy;
     }
-    async function login(session) {
-        if (!session.enabled) throw new Error('El acceso privado aún no está configurado.');
+    function loading(message='Abriendo tu CV') {
+        const host=document.getElementById('cv-access-content');
+        host.replaceChildren();const bar=document.createElement('div');bar.className='cv-loading-indicator';
+        const h=document.createElement('h2');h.textContent=message;const p=document.createElement('p');p.textContent='Cargando tu documento privado…';host.append(bar,h,p);
+    }
+    function showStartupError(message) {
         document.body.classList.add('cv-locked');
-        const host = document.getElementById('loading-screen');
-        host.innerHTML = '';
-        const box = document.createElement('div');box.className='cv-login';
-        const title=document.createElement('h2');title.textContent='Mi currículum';box.append(title);
-        const p=document.createElement('p');p.textContent='Accede a tu CV privado y al historial de versiones.';box.append(p);
+        const host=document.getElementById('cv-access-content');if(!host)return;
+        host.replaceChildren();const h=document.createElement('h2');h.textContent='No se pudo abrir el CV';
+        const p=document.createElement('p');p.textContent=String(message||'Comprueba la conexión e inténtalo de nuevo.');
+        const btn=document.createElement('button');btn.className='cv-access-submit';btn.textContent='Volver a intentar';btn.onclick=()=>location.reload();host.append(h,p,btn);
+    }
+    async function login(session) {
+        if(!session.enabled)throw new Error('El acceso privado aún no está configurado.');
+        document.body.classList.add('cv-locked');
+        const host=document.getElementById('cv-access-content');host.replaceChildren();
+        const title=document.createElement('h2');title.textContent='Bienvenido a tu CV';host.append(title);
+        const p=document.createElement('p');p.textContent='Accede a tu currículum, configuraciones y versiones guardadas.';host.append(p);
         const err=document.createElement('p');err.className='cv-cloud-error';err.setAttribute('role','alert');
-        host.append(box);
-        await new Promise(resolve => {
-            async function enter(payload){try{await post('/api/session',payload);host.textContent='Generando CV…';resolve();}catch(e){err.textContent=e.message;}}
+        await new Promise(resolve=>{
+            async function enter(payload){try{const result=await post('/api/session',payload);identity=result.identity;loading();resolve();}catch(e){err.textContent=e.message;}}
             if(session.method==='code'){
-                const form=document.createElement('form');const input=document.createElement('input');input.type='password';input.placeholder='Código de acceso';input.autocomplete='one-time-code';input.required=true;input.setAttribute('aria-label','Código de acceso');
-                const button=document.createElement('button');button.textContent='Entrar';button.className='modal-btn';form.append(input,button);form.onsubmit=e=>{e.preventDefault();button.disabled=true;enter({code:input.value}).finally(()=>button.disabled=false);};box.append(form,err);
+                const form=document.createElement('form');const label=document.createElement('label');label.htmlFor='cv-access-code';label.textContent='Código de acceso';
+                const input=document.createElement('input');input.id='cv-access-code';input.type='password';input.placeholder='Introduce tu código';input.autocomplete='one-time-code';input.required=true;
+                const button=document.createElement('button');button.textContent='Entrar';button.className='cv-access-submit';form.append(label,input,button);form.onsubmit=e=>{e.preventDefault();button.disabled=true;err.textContent='';enter({code:input.value}).finally(()=>button.disabled=false);};host.append(form,err);if(matchMedia("(pointer:fine)").matches)input.focus();
             }else{
-                const container=document.createElement('div');box.append(container,err);const script=document.createElement('script');script.src='https://accounts.google.com/gsi/client';script.onload=()=>{google.accounts.id.initialize({client_id:session.clientId,callback:({credential})=>enter({credential})});google.accounts.id.renderButton(container,{theme:'outline',size:'large',locale:'es'});};script.onerror=()=>err.textContent='No se pudo cargar Google.';document.head.append(script);
+                const container=document.createElement('div');host.append(container,err);const script=document.createElement('script');script.src='https://accounts.google.com/gsi/client';script.onload=()=>{google.accounts.id.initialize({client_id:session.clientId,callback:({credential})=>enter({credential})});google.accounts.id.renderButton(container,{theme:'outline',size:'large',locale:'es'});};script.onerror=()=>err.textContent='No se pudo cargar Google.';document.head.append(script);
             }
+            const note=document.createElement('p');note.className='cv-access-note';note.textContent='Espacio privado · El registro guarda fecha, método y tipo de dispositivo, nunca tu código.';host.append(note);
         });
     }
     async function open() {
         status('Conectando…');
-        const session=await request('/api/session');
-        if (!session.authenticated) await login(session);
+        const session=await request('/api/session');identity=session.identity;
+        if(!session.authenticated)await login(session);else loading();
         const workspace=await request('/api/workspace');
         if(!workspace.draft?.masterConfig||!workspace.draft?.sectionsData)throw new Error('No se encontró el CV migrado.');
-        revision=workspace.revision;authenticated=true;document.body.classList.remove('cv-locked');
+        revision=workspace.revision;authenticated=true;
         status('Guardado en la nube');return workspace.draft;
     }
+    function ready() {document.body.classList.remove('cv-locked');document.getElementById('cv-access-layer')?.setAttribute('aria-hidden','true');setTimeout(checkFit,100);}
+    function checkFit() {
+        const button=document.getElementById('cv-overflow');if(!button)return;
+        const overflow=[...document.querySelectorAll('#cv-page .area-container')].some(el=>el.scrollHeight>el.clientHeight+3||el.scrollWidth>el.clientWidth+3);
+        button.hidden=!overflow;return overflow;
+    }
+    function showFit() {showModal(`<div class="modal-header"><h2>Espacio del documento</h2><button class="btn-close" onclick="closeModal()">×</button></div><div class="modal-body"><p class="modal-desc-text">Hay contenido que podría quedar fuera de la hoja A4. Revisa los pesos de las secciones o compacta el texto antes de exportar. No se ha eliminado ningún dato de tu CV.</p><button class="modal-btn" onclick="closeModal();document.getElementById('btn-structure').click()">Revisar estructura</button></div>`);}
     function queueSave(){
         if (!authenticated || revision===null) return;
         pending=true;status('Guardando…');clearTimeout(timer);timer=setTimeout(()=>{flush().catch(()=>{});},350);
@@ -70,15 +88,41 @@
     async function importDraft(data){await flush();await saveVersion('Copia antes de importar');const draft={masterConfig:data.masterConfig,sectionsData:{...window.CVSectionsData,...data.sectionsData}};const r=await request('/api/workspace',{method:'PUT',body:JSON.stringify({revision,draft})});revision=r.revision;window.CVConfig=draft.masterConfig;window.CVSectionsData=draft.sectionsData;status('Copia importada y guardada');await window.refreshCV();}
     async function showHistory(){
         if(!authenticated)return;
-        const html=`<div class="modal-header"><h2>Historial de versiones</h2><button class="btn-close" onclick="closeModal()">×</button></div><div class="modal-body cv-history"><p class="modal-desc-text">El CV actual es tu borrador de trabajo. Guarda una versión cuando quieras conservar exactamente el contenido y diseño de hoy.</p><form id="cv-save-version"><label for="cv-version-name">Nombre de la versión</label><div class="cv-history-row"><input id="cv-version-name" placeholder="Ej. Diciembre 2026" maxlength="100" required><button class="modal-btn" type="submit">Guardar</button></div></form><div id="cv-history-message" role="status"></div><p class="modal-section-label">Versiones guardadas</p><div id="cv-versions-list">Cargando…</div><button id="cv-logout" class="modal-btn-action">Cerrar sesión</button></div>`;
+        const html=`<div class="modal-header"><h2>Historial de versiones</h2><button class="btn-close" onclick="closeModal()">×</button></div><div class="modal-body cv-history"><p class="modal-desc-text">El CV actual es tu borrador de trabajo. Guarda una versión cuando quieras conservar exactamente el contenido y diseño de hoy.</p><form id="cv-save-version"><label for="cv-version-name">Nombre de la versión</label><div class="cv-history-row"><input id="cv-version-name" placeholder="Ej. Diciembre 2026" maxlength="100" required><button class="modal-btn" type="submit">Guardar</button></div></form><div id="cv-history-message" role="status"></div><p class="modal-section-label">Versiones guardadas</p><div id="cv-versions-list">Cargando…</div></div>`;
         showModal(html);
         const list=document.getElementById('cv-versions-list'),message=document.getElementById('cv-history-message');
         const load=async()=>{try{const result=await request('/api/versions');list.replaceChildren();if(!result.versions.length)list.textContent='Todavía no hay versiones.';for(const entry of result.versions){const row=document.createElement('div');row.className='cv-version';const info=document.createElement('div');const name=document.createElement('strong');name.textContent=entry.name;const date=document.createElement('small');date.textContent=new Date(entry.createdAt).toLocaleString('es-ES');info.append(name,date);const btn=document.createElement('button');btn.className='cv-version-restore';btn.textContent='Restaurar';btn.onclick=async()=>{if(!confirm('¿Restaurar esta versión? Se guardará una copia del borrador actual.'))return;btn.disabled=true;try{await restore(entry._id);closeModal();}catch(e){message.textContent=e.message;btn.disabled=false;}};row.append(info,btn);list.append(row);}}catch(e){list.textContent=e.message;}};
         document.getElementById('cv-save-version').onsubmit=async e=>{e.preventDefault();const input=document.getElementById('cv-version-name'),btn=e.target.querySelector('button');btn.disabled=true;try{await saveVersion(input.value);input.value='';message.textContent='Versión guardada.';await load();}catch(e){message.textContent=e.message;}finally{btn.disabled=false;}};
-        document.getElementById('cv-logout').onclick=async()=>{try{await flush();await request('/api/session',{method:'DELETE'});location.reload();}catch(e){message.textContent=e.message;}};
         await load();
     }
+    function showContent(){
+        if(!authenticated)return;
+        showModal(`<div class="modal-header"><h2>Contenido del CV</h2><button class="btn-close" onclick="closeModal()">×</button></div><div class="modal-body cv-content-panel"><p class="modal-desc-text">Edita cualquier sección, aunque no esté visible en la hoja.</p><div id="cv-content-list"></div></div>`);
+        const list=document.getElementById('cv-content-list');
+        for(const section of window.CVConfig.sections){
+            const row=document.createElement('button');row.type='button';row.className='cv-content-row';
+            const name=document.createElement('span');name.textContent=sectionNames[section.id]||section.id;
+            const badge=document.createElement('small');badge.textContent=section.disabled?'Oculto':'Editar';badge.className=section.disabled?'cv-content-hidden':'';
+            row.append(name,badge);row.onclick=()=>openDataEditorModal(section.id);list.append(row);
+        }
+    }
+    function printCV(){if(checkFit()&&!confirm('Hay contenido que podría quedar fuera de A4. ¿Exportar el PDF de todos modos?'))return;window.print();}
+    async function showAccount(){
+        if(!authenticated)return;
+        showModal(`<div class="modal-header"><h2>Cuenta y accesos</h2><button class="btn-close" onclick="closeModal()">×</button></div><div class="modal-body cv-account-panel"><div class="cv-account-card"><strong id="cv-account-type">Sesión privada</strong><span id="cv-account-description"></span></div><p class="modal-section-label">Actividad de acceso</p><p class="modal-desc-text">Últimos 100 inicios y cierres de sesión. El código de acceso no identifica personalmente a quien lo introduce.</p><div id="cv-access-list" class="cv-access-list" aria-live="polite">Cargando…</div><div id="cv-account-message" role="status" class="cv-cloud-error"></div><button id="cv-logout" class="modal-btn-action danger-action">Cerrar sesión</button></div>`);
+        document.getElementById('cv-account-type').textContent=identity?.method==='google'?'Cuenta Google verificada':'Acceso mediante código';
+        document.getElementById('cv-account-description').textContent=identity?.verifiedEmail||'Identidad personal no verificada en esta modalidad.';
+        const list=document.getElementById('cv-access-list'),message=document.getElementById('cv-account-message');
+        document.getElementById('cv-logout').onclick=async()=>{try{await flush();await request('/api/session',{method:'DELETE'});location.reload();}catch(e){message.textContent=e.message;}};
+        try{const result=await request('/api/access-logs');list.replaceChildren();if(!result.logs.length)list.textContent='No hay accesos registrados todavía.';
+            const fmt=new Intl.DateTimeFormat('es-ES',{dateStyle:'medium',timeStyle:'short',timeZone:'Europe/Madrid'});
+            for(const log of result.logs){const row=document.createElement('div');row.className='cv-access-event';const name=document.createElement('strong');name.textContent=log.event==='logout'?'Sesión cerrada':'Inicio de sesión';const method=document.createElement('span');method.className='cv-event-method';method.textContent=log.method==='google'?'Google':'Código';const device=document.createElement('small');device.textContent=[log.verifiedEmail,log.device?.os,log.device?.browser].filter(Boolean).join(' · ')||'Sin datos de dispositivo';const time=document.createElement('span');time.className='cv-event-time';try{time.textContent=fmt.format(new Date(log.timestamp));}catch{time.textContent='Fecha no disponible';}row.append(name,method,device,time);list.append(row);}
+        }catch(e){list.textContent=e.message;}
+    }
+    document.addEventListener('cv-refreshed',()=>setTimeout(checkFit,100));
+    document.addEventListener('cv-loaded',()=>setTimeout(checkFit,100));
+    window.addEventListener('resize',()=>setTimeout(checkFit,100));
     document.addEventListener('DOMContentLoaded',()=>{document.getElementById('cv-cloud-status').addEventListener('click',()=>{if(pending&&!blocked)flush().catch(()=>{});});});
     window.addEventListener('beforeunload',event=>{if(pending||inFlight){event.preventDefault();event.returnValue='';}});
-    window.CVCloud={open,queueSave,flush,showHistory,restore,importDraft};
+    window.CVCloud={open,ready,showStartupError,queueSave,flush,showHistory,showAccount,showFit,showContent,printCV,restore,importDraft};
 })();

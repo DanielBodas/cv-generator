@@ -9,3 +9,6 @@ Original visual renderer and section controls are preserved from main (`02b50c7`
 
 ## Deployment
 `npm ci`, `npm run preflight`. Preview branch `feature/cv-mongodb-history` requires server-side variables `CV_ALLOWED_EMAIL`, `CV_ORIGIN` (HTTPS origin), `CV_MONGODB_URI` (scoped DB account), `CV_DB_NAME=cvstudio_data`, `CV_AUTH_SECRET` and `CV_PREVIEW_KEY_HASH` (SHA-256 of a strong unique preview code). Production requires independent Google web client configuration and secret; the preview code cannot work in production. No mock fallback or public JSON. Never commit private CV values.
+
+## Access audit
+`access_logs` stores successful login/logout events, authenticated method, session ID, timestamp and coarse OS/browser. Google logs verified email; shared code cannot identify a person and is explicitly shown unverified. Passwords, codes, raw user agents and IPs are not stored. Only the authenticated CV owner can view latest 100 events. Older session cookies require a fresh login after audit activation.

@@ -757,17 +757,13 @@ function updateNestedValue(obj, path, value) {
 function openBackupsModal() {
     const html = `
         <div class="modal-header">
-            <h2>Copia de Seguridad y Datos</h2>
+            <h2>Archivo del CV</h2>
             <button class="btn-close" onclick="closeModal()">×</button>
         </div>
         <div class="modal-body" style="display:flex; flex-direction:column; gap:16px;">
             <p class="modal-desc-text">Tus cambios se guardan en la base de datos. Puedes exportar una copia JSON o importar otra configuración sin perder las versiones históricas.</p>
 
             <div class="backup-actions-list">
-                <button class="modal-btn-action" onclick="window.CVCloud.showHistory()">
-                    <span class="action-title">Versiones históricas</span>
-                    <span class="action-desc">Guarda y recupera copias completas del CV, con su diseño y contenido.</span>
-                </button>
                 <button class="modal-btn-action" onclick="exportBackup()">
                     <span class="action-title">Exportar Datos Consolidados</span>
                     <span class="action-desc">Descarga un archivo .json unificado con tu contenido y preferencias actuales.</span>
@@ -776,13 +772,6 @@ function openBackupsModal() {
                 <button class="modal-btn-action secondary-action" onclick="document.getElementById('import-config-file').click()">
                     <span class="action-title">Importar Archivo de Ajustes</span>
                     <span class="action-desc">Sube una copia de seguridad para restaurar la configuración anterior.</span>
-                </button>
-
-                <div class="backup-divider"></div>
-
-                <button class="modal-btn-action danger-action" onclick="resetToFactory()">
-                    <span class="action-title">Restablecer Currículum</span>
-                    <span class="action-desc">Restaura el CV original de GitHub. Se guarda una copia del borrador anterior.</span>
                 </button>
             </div>
         </div>

@@ -21,12 +21,14 @@ async function initCVStart() {
 
         // 2. Ejecutar renderizado
         await renderAllCV();
+        window.CVCloud.ready();
 
         // Notificar que el CV se ha cargado inicializado (por si el panel de control está escuchando)
         document.dispatchEvent(new CustomEvent('cv-loaded'));
 
     } catch (err) {
-        console.error('❌ Error crítico en inicio:', err);
+        console.error('Error de inicio del CV', err.message);
+        window.CVCloud?.showStartupError(err.message);
         const loadingScreen = document.getElementById('loading-screen');
         if (loadingScreen) {
             loadingScreen.innerHTML = `
