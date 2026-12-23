@@ -35,9 +35,6 @@
     .cv-tool-shell{display:flex;align-items:stretch;gap:3px;width:min(100%,340px);padding:4px;min-width:0;margin:5px auto 0;}
     #cv-tools{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));flex:1;min-width:0;gap:3px;}
     .cv-tool-shell .cv-dock-toggle{width:36px;border-left:1px solid #e3e9f0;border-radius:0 6px 6px 0;}
-    .cv-tools-hidden .cv-tool-shell{width:auto;margin-top:3px;padding:0 7px;border-radius:20px;box-shadow:none;}
-    .cv-tools-hidden .cv-tool-shell .cv-dock-toggle{width:auto;min-height:26px;border:0;gap:6px;padding:3px 6px;}
-    .cv-tools-hidden .cv-dock-toggle span{display:inline;font-size:10px;}
     .cv-tools-hidden .cv-dock-toggle svg{transform:rotate(180deg);}
     #cv-tools[hidden]{display:none!important;}
     #cv-tools .dock-btn{width:100%;max-width:none;min-height:44px;min-width:0;padding:4px 1px;gap:4px;}
@@ -95,7 +92,6 @@
     #cv-tools{display:flex;flex-direction:column;gap:4px;min-width:0;width:100%;}
     .cv-tool-shell .cv-dock-toggle{order:-1;align-self:flex-end;height:30px;width:30px;min-height:30px;}
     .cv-tool-shell .cv-dock-toggle svg{transform:rotate(90deg);}
-    .cv-tools-hidden .cv-tool-shell{padding:6px 1px;align-items:center;}
     .cv-tools-hidden .cv-tool-shell .cv-dock-toggle{align-self:center;}
     .cv-tools-hidden .cv-tool-shell .cv-dock-toggle svg{transform:rotate(-90deg);}
 }
@@ -104,3 +100,31 @@
     .cv-app-header #cv-account .cv-account-sync{display:block;}
 }
 @media(prefers-reduced-motion:reduce){.cv-dock-toggle svg{transition:none!important;}}
+
+
+@media screen and (max-width:1023px){
+    .cv-tools-hidden .cv-viewport{position:relative;padding-inline:0;padding-bottom:env(safe-area-inset-bottom);}
+    .cv-tools-hidden .cv-stage{padding:0;}
+    .cv-tools-hidden .cv-tool-shell{position:absolute;inset:auto max(6px,env(safe-area-inset-right)) max(5px,env(safe-area-inset-bottom)) auto;z-index:20;margin:0;padding:0;min-width:0;width:auto;border:1px solid #dfe5ec;border-radius:20px;background:#ffffffed;box-shadow:0 2px 9px #17283d15;}
+    .cv-tools-hidden .cv-tool-shell .cv-dock-toggle{width:34px;min-height:28px;padding:4px;}
+    .cv-tools-hidden .cv-dock-toggle span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);}
+}
+@media screen and (min-width:1024px){
+    .cv-tools-hidden .cv-viewport{position:relative;grid-template-columns:0 minmax(0,1fr) 0;}
+    .cv-tools-hidden .cv-stage{padding:4px;}
+    .cv-tools-hidden .cv-tool-shell{position:absolute;top:8px;left:8px;width:32px;height:32px;min-width:0;padding:0;z-index:20;border:1px solid #dfe5ec;border-radius:8px;background:#ffffffed;box-shadow:0 2px 9px #17283d15;}
+}
+.cv-pdf-dialog{position:fixed;inset:0;margin:auto;width:min(calc(100% - 24px),390px);max-height:calc(100dvh - 24px);overflow:auto;max-width:390px;padding:0;border:1px solid #dfe5ec;border-radius:13px;background:#fff;color:#253951;box-shadow:0 16px 48px #17283d28;font:14px Inter,sans-serif;}
+.cv-pdf-dialog::backdrop{background:#17283d66;}
+.cv-pdf-dialog-head{display:flex;align-items:center;justify-content:space-between;padding:14px 16px;border-bottom:1px solid #e8edf2;}
+.cv-pdf-dialog-head h2{margin:0;padding:0;border:0;text-transform:none;letter-spacing:0;font:700 16px Inter,sans-serif;}
+.cv-pdf-close{width:34px;height:34px;cursor:pointer;border:1px solid #e2e8f0;border-radius:8px;background:#f8fafc;color:#40546c;font:22px Inter,sans-serif;}
+.cv-pdf-dialog-body{padding:16px;display:grid;gap:12px;}
+.cv-pdf-dialog-body p{margin:0;color:#62768b;line-height:1.45;font-size:13px;}
+.cv-pdf-dialog-body [data-error=true]{color:#a73540;}
+.cv-pdf-actions{display:grid;gap:8px;}
+.cv-pdf-dialog [hidden]{display:none!important;}
+.cv-pdf-primary,.cv-pdf-secondary{display:flex;align-items:center;justify-content:center;min-height:44px;padding:10px 12px;border-radius:8px;font:650 13px Inter,sans-serif;cursor:pointer;text-decoration:none;text-align:center;}
+.cv-pdf-primary{background:#245b96;color:white;border:1px solid #245b96;}
+.cv-pdf-secondary{background:#f5f8fc;color:#345772;border:1px solid #dfe5ec;}
+@media print{.cv-pdf-dialog{display:none!important;}}

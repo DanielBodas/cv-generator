@@ -5,6 +5,10 @@
   "functions": {
     "api/photo.js": {
       "includeFiles": "sections/profile/photo.svg"
+    },
+    "api/pdf.js": {
+      "maxDuration": 60,
+      "includeFiles": "{index.html,css/**,jss/**,sections/**,favicon.svg,node_modules/@sparticuz/chromium/bin/**,node_modules/@fontsource-variable/inter/files/*-wght-*.woff2}"
     }
   },
   "headers": [

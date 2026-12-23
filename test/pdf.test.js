@@ -1,0 +1,32 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createPdfHandler} from '../api/pdf.js';
+import {config,token,hash} from '../server/auth.js';
+import {validDraft} from '../server/model.js';
+const c=config({CV_ALLOWED_EMAIL:'owner@example.test',CV_ORIGIN:'https://test.example',CV_AUTH_SECRET:'x'.repeat(48),CV_MONGODB_URI:'mongodb://invalid',CV_DB_NAME:'cvstudio_data',CV_PREVIEW_KEY_HASH:hash('example'),VERCEL_ENV:'preview',VERCEL_GIT_COMMIT_REF:'feature/cv-profiles'});
+const draft={masterConfig:{theme:{primaryColor:'#123456'},layout:{columns:'200px 1fr',gridAreas:['sidebar main'],sectionGap:'12px'},sections:[{id:'about',area:'main',weight:true}]},sectionsData:{about:{description:'Texto de CV seleccionable'}}};
+const res=()=>({code:null,data:null,headers:{},setHeader(k,v){this.headers[k]=v},status(code){this.code=code;return this;},json(data){this.data=data;return this;},send(data){this.data=data;return this;}});
+test('PDF export is private, validates same-origin and document, and returns real PDF bytes',async()=>{
+    assert.ok(validDraft(draft));
+    let calls=0;
+    const handler=createPdfHandler({getConfig:()=>c,render:async value=>{calls++;assert.deepEqual(value.draft,draft);return Buffer.from('%PDF-1.7 sample');}});
+    const hdr={origin:c.origin,cookie:'__Host-cvlegacy='+token(c,Date.now(),{method:'code',sessionId:'test'})};
+    const payload={draft,letter:{body:'Carta'},document:'cv'};
+    for(const [request,expected] of [
+        [{method:'POST',headers:{},body:payload},401],
+        [{method:'POST',headers:{...hdr,origin:'https://other.example'},body:payload},403],
+        [{method:'GET',headers:hdr},405],
+        [{method:'POST',headers:hdr,body:{...payload,document:'bad'}},400],
+        [{method:'POST',headers:hdr,body:{...payload,document:'letter',letter:{body:''}}},400]
+    ]){const r=res();await handler(request,r);assert.equal(r.code,expected);}
+    assert.equal(calls,0);
+    const good=res();await handler({method:'POST',headers:hdr,body:payload},good);
+    assert.equal(good.code,200);assert.equal(good.headers['Content-Type'],'application/pdf');assert.match(good.headers['Cache-Control'],/no-store/);assert.equal(calls,1);
+});
+
+test('the offline PDF renderer cannot access arbitrary files or internet URLs',async()=>{
+    const {localAsset}=await import('../server/pdf-render.js');
+    assert.equal(localAsset(new URL('https://cv-export.invalid/css/main.css')),'css/main.css');
+    assert.equal(localAsset(new URL('https://cv-export.invalid/api/photo')),'sections/profile/photo.svg');
+    for(const value of ['https://example.com/css/main.css','https://cv-export.invalid/server/auth.js','https://cv-export.invalid/.env','https://cv-export.invalid/sections/profile/photo.svg','https://cv-export.invalid/css/%2e%2e/server/auth.js','file:///etc/passwd'])assert.equal(localAsset(new URL(value)),null);
+});

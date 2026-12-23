@@ -141,7 +141,7 @@
             list.append(group);
         }
     }
-    function printCV(){if(window.CVDocuments?.isLetter()&&!String(letter.body||'').trim()){window.CVDocuments.showLetterPanel();return;}if(checkFit()&&!confirm('Hay contenido que podría quedar fuera de A4. ¿Exportar el PDF de todos modos?'))return;window.print();}
+    function printCV(){if(window.CVDocuments?.isLetter()&&!String(letter.body||'').trim()){window.CVDocuments.showLetterPanel();return;}if(checkFit()&&!confirm('Hay contenido que podría quedar fuera de A4. ¿Exportar el PDF de todos modos?'))return;window.CVPdf.open({draft:snapshot(),letter:{...letter},document:window.CVDocuments?.isLetter()?'letter':'cv',profileName:profile.name});}
 
     async function listProfiles(){return (await request('/api/profiles')).profiles||[];}
     function getProfile(){return {...profile,revision};}

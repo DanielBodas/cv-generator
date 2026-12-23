@@ -611,7 +611,8 @@ document.addEventListener('DOMContentLoaded',()=>{
         toggle.setAttribute('aria-label',hidden?'Mostrar herramientas':'Ocultar herramientas');
         toggle.title=toggle.getAttribute('aria-label');
         toggle.querySelector('span').textContent=hidden?'Mostrar herramientas':'Ocultar herramientas';
-        window.adjustCVScale();
+        // Fit mode measures the newly expanded canvas. Keep intentional manual zoom.
+        requestAnimationFrame(window.adjustCVScale);
     });
     setupCanvasZoom();
     window.adjustCVScale();

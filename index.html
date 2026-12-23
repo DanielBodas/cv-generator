@@ -5,11 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>CV Studio · Editor privado</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link
-        href="https://fonts.googleapis.com/css2?family=Inter:ital,wght@0,300;0,400;0,500;0,600;0,700;0,800;1,300&display=swap"
-        rel="stylesheet">
+    <link rel="stylesheet" href="css/fonts.css">
     <link rel="icon" type="image/svg+xml" href="favicon.svg">
     <link rel="manifest" href="/manifest.webmanifest">
     <link rel="apple-touch-icon" href="/icons/cv-180.png">
@@ -35,6 +31,18 @@
             <div id="cv-install-login" class="cv-install-slot" data-cv-install-slot hidden></div>
         </section>
     </div>
+    <dialog id="cv-pdf-dialog" class="cv-pdf-dialog hide-on-print" aria-labelledby="cv-pdf-heading">
+        <div class="cv-pdf-dialog-head"><h2 id="cv-pdf-heading">Exportar PDF</h2><form method="dialog"><button class="cv-pdf-close" aria-label="Cerrar">×</button></form></div>
+        <div class="cv-pdf-dialog-body">
+            <p id="cv-pdf-message" role="status">Preparando el documento…</p>
+            <div class="cv-pdf-actions" id="cv-pdf-actions" hidden>
+                <a id="cv-pdf-download" class="cv-pdf-primary" download>Descargar PDF</a>
+                <button id="cv-pdf-share" type="button" class="cv-pdf-secondary" hidden>Compartir / Guardar en Archivos</button>
+                <a id="cv-pdf-open" class="cv-pdf-secondary" target="_blank" rel="noopener">Abrir PDF</a>
+            </div>
+            <button type="button" id="cv-pdf-retry" class="cv-pdf-secondary" hidden>Reintentar</button>
+        </div>
+    </dialog>
     <header class="cv-app-header hide-on-print">
         <div class="cv-brand"><span class="cv-brand-mark">CV</span><button type="button" class="cv-profile-picker" id="cv-profile-picker" aria-label="Cambiar o gestionar perfiles" title="Cambiar o gestionar perfiles" onclick="window.CVDocuments.showProfiles()"><span class="cv-profile-name-row"><span id="cv-profile-name">CV original</span><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="m6 9 6 6 6-6"/></svg></span><small class="cv-brand-subtitle">CV Studio</small><small id="cv-dev-label" class="cv-dev-label" hidden title="Los cambios de desarrollo modifican el CV real" aria-label="Desarrollo conectado al CV real">Dev · CV real</small></button></div>
 
@@ -130,6 +138,7 @@
     </script>
     <script src="jss/install.js"></script>
     <script src="jss/cloud.js"></script>
+    <script src="jss/pdf-export.js"></script>
     <script type="module" src="jss/layouts.js"></script>
     <script type="module" src="jss/section-registry.js"></script>
     <script src="jss/app.js" onerror="handleScriptError('jss/app.js')"></script>
