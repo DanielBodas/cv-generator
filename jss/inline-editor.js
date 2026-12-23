@@ -32,6 +32,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
 const sectionNames = {
     profile: "Perfil Profesional",
+    header: "Cabecera alternativa",
     iniciatives: "Iniciativas",
     "methods-tools": "Tecnologías y Métodos",
     languages: "Idiomas",
@@ -54,7 +55,7 @@ function getGenericModal() {
     let overlay = document.querySelector('.modal-overlay');
     if (!overlay) {
         overlay = document.createElement('div');
-        overlay.className = 'modal-overlay';
+        overlay.className = 'modal-overlay hide-on-print';
         overlay.onclick = closeModal;
         document.body.appendChild(overlay);
     }
@@ -192,9 +193,50 @@ document.addEventListener('keydown',event=>{
 /* ==========================================
    MODAL 1: AJUSTES GENERALES
    ========================================== */
+function atsModeSelector(active){
+    return `<div class="cv-editor-section-label">Formato del CV</div><div class="cv-ats-modes" role="group" aria-label="Formato del CV">
+      <button type="button" class="cv-ats-mode" data-ats-mode="false" aria-pressed="${!active}"><span>Visual</span><small>Diseño personalizable</small></button>
+      <button type="button" class="cv-ats-mode" data-ats-mode="true" aria-pressed="${active}"><span>ATS</span><small>Lectura automatizada</small></button>
+    </div>`;
+}
+function bindATSMode(modal){
+    modal.querySelectorAll('[data-ats-mode]').forEach(button=>button.onclick=async()=>{
+        const active=button.dataset.atsMode==='true';
+        if(active===window.CVATS.isActive())return;
+        window.CVConfig.layout.atsMode=active;
+        window.CVCloud.queueSave();
+        await window.refreshCV();
+        openGeneralSettingsModal('layout');
+    });
+}
+function updateATSFeedback(){
+    const size=document.getElementById('cv-ats-font-size'),warning=document.getElementById('cv-ats-warning'),info=window.CVATS?.info();
+    if(!size||!warning||!info)return;
+    size.textContent=info.pointSize.toFixed(1)+' pt';
+    warning.hidden=!info.small;
+    warning.textContent=info.small?'Letra pequeña: se conserva todo el texto en una página. Revisa la extensión si deseas más legibilidad.':'';
+}
+function openATSDesign(){
+    const count=Array.isArray(window.CVSectionsData?.experience?.experience)?window.CVSectionsData.experience.experience.length:0;
+    showModal(`<div class="modal-header"><h2>Diseño del CV</h2><button class="btn-close" onclick="closeModal()">×</button></div>
+        <div class="modal-body">${atsModeSelector(true)}
+          <div class="cv-ats-summary">
+            <strong>Optimizado para ATS</strong>
+            <div class="cv-ats-stats"><div class="cv-ats-stat"><b>1 A4</b><small>Página única</small></div><div class="cv-ats-stat"><b id="cv-ats-font-size">—</b><small>Tipo de letra</small></div></div>
+            <p>${count} puestos de experiencia incluidos. Una columna, secciones estándar y texto seleccionable. Se recupera el contenido resumido u oculto en el diseño visual.</p>
+            <p id="cv-ats-warning" class="cv-ats-warning" role="status" hidden></p>
+          </div>
+          <p class="cv-control-hint" style="margin-top:12px">El formato y los pesos de tu CV visual se conservan. El ajuste automático de letra y espaciado mantiene todo en una página.</p>
+          <button type="button" class="cv-editor-link" onclick="openStructureModal(true)"><span><strong>Orden de lectura</strong><small>Secciones ATS</small></span><span aria-hidden="true">›</span></button>
+        </div><div class="modal-footer cv-panel-footer"><span class="cv-panel-autosave">Guardado automático</span><button type="button" class="modal-btn" onclick="closeModal()">Ver CV</button></div>`,'btn-general-settings');
+    bindATSMode(document.getElementById('general-settings-modal'));updateATSFeedback();
+}
+document.addEventListener('cv-ats-fitted',updateATSFeedback);
+
 function openGeneralSettingsModal(tab='layout') {
     const letterMode=window.CVDocuments?.isLetter();
     if(letterMode)tab='style';else window.CVDocuments?.showCV();
+    if(!letterMode&&window.CVATS?.isActive()){openATSDesign();return;}
     const config = window.CVConfig;
     const debugLevel = config.layout?.debugLayout || 0;
     const plan = window.CVLayouts.resolveLayout(config);
@@ -213,7 +255,8 @@ function openGeneralSettingsModal(tab='layout') {
         </div>
         ${letterMode?'':editorTabs([['layout','Plantilla'],['size','Medidas'],['style','Estilo']],tab)}
         <div class="modal-body" data-panel-page="layout" ${tab==='layout'?'':'hidden'}>
-            <div class="cv-editor-section-label">Plantilla</div>
+            ${letterMode?'':atsModeSelector(false)}
+            <div class="cv-editor-section-label">Plantilla visual</div>
             <div class="cv-layout-gallery">${gallery}</div>
             <p id="cv-layout-fit" class="modal-help-text cv-layout-fit" hidden aria-live="polite"></p>
             <button type="button" class="cv-editor-link" onclick="openStructureModal(true)"><span><strong>Organizar secciones</strong><small>Posición, orden y espacio</small></span><span aria-hidden="true">›</span></button>
@@ -282,6 +325,7 @@ function openGeneralSettingsModal(tab='layout') {
     showModal(html, 'btn-general-settings');
     const modal=document.getElementById('general-settings-modal');
     updateLayoutFitFeedback();
+    bindATSMode(modal);
     modal.querySelectorAll('[data-design-choice]').forEach(button=>button.addEventListener('click',()=>{
         if(window.CVLayouts.selectDesign(config,button.dataset.designChoice)) {
             saveConfig();
@@ -368,6 +412,15 @@ window.setStructureZone = function(zone){
 };
 function openStructureModal(fromDesign=false) {
     window.CVDocuments?.showCV();
+    if(window.CVATS?.isActive()){
+        const order=['Perfil y contacto','Resumen profesional','Experiencia','Formación','Competencias','Logros destacados','Iniciativas y premios','Idiomas','Referencias'];
+        showModal(`<div class="modal-header"><h2>Estructura ATS</h2><button class="btn-close" onclick="closeModal()">×</button></div>
+        <div class="modal-body"><p class="cv-control-hint">Orden de lectura de una sola columna. Los pesos, las zonas y las secciones ocultas solo afectan al diseño visual.</p>
+        <div class="cv-ats-order">${order.map((label,i)=>`<div><span>${i+1}</span>${label}</div>`).join('')}</div>
+        <button type="button" class="cv-editor-link" onclick="window.CVCloud.showContent()"><span><strong>Editar contenido</strong><small>Todos los datos del perfil</small></span><span aria-hidden="true">›</span></button></div>
+        <div class="modal-footer cv-panel-footer"><span class="cv-panel-autosave">Una página A4</span><button type="button" class="modal-btn" onclick="closeModal()">Ver CV</button></div>`,'btn-structure',fromDesign?{back:()=>openGeneralSettingsModal(),backLabel:'Volver a Diseño'}:{});
+        return;
+    }
     const plan=window.CVLayouts.resolveLayout(window.CVConfig);
     if(!plan.areaNames.includes(window.activeStructureZone))window.activeStructureZone=plan.areaNames[0];
     expandedSection=null;
@@ -498,10 +551,11 @@ function sectionPresentationControls(sectionId,root) {
 }
 function openDataEditorModal(sectionId,tab='data',openPath=null,previousScroll=0) {
     window.CVDocuments?.showCV();
+    const atsMode=window.CVATS?.isActive();if(atsMode)tab='data';
     const sectionNameStr=sectionNames[sectionId]||sectionId.toUpperCase();
     const html=`
         <div class="modal-header"><h2>${sectionNameStr}</h2><button class="btn-close" onclick="closeModal()">×</button></div>
-        ${editorTabs([['data','Contenido'],['presentation','Presentación']],tab)}
+        ${atsMode?'':editorTabs([['data','Contenido'],['presentation','Presentación']],tab)}
         <div class="modal-body" data-panel-page="data" ${tab==='data'?'':'hidden'}>
             <div id="section-data-fields-container"></div>
         </div>
@@ -512,7 +566,7 @@ function openDataEditorModal(sectionId,tab='data',openPath=null,previousScroll=0
     showModal(html,'btn-content',{back:()=>window.CVCloud.showContent(),backLabel:'Volver a Contenido'});
     const form=document.getElementById('section-data-fields-container'),data=window.CVSectionsData[sectionId];
     if(data)generatePremiumFormFields(data,form,[],sectionId,openPath);
-    sectionPresentationControls(sectionId,document.getElementById('section-presentation-controls'));
+    if(!atsMode)sectionPresentationControls(sectionId,document.getElementById('section-presentation-controls'));
     const scroll=document.querySelector('#general-settings-modal .cv-panel-scroll');
     if(previousScroll&&scroll)scroll.scrollTop=previousScroll;
     if(openPath){const card=[...form.querySelectorAll('[data-item-path]')].find(el=>el.dataset.itemPath===JSON.stringify(openPath));if(card)revealEditorCard(card);}

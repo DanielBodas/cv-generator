@@ -7,7 +7,7 @@ Original visual renderer and section controls are preserved from main (`02b50c7`
 - `versions`: immutable snapshots of the original CV, including the original import. New snapshots include its cover letter.
 - `profile_versions`: immutable snapshots of each alternate profile, isolated from the original history (including when an older production build is running). Restoring first creates a safety snapshot of the selected profile. No history is overwritten.
 - Profiles can be copied from an existing CV, renamed and archived/recovered. Each profile's letter has an independent editable first draft, A4 preview and PDF export; creating a profile does not invent experience or change the source CV.
-- The original editor, PDF print, data editing, layouts and customization all remain. ATS development is deliberately postponed.
+- The original editor, PDF print, data editing, layouts and customization all remain. The ATS format is an independent per-profile design mode, sharing the same content.
 
 ## Deployment
 `npm ci`, `npm run preflight`. Preview branch `feature/cv-profiles` requires server-side variables `CV_ALLOWED_EMAIL`, `CV_ORIGIN` (HTTPS origin), `CV_MONGODB_URI` (scoped DB account), `CV_DB_NAME=cvstudio_data`, `CV_AUTH_SECRET` and `CV_PREVIEW_KEY_HASH` (SHA-256 of a strong unique preview code). Production requires `CV_DB_NAME=cvstudio_data`, independent Google web client configuration and secret; the preview code cannot work in production. No mock fallback or public JSON. Never commit private CV values.
@@ -32,3 +32,9 @@ The document switch lives in the header, separate from the editing dock. It supp
 ### Exportación PDF
 
 El botón PDF genera un archivo A4 con el mismo motor y fuentes del editor. La API privada `POST /api/pdf` valida sesión, origen y documento; renderiza una copia del borrador mediante Chromium local a la función, sin escribir en MongoDB ni enviar el contenido a un proveedor externo. El navegador recibe un PDF con texto seleccionable. En móvil se puede descargar, abrir o compartir mediante la hoja nativa cuando el dispositivo la soporta. En desarrollo y producción se usan las fuentes Inter incluidas en el paquete con su licencia.
+
+### Diseño ATS de una sola página
+
+En Diseño > Formato del CV se puede alternar entre Visual y ATS. El modo ATS mantiene las preferencias visuales originales y representa el contenido profesional del perfil en una única columna, con texto real, encabezados reconocibles, datos de contacto en el cuerpo y todas las entradas guardadas (sin los límites `maxItems`, pesos ni secciones ocultas del diseño visual). La cabecera anterior se usa como respaldo para datos de identidad que falten en el perfil; no se repiten ni se incluyen gráficos o fotos.
+
+El motor ajusta fuente y espaciado para encajar siempre en una página A4, sin recortar contenido. Si la letra resultante es inferior a 9 pt muestra un aviso fuera del PDF. El PDF utiliza este mismo renderizador; los ensayos con datos ficticios comprueban los campos profesionales, su orden de lectura, el texto extraíble y la página única. Ningún formato garantiza la aceptación o puntuación en todos los ATS: el objetivo es facilitar la lectura automática sin inventar ni perder información.

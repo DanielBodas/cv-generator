@@ -8,7 +8,7 @@
     }
     function filename(data){
         const name=String(data.profileName||'').normalize('NFKD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-zA-Z0-9_-]+/g,'-').replace(/^-|-$/g,'').slice(0,70);
-        return (data.document==='letter'?'Carta':'CV')+(name?'_'+name:'')+'.pdf';
+        return (data.document==='letter'?'Carta':data.draft?.masterConfig?.layout?.atsMode===true?'CV_ATS':'CV')+(name?'_'+name:'')+'.pdf';
     }
     async function generate(){
         const id=++generation;
