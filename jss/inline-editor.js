@@ -134,6 +134,7 @@ document.addEventListener('keydown', event => {
    MODAL 1: AJUSTES GENERALES
    ========================================== */
 function openGeneralSettingsModal() {
+    window.CVDocuments?.showCV();
     const config = window.CVConfig;
     const debugLevel = config.layout?.debugLayout || 0;
     const html = `
@@ -237,6 +238,7 @@ window.setStructureZone = function (zone) {
 };
 
 function openStructureModal() {
+    window.CVDocuments?.showCV();
     window.activeStructureZone = 'sidebar'; // Default to sidebar
     const html = `
         <div class="modal-header">
@@ -477,6 +479,7 @@ function saveConfig() {
    MODAL 3: DATOS DE SECCIÓN (CON ACORDEONES/COLLAPSIBLES)
    ========================================== */
 function openDataEditorModal(sectionId) {
+    window.CVDocuments?.showCV();
     const sectionNameStr = sectionNames[sectionId] || sectionId.toUpperCase();
     const html = `
         <div class="modal-header">
@@ -825,7 +828,8 @@ function openBackupsModal() {
 window.exportBackup = function () {
     const fullBackup = {
         masterConfig: window.CVConfig,
-        sectionsData: window.CVSectionsData
+        sectionsData: window.CVSectionsData,
+        coverLetter: window.CVCloud.getLetter()
     };
     const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(fullBackup, null, 4));
     const dlAnchorElem = document.createElement('a');
@@ -844,6 +848,7 @@ window.resetToFactory = async function () {
    CAMBIO DE COMPONENTES DE DISEÑO (CON VISUAL PREVIEWS)
    ========================================== */
 function changeSectionComponent(sectionId) {
+    window.CVDocuments?.showCV();
     const config = window.CVConfig;
     const sec = config.sections.find(s => s.id === sectionId);
     if (!sec) return;

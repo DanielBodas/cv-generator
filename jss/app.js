@@ -488,7 +488,7 @@ function zoomPanAt(x,y,anchorX,anchorY,oldScale,newScale) {
 }
 
 window.adjustCVScale = function() {
-    const page=document.getElementById('cv-page'),wrapper=document.getElementById('cv-wrapper');
+    const page=document.querySelector('#cv-wrapper .page-a4:not([hidden])'),wrapper=document.getElementById('cv-wrapper');
     const viewport=wrapper?.parentElement;
     if (!page || !viewport || window.matchMedia('print').matches) return;
     const width=page.offsetWidth,height=page.offsetHeight,aw=viewport.clientWidth,ah=viewport.clientHeight;
