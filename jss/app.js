@@ -602,21 +602,31 @@ function setupCanvasZoom() {
 }
 
 document.addEventListener('DOMContentLoaded',()=>{
-    const toggle=document.getElementById('cv-dock-toggle'),tools=document.getElementById('cv-tools');
-    toggle.addEventListener('click',()=>{
+    const toggle=document.getElementById('cv-dock-toggle'),leftToggle=document.getElementById('cv-dock-toggle-left'),tools=document.getElementById('cv-tools');
+    const mobileDock=matchMedia('(max-width:1023px)');
+    function updateDockLabels(hidden){
+        for(const [button,side] of [[leftToggle,'izquierda'],[toggle,'derecha']]){
+            const label=hidden?'Mostrar herramientas':mobileDock.matches?'Recoger herramientas a la '+side:'Ocultar herramientas';
+            button.setAttribute('aria-expanded',String(!hidden));
+            button.setAttribute('aria-label',label);
+            button.title=label;
+            button.querySelector('span').textContent=label;
+        }
+    }
+    function retractDock(side){
         const hidden=!document.body.classList.contains('cv-tools-hidden');
-        // Hide from keyboard and assistive technology immediately; CSS completes
-        // the visual retraction while keeping the same shell in place.
+        // Choose the edge only when closing. Reopening retains the same shell.
+        if(hidden)document.body.dataset.dockSide=side;
         tools.inert=hidden;
         tools.setAttribute('aria-hidden',String(hidden));
         document.body.classList.toggle('cv-tools-hidden',hidden);
-        toggle.setAttribute('aria-expanded',String(!hidden));
-        toggle.setAttribute('aria-label',hidden?'Mostrar herramientas':'Ocultar herramientas');
-        toggle.title=toggle.getAttribute('aria-label');
-        toggle.querySelector('span').textContent=hidden?'Mostrar herramientas':'Ocultar herramientas';
-        // Fit mode measures the newly expanded canvas. Keep intentional manual zoom.
+        updateDockLabels(hidden);
         requestAnimationFrame(window.adjustCVScale);
-    });
+    }
+    leftToggle.addEventListener('click',()=>retractDock('left'));
+    toggle.addEventListener('click',()=>retractDock('right'));
+    mobileDock.addEventListener('change',()=>updateDockLabels(document.body.classList.contains('cv-tools-hidden')));
+    updateDockLabels(false);
     setupCanvasZoom();
     window.adjustCVScale();
 });
