@@ -62,15 +62,49 @@ function getGenericModal() {
     return { modal, overlay };
 }
 
-function showModal(contentHtml) {
-    const { modal, overlay } = getGenericModal();
-    modal.className = 'modal'; // Limpia clases previas
-    modal.innerHTML = contentHtml;
+const desktopEditor = window.matchMedia('(min-width: 1024px)');
+let modalTransitionTimer;
+function updatePanelMode() {
+    const modal = document.getElementById('general-settings-modal');
+    if (!modal) return;
+    if (desktopEditor.matches) {
+        modal.setAttribute('role','region');
+        modal.removeAttribute('aria-modal');
+    } else {
+        modal.setAttribute('role','dialog');
+        modal.setAttribute('aria-modal','true');
+    }
+}
+desktopEditor.addEventListener('change', updatePanelMode);
 
+function setActiveEditorPanel(panel) {
+    document.querySelectorAll('#cv-tools .dock-btn').forEach(button => {
+        button.classList.toggle('is-active', button.id === panel);
+        if (button.id !== 'btn-print') button.setAttribute('aria-pressed',String(button.id === panel));
+    });
+}
+
+function showModal(contentHtml, panel = '') {
+    const { modal, overlay } = getGenericModal();
+    clearTimeout(modalTransitionTimer);
+    // Opening an account or warning from focus mode shows the tools again on desktop.
+    if (desktopEditor.matches && document.body.classList.contains('cv-tools-hidden')) {
+        document.getElementById('cv-dock-toggle')?.click();
+    }
+    modal.className = 'modal hide-on-print';
+    modal.innerHTML = contentHtml;
+    modal.scrollTop = 0;
+    const heading = modal.querySelector('.modal-header h2');
+    if (heading) {
+        heading.id = 'cv-editor-panel-heading';
+        modal.setAttribute('aria-labelledby',heading.id);
+    }
+    updatePanelMode();
+    setActiveEditorPanel(panel);
+    document.body.classList.add('cv-panel-open');
     overlay.style.display = 'block';
     modal.style.display = 'block';
-
-    setTimeout(() => {
+    modalTransitionTimer = setTimeout(() => {
         overlay.classList.add('show');
         modal.classList.add('show');
     }, 10);
@@ -79,14 +113,22 @@ function showModal(contentHtml) {
 window.closeModal = function () {
     const modal = document.getElementById('general-settings-modal');
     const overlay = document.querySelector('.modal-overlay');
-    if (modal) modal.classList.remove('show');
-    if (overlay) overlay.classList.remove('show');
-
-    setTimeout(() => {
+    clearTimeout(modalTransitionTimer);
+    modal?.classList.remove('show');
+    overlay?.classList.remove('show');
+    setActiveEditorPanel('');
+    const hide = () => {
         if (modal) modal.style.display = 'none';
         if (overlay) overlay.style.display = 'none';
-    }, 300);
+        document.body.classList.remove('cv-panel-open');
+    };
+    if (desktopEditor.matches) hide();
+    else modalTransitionTimer = setTimeout(hide, 220);
 };
+
+document.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && document.body.classList.contains('cv-panel-open')) window.closeModal();
+});
 
 /* ==========================================
    MODAL 1: AJUSTES GENERALES
@@ -153,7 +195,7 @@ function openGeneralSettingsModal() {
             <button class="modal-btn" onclick="saveGeneralSettings()">Guardar Ajustes</button>
         </div>
     `;
-    showModal(html);
+    showModal(html, 'btn-general-settings');
 }
 
 window.setDebugLevel = function (level) {
@@ -216,7 +258,7 @@ function openStructureModal() {
             <div id="structure-sections-list" class="structure-area-list"></div>
         </div>
     `;
-    showModal(html);
+    showModal(html, 'btn-structure');
     const modalEl = document.getElementById('general-settings-modal');
     if (modalEl) {
         modalEl.classList.remove('modal-wide');
@@ -450,7 +492,7 @@ function openDataEditorModal(sectionId) {
             <button class="modal-btn secondary-btn" style="width: auto; padding: 10px 24px; margin-top: 0;" onclick="closeModal()">Finalizar Edición</button>
         </div>
     `;
-    showModal(html);
+    showModal(html, 'btn-content');
     const modalEl = document.getElementById('general-settings-modal');
     if (modalEl) {
         modalEl.classList.add('modal-medium');
@@ -777,7 +819,7 @@ function openBackupsModal() {
             </div>
         </div>
     `;
-    showModal(html);
+    showModal(html, 'btn-backups');
 }
 
 window.exportBackup = function () {
@@ -942,7 +984,7 @@ function changeSectionComponent(sectionId) {
         </div>
     `;
 
-    showModal(html);
+    showModal(html, 'btn-content');
 
     const modalEl =
         document.getElementById('general-settings-modal');

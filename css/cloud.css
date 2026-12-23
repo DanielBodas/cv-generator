@@ -74,3 +74,72 @@ body {background-color:var(--cv-shell-bg);background-image:radial-gradient(#bac6
     #cv-cloud-status.cv-sync {min-width:0;max-width:98px;}
     #cv-cloud-status-text {overflow:hidden;text-overflow:ellipsis;}
 }
+
+/* Desktop editor: one menu, one canvas, one contextual inspector.
+   The same controls remain the mobile dock and modal at narrower widths. */
+.cv-rail-heading {display:none;}
+@media screen and (min-width:1024px) {
+    .cv-viewport {
+        --cv-rail-width:156px;
+        --cv-inspector-width:clamp(314px,28vw,408px);
+        display:grid;grid-template-columns:var(--cv-rail-width) minmax(0,1fr) 0;
+        grid-template-areas:"tools canvas inspector";grid-template-rows:minmax(0,1fr);
+        padding:0;gap:0;min-height:0;
+    }
+    .cv-panel-open:not(.cv-tools-hidden) .cv-viewport {
+        grid-template-columns:var(--cv-rail-width) minmax(0,1fr) var(--cv-inspector-width);
+    }
+    .cv-tools-hidden .cv-viewport {
+        grid-template-columns:0 minmax(0,1fr) 0;
+    }
+    .cv-stage {grid-area:canvas;height:100%;padding:12px 12px 14px;}
+    #cv-tools {
+        grid-area:tools;display:flex;flex-direction:column;justify-content:flex-start;align-items:stretch;
+        height:100%;width:100%;max-width:none;min-width:0;margin:0;padding:16px 10px 12px;
+        border:0;border-right:1px solid var(--cv-shell-border);border-radius:0;box-shadow:none;
+        background:#fff;gap:5px;overflow:auto;transform:none;
+    }
+    #cv-tools:hover {border-color:var(--cv-shell-border);transform:none;}
+    .cv-rail-heading {display:block;margin:3px 9px 10px;color:#78869a;font:650 10px/1.2 Inter,sans-serif;letter-spacing:.8px;text-transform:uppercase;}
+    #cv-tools .dock-btn {flex:none;min-width:0;min-height:42px;width:100%;flex-direction:row;justify-content:flex-start;gap:10px;padding:10px 11px;font-size:12px;border:1px solid transparent;text-align:left;}
+    #cv-tools .dock-btn svg {width:19px;height:19px;flex-shrink:0;}
+    #cv-tools .dock-btn.is-active {color:#245b96;background:#eaf1fa;border-color:#dbe7f6;}
+    #cv-tools .dock-divider {height:1px;width:auto;margin:8px 8px;background:#e2e8f0;flex-shrink:0;}
+    #cv-tools #btn-print {margin-top:auto;}
+    #general-settings-modal {
+        grid-area:inspector;position:relative;inset:auto;transform:none!important;
+        min-width:0;width:100%!important;max-width:none!important;height:100%;max-height:none!important;
+        border:0;border-left:1px solid var(--cv-shell-border);border-radius:0;
+        background:#fff;box-shadow:none;padding:0 16px 18px;overflow:auto;overscroll-behavior:contain;
+        opacity:1;transition:none;z-index:auto;
+    }
+    #general-settings-modal .modal-header {
+        position:sticky;top:0;z-index:2;background:#fff;margin:0 0 16px;
+        padding:17px 0 12px;gap:8px;
+    }
+    #general-settings-modal .modal-header h2 {min-width:0;overflow-wrap:anywhere;font-size:15px;line-height:1.35;}
+    #general-settings-modal .btn-close {flex:none;width:30px;height:30px;}
+    #general-settings-modal .modal-desc-text {font-size:12px;margin-bottom:14px;}
+    #general-settings-modal #data-editor-form,
+    #general-settings-modal #cv-content-list,
+    #general-settings-modal .cv-access-list {max-height:none!important;overflow:visible!important;padding-right:0!important;}
+    #general-settings-modal .form-group-grid {gap:8px;grid-template-columns:repeat(2,minmax(0,1fr));}
+    #general-settings-modal .form-group-row {padding:8px;gap:6px;min-width:0;}
+    #general-settings-modal .form-group-row label {font-size:11px;overflow-wrap:anywhere;}
+    #general-settings-modal .color-picker-wrapper {flex:none;width:24px;}
+    #general-settings-modal .zone-tab-btn {padding:8px 5px;}
+    #general-settings-modal .structure-item {display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:6px 8px;padding:9px 10px;}
+    #general-settings-modal .struct-toggle {grid-column:1;grid-row:1;}
+    #general-settings-modal .struct-name {grid-column:2;grid-row:1;min-width:0;white-space:normal;overflow-wrap:anywhere;}
+    #general-settings-modal .struct-controls {grid-column:3;grid-row:1;}
+    #general-settings-modal .struct-weight-container {grid-column:1/-1;grid-row:2;max-width:none;background:#f6f8fb;border-radius:6px;padding:5px;}
+    #general-settings-modal .struct-weight-select {width:auto;min-width:0;flex:1;}
+    #general-settings-modal .structure-item.is-disabled .struct-weight-container {display:none;}
+    #general-settings-modal .section-modal-weight-group {flex-wrap:wrap;}
+    #general-settings-modal .component-options-grid {grid-template-columns:minmax(0,1fr);}
+    .modal-overlay {display:none!important;}
+    .cv-tools-hidden #general-settings-modal {display:none!important;}
+}
+@media screen and (max-width:1023px) {
+    #general-settings-modal {max-height:85dvh;overflow-y:auto;}
+}
