@@ -63,7 +63,7 @@
     }
     async function open() {
         status('Conectando…');
-        const session=await request('/api/session');identity=session.identity;environment=session.environment;
+        const session=await request('/api/session');identity=session.identity;environment=session.environment;window.CVInstall?.setEnvironment(environment);
         if(!session.authenticated)await login(session);else loading();
         const workspace=await request('/api/workspace');
         if(!workspace.draft?.masterConfig||!workspace.draft?.sectionsData)throw new Error('No se encontró el CV migrado.');
@@ -120,7 +120,8 @@
     function printCV(){if(checkFit()&&!confirm('Hay contenido que podría quedar fuera de A4. ¿Exportar el PDF de todos modos?'))return;window.print();}
     async function showAccount(){
         if(!authenticated)return;
-        showModal(`<div class="modal-header"><h2>Cuenta y accesos</h2><button class="btn-close" onclick="closeModal()">×</button></div><div class="modal-body cv-account-panel"><div class="cv-account-card"><strong id="cv-account-type">Sesión privada</strong><span id="cv-account-description"></span></div><p class="modal-section-label">Actividad de acceso</p><p class="modal-desc-text">Últimos 100 inicios y cierres de sesión. El código de acceso no identifica personalmente a quien lo introduce.</p><div id="cv-access-list" class="cv-access-list" aria-live="polite">Cargando…</div><div id="cv-account-message" role="status" class="cv-cloud-error"></div><button id="cv-logout" class="modal-btn-action danger-action">Cerrar sesión</button></div>`);
+        showModal(`<div class="modal-header"><h2>Cuenta y accesos</h2><button class="btn-close" onclick="closeModal()">×</button></div><div class="modal-body cv-account-panel"><div class="cv-account-card"><strong id="cv-account-type">Sesión privada</strong><span id="cv-account-description"></span></div><div id="cv-install-account" class="cv-install-slot" data-cv-install-slot hidden></div><p class="modal-section-label">Actividad de acceso</p><p class="modal-desc-text">Últimos 100 inicios y cierres de sesión. El código de acceso no identifica personalmente a quien lo introduce.</p><div id="cv-access-list" class="cv-access-list" aria-live="polite">Cargando…</div><div id="cv-account-message" role="status" class="cv-cloud-error"></div><button id="cv-logout" class="modal-btn-action danger-action">Cerrar sesión</button></div>`);
+        window.CVInstall?.renderAll();
         document.getElementById('cv-account-type').textContent=identity?.method==='google'?'Cuenta Google verificada':'Acceso mediante código';
         document.getElementById('cv-account-description').textContent=identity?.verifiedEmail||'Identidad personal no verificada en esta modalidad.';
         const list=document.getElementById('cv-access-list'),message=document.getElementById('cv-account-message');
