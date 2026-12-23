@@ -526,6 +526,9 @@ function panCV(dx,dy) {cvZoom.x+=dx;cvZoom.y+=dy;window.adjustCVScale();}
 
 function setupCanvasZoom() {
     const viewport=document.querySelector('.cv-paper-window');
+    // Safari can emit native gesture events even when the canvas uses pointer
+    // events. Scope suppression to the document, not the rest of the app.
+    for(const event of ['gesturestart','gesturechange','gestureend'])viewport.addEventListener(event,e=>e.preventDefault(),{passive:false});
     const toggle=document.getElementById('cv-zoom-menu'),control=toggle.parentElement;
     const desktop=window.matchMedia('(min-width:1024px)');
     const showMenu=open=>{

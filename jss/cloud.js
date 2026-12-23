@@ -43,7 +43,7 @@
         const p=document.createElement('p');p.textContent='Accede a tu currículum, configuraciones y versiones guardadas.';host.append(p);
         const err=document.createElement('p');err.className='cv-cloud-error';err.setAttribute('role','alert');
         await new Promise(resolve=>{
-            async function enter(payload){try{const result=await post('/api/session',payload);identity=result.identity;loading();resolve();}catch(e){err.textContent=e.message;}}
+            async function enter(payload){try{const result=await post('/api/session',payload);identity=result.identity;document.activeElement?.blur();loading();resolve();}catch(e){err.textContent=e.message;}}
             const hasGoogle=session.method==='google'||session.method==='both';
             const hasCode=session.method==='code'||session.method==='both';
             let codeForm=null;

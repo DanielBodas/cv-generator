@@ -269,3 +269,24 @@ body {background-color:var(--cv-shell-bg);background-image:radial-gradient(#bac6
 @media print {
     #cv-letter-page{position:relative!important;transform:none!important;min-width:0!important;min-height:0!important;border:0!important;box-shadow:none!important;}
 }
+
+/* Mobile Safari must not scale the entire web app to fit the unscaled paper
+   or zoom the web page when a user enters the PIN/edits a form. */
+@media screen and (max-width:1023px) {
+    html,body {width:100%;max-width:100%;min-width:0;overflow-x:hidden;-webkit-text-size-adjust:100%;text-size-adjust:100%;}
+    .cv-app-header,.app-container,.cv-viewport,.cv-stage,.cv-paper-window {min-width:0;max-width:100%;}
+    .cv-paper-window {contain:size layout paint;isolation:isolate;}
+    .cv-brand,.cv-profile-picker {min-width:0;flex-shrink:1;}
+    .cv-profile-name-row,#cv-profile-name {min-width:0;}
+    .cv-app-actions {min-width:0;flex-shrink:1;}
+    .cv-app-actions > .cv-account,.cv-zoom-control {flex-shrink:0;}
+    .cv-app-actions > .cv-sync {min-width:0;flex-shrink:1;}
+    #cv-cloud-status-text {overflow:hidden;text-overflow:ellipsis;}
+    .cv-access-card {min-width:0;max-width:100%;}
+    /* iOS WebKit magnifies focused inputs below 16 CSS px. Keep these at a
+       readable size instead of disabling accessibility zoom globally. */
+    .cv-access-card input,.cv-access-card select,.cv-access-card textarea,
+    #general-settings-modal input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]),
+    #general-settings-modal select,#general-settings-modal textarea {font-size:16px!important;}
+    .cv-access-card button,.cv-app-header button,#cv-tools button,#general-settings-modal button {touch-action:manipulation;}
+}
