@@ -46,22 +46,23 @@ async function render(){
     for(const property of ['grid-template-columns','grid-template-rows','grid-template-areas'])host.style.removeProperty(property);
     const content=document.createElement('article');content.className='ats-content';
     const tags={name:'h1',headline:'p',contact:'p',section:'h2',entry:'h3',paragraph:'p','section-detail':'p',keywords:'p'};
-    let section=document.createElement('header'),entry=null,sectionId='',metadata=null;
+    let section=document.createElement('header'),entry=null,sectionId='';
     section.className='ats-header';content.append(section);
     for(const record of buildATS(window.CVSectionsData)){
         if(record.kind==='section'){
             section=document.createElement('section');section.className='ats-section';
-            content.append(section);entry=null;sectionId=record.sectionId||'';metadata=null;
-        }else if(record.kind==='section-detail'){entry=null;metadata=null;
+            content.append(section);entry=null;sectionId=record.sectionId||'';
+        }else if(record.kind==='section-detail'){entry=null;
         }else if(record.entryStart||record.kind==='entry'){
             entry=document.createElement('div');entry.className='ats-entry-group';
-            section.append(entry);metadata=null;
+            section.append(entry);
         }
         const node=document.createElement(tags[record.kind]||'p');
         node.className='ats-'+(record.kind==='section-detail'?'paragraph':record.kind);node.dataset.atsRecord=record.kind;
         if(record.parts?.length){
             for(const part of record.parts){
-                const span=document.createElement(part.style==='title'||part.style==='label'?'strong':'span');
+                const span=document.createElement(part.style==='link'?'a':part.style==='title'||part.style==='label'?'strong':'span');
+                if(part.style==='link'){span.href=part.text;span.target='_blank';span.rel='noopener noreferrer';}
                 span.className='ats-run-'+part.style;span.textContent=part.text;node.append(span);
             }
         }else if(record.kind==='keywords'){
@@ -81,15 +82,8 @@ async function render(){
             inline.dataset.atsRecord=record.kind;
             inline.append(...node.childNodes);
             entry.lastElementChild.append(document.createTextNode(' | '),inline);
-        }else if(entry&&sectionId==='experience'&&record.kind==='paragraph'&&metadata){
-            // Extra fields follow the skills on a shared metadata line.
-            // No text is removed, and DOM order is unchanged.
-            const inline=document.createElement('span');inline.dataset.atsRecord=record.kind;
-            inline.className='ats-extra-field';inline.append(...node.childNodes);
-            metadata.append(document.createTextNode(' | '),inline);
         }else{
             (entry||section).append(node);
-            if(sectionId==='experience'&&record.kind==='keywords'&&entry)metadata=node;
         }
     }
     host.replaceChildren(content);

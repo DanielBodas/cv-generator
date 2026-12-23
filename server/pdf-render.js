@@ -3,6 +3,7 @@ import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import chromium from '@sparticuz/chromium';
 import puppeteer from 'puppeteer-core';
+import {captureATSPage,makeATSNativePdf} from './ats-pdf.js';
 
 const root=fileURLToPath(new URL('../',import.meta.url));
 const origin='https://cv-export.invalid';
@@ -66,6 +67,11 @@ export async function renderPdf({draft,letter,document}){
             await Promise.all([...window.document.querySelectorAll('.page-a4:not([hidden]) img')].map(img=>img.decode().catch(()=>{})));
             if(!window.CVDocuments.isLetter())window.fitDocumentSections?.();
         });
+        if(document==='cv'&&draft.masterConfig.layout?.atsMode===true){
+            const snapshot=await page.evaluate(captureATSPage);
+            const native=await makeATSNativePdf(snapshot);
+            if(native)return native;
+        }
         const pdf=await page.pdf({format:'A4',preferCSSPageSize:true,printBackground:true,displayHeaderFooter:false,timeout:15000});
         return Buffer.from(pdf);
     }finally{

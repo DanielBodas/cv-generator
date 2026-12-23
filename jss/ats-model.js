@@ -1,16 +1,34 @@
 /* Canonical, sequential ATS content. The visual fitting configuration never
    limits this view: every stored professional entry is represented as text. */
+// Strip invisible PDF/parser artifacts without altering the stored draft.
+export const cleanATSText=value=>String(value??'').normalize('NFC')
+    .replace(/[\uFB00-\uFB06]/g,c=>c.normalize('NFKC'))
+    .replace(/\r\n?/g,'\n').replace(/\t/g,' ')
+    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F-\u009F\u00AD\u200B-\u200F\u202A-\u202E\u2060-\u206F\uFEFF]/g,'')
+    .replace(/[\u00A0\u202F]/g,' ').replace(/[\u2010-\u2015\u2212]/g,'-').trim();
 const text=value=>{
     if(value===null||value===undefined)return '';
     if(Array.isArray(value))return value.map(text).filter(Boolean).join('; ');
     if(typeof value==='object')return Object.entries(value).map(([key,v])=>text(v)?key+': '+text(v):'').filter(Boolean).join('; ');
-    return String(value).trim();
+    return cleanATSText(value);
 };
 const join=(values,separator=' | ')=>values.map(text).filter(Boolean).join(separator);
 const unique=values=>[...new Set(values.map(text).filter(Boolean))];
 const fieldLabel=key=>key.replace(/[_-]/g,' ').replace(/([a-z])([A-Z])/g,'$1 $2').replace(/^./,c=>c.toUpperCase());
 const extras=(value,known)=>Object.entries(value||{}).filter(([key,v])=>!known.includes(key)&&!['photo','photo_fallback','icon','image'].includes(key)&&text(v)).map(([key,v])=>fieldLabel(key)+': '+text(v));
 const rows=value=>Array.isArray(value)?value:[];
+const canonicalUrl=value=>{
+    const v=text(value);if(!v)return '';
+    const candidate=v.match(/^\[[^\]]+\]\((https?:\/\/[^\s)]+)\)$/i)?.[1]||v;
+    if(/^[a-z][a-z0-9+.-]*:/i.test(candidate)&&!/^https?:\/\//i.test(candidate))return v;
+    try{
+        const u=new URL(/^https?:\/\//i.test(candidate)?candidate:'https://'+candidate);
+        return ['http:','https:'].includes(u.protocol)&&u.hostname.includes('.')&&!u.username&&!u.password?u.href:v;
+    }catch{return v;}
+};
+const normalizeDates=value=>text(value).replace(/\s*-\s*(?=(?:[A-Za-z]{3,9}\s+\d{4}|Present\b|Current\b|\d{4}\b))/gi,' - ');
+const skillValues=value=>Array.isArray(value)?value.flatMap(skillValues):text(value).split(/[,;]\s*/).map(v=>v.trim()).filter(Boolean);
+const skillKey=value=>text(value).toLocaleLowerCase('en').replace(/\s+/g,' ');
 
 export const atsOrder=['profile','header','about','experience','education','methods-tools','executive-highlights','iniciatives','languages','references'];
 export const atsNames={profile:'Professional Profile',header:'Contact Information',about:'Professional Summary',experience:'Professional Experience',education:'Education and Training','methods-tools':'Skills','executive-highlights':'Key Achievements',iniciatives:'Initiatives and Awards',languages:'Languages',references:'References'};
@@ -44,7 +62,11 @@ export function buildATS(data={}){
     // Do not display two copies of the same name/contact.
     add('name',text(profile.name)||text(header.name));
     add('headline',unique([...rows(profile.roles),profile.headline,header.headline]).join(' | '));
-    add('contact',join(['email','phone','location','linkedin','github','website'].map(k=>text(profile[k])||text(header[k]))));
+    const contactKeys=['email','phone','location','linkedin','github','website'];
+    styled('contact',contactKeys.map(k=>{
+        const value=text(profile[k])||text(header[k]);const url=['linkedin','github','website'].includes(k)?canonicalUrl(value):value;
+        return [url,['linkedin','github','website'].includes(k)&&/^https?:\/\//i.test(url)?'link':'detail'];
+    }));
     const profileExtras=unique([...extras(profile,['name','roles','headline','email','phone','location','linkedin','github','website']),...extras(header,['name','roles','headline','email','phone','location','linkedin','github','website'])]);
     // Preserve unique legacy role text as well, without duplicating identity.
     const extraRoles=rows(header.roles).map(text).filter(t=>t&&!unique([...rows(profile.roles),profile.headline,header.headline]).includes(t));
@@ -54,12 +76,13 @@ export function buildATS(data={}){
         add('paragraph',data.about?.description);
         extras(data.about,['description']).forEach(v=>add('paragraph',v));
     });
+    const roleSkills=[];
     section('experience',()=>{
         rows(data.experience?.experience).forEach(item=>itemRecord(()=>{
             if(typeof item!=='object'||!item){add('paragraph',item);return;}
-            styled('entry',[[item.role,'title'],[item.company,'organization'],[item.dates,'date']]);
+            styled('entry',[[item.role,'title'],[item.company,'organization'],[normalizeDates(item.dates),'date']]);
             add('paragraph',item.description);
-            if(text(item.tags))add('keywords','Skills: '+text(item.tags));
+            roleSkills.push(...skillValues(item.tags));
             extras(item,['role','company','dates','description','tags']).forEach(v=>add('paragraph',v));
         }));
         sectionExtras(data.experience,['experience']);
@@ -75,11 +98,16 @@ export function buildATS(data={}){
         sectionExtras(data.education,['education']);
     });
     section('methods-tools',()=>{
+        const seen=new Set();
         rows(data['methods-tools']?.skills).forEach(item=>{
             if(typeof item!=='object'||!item){add('paragraph',item);return;}
-            styled('paragraph',[[item.category,'label'],[item.items,'detail']],': ');
+            const localSeen=new Set();
+            const items=skillValues(item.items).filter(v=>{const key=skillKey(v);seen.add(key);if(localSeen.has(key))return false;localSeen.add(key);return true;});
+            styled('paragraph',[[item.category,'label'],[items.join('; '),'detail']],': ');
             extras(item,['category','items']).forEach(v=>add('paragraph',v));
         });
+        const additional=roleSkills.filter(v=>{const key=skillKey(v);if(seen.has(key))return false;seen.add(key);return true;});
+        if(additional.length)styled('paragraph',[['Role-related competencies','label'],[additional.join('; '),'detail']],': ');
         extras(data['methods-tools'],['skills']).forEach(v=>add('paragraph',v));
     });
     section('executive-highlights',()=>{
@@ -99,7 +127,7 @@ export function buildATS(data={}){
         sectionExtras(data.iniciatives,['initiatives']);
     });
     section('languages',()=>{
-        const languages=rows(data.languages?.languages).map(item=>typeof item==='object'&&item?join([item.name,text(item.code)||text(item.pct===undefined?'':item.pct+'%'),...extras(item,['name','code','pct'])],': '):text(item));
+        const languages=rows(data.languages?.languages).map(item=>typeof item==='object'&&item?join([item.name,text(item.code)||text(item.pct===undefined?'':item.pct+'%'),...extras(item,['name','code','pct'])],' - '):text(item));
         add('paragraph',languages.filter(Boolean).join('; '));
         extras(data.languages,['languages']).forEach(v=>add('paragraph',v));
     });
