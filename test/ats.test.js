@@ -33,3 +33,19 @@ test('unexpected professional fields remain literal text, not markup or inferred
     const v=atsText({about:{description:'C++ < 10',extra:'<script>test</script>'},future:{achievement:'custom marker'}});
     assert.ok(v.includes('C++ < 10'));assert.ok(v.includes('<script>test</script>'));assert.ok(v.includes('custom marker'));
 });
+test('editorial metadata preserves the exact text of every structured record',()=>{
+    const records=buildATS(sectionsData);
+    for(const record of records.filter(row=>row.parts)){
+        assert.equal(record.parts.map(part=>part.text).join(''),record.text);
+    }
+    const role=records.find(row=>row.kind==='entry'&&row.text.includes('Role 0'));
+    assert.deepEqual(role.parts.filter(part=>part.style!=='separator').map(part=>part.style),['title','organization','date']);
+    assert.ok(records.some(row=>row.kind==='section'&&row.sectionId==='education'));
+    assert.ok(records.some(row=>row.parts?.[0].style==='label'));
+});
+test('incomplete entries and section-wide data retain their own grouping',()=>{
+    const records=buildATS({experience:{experience:[{role:'First',tags:['A']},{description:'Second detail only'},'Third entry'],note:'Section note'}});
+    assert.deepEqual(records.filter(row=>row.entryStart).map(row=>row.text),['First','Second detail only','Third entry']);
+    assert.equal(records.at(-1).kind,'section-detail');
+    assert.match(records.at(-1).text,/Section note/);
+});

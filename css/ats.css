@@ -1,28 +1,74 @@
-/* ATS output is a real one-column text document; no columns, photos, tables,
-   graphic skill bars or decorative backgrounds. The visual CV stays separate. */
+/* A restrained editorial resume: one sequential text column, no tables,
+   sidebars, photos or charts. All emphasis is ordinary selectable text. */
 #cv-page.cv-ats-page{
-    display:block;background:#fff!important;color:#111827!important;
-    padding:27px 30px 27px;overflow:hidden;
+    display:block;background:#fff!important;color:#182436!important;
+    padding:30px 34px 30px;overflow:hidden;
 }
 #cv-page.cv-ats-page .ats-content{
+    --ats-section-gap:.90em;--ats-entry-gap:.55em;--ats-heading-gap:.32em;
+    --ats-body-leading:1.19;--ats-paragraph-gap:.12em;
     display:flow-root;width:100%;height:auto;margin:0;padding:0;
     font-family:Arial,"Liberation Sans",Helvetica,sans-serif;
-    font-size:var(--ats-size,14px);line-height:1.16;color:#151c27;
+    font-size:var(--ats-size,14px);line-height:var(--ats-body-leading);color:#293444;
     text-align:left;overflow-wrap:anywhere;white-space:pre-wrap;
     transform-origin:top left;
 }
-#cv-page.cv-ats-page .ats-content>*{
+#cv-page.cv-ats-page .ats-content[data-density=compact]{
+    --ats-section-gap:.70em;--ats-entry-gap:.45em;--ats-heading-gap:.23em;
+    --ats-body-leading:1.16;--ats-paragraph-gap:.07em;
+}
+#cv-page.cv-ats-page .ats-content[data-density=roomy]{
+    --ats-section-gap:1.05em;--ats-entry-gap:.65em;--ats-heading-gap:.36em;
+    --ats-body-leading:1.27;--ats-paragraph-gap:.18em;
+}
+#cv-page.cv-ats-page .ats-content :is(header,section,div,h1,h2,h3,p,strong,span){
     font-family:inherit;color:inherit;line-height:inherit;letter-spacing:normal;
     text-transform:none;border:0;background:none;box-shadow:none;padding:0;margin:0;
     min-width:0;max-width:none;overflow:visible;
 }
-#cv-page.cv-ats-page .ats-content h1{font-size:1.7em;font-weight:700;line-height:1.1;margin-bottom:.12em;}
-#cv-page.cv-ats-page .ats-content .ats-headline{font-size:1.04em;font-weight:600;margin-bottom:.14em;}
-#cv-page.cv-ats-page .ats-content .ats-contact{font-size:.96em;margin-bottom:.37em;}
-#cv-page.cv-ats-page .ats-content h2{font-size:1.09em;font-weight:700;line-height:1.16;margin:.48em 0 .18em;}
-#cv-page.cv-ats-page .ats-content h3{font-size:1em;font-weight:700;line-height:1.18;margin:.22em 0 .08em;}
-#cv-page.cv-ats-page .ats-content .ats-paragraph{font-size:1em;margin:0 0 .15em;}
-#cv-page.cv-ats-page .ats-content .ats-keywords{font-size:.95em;margin:0 0 .16em;}
+#cv-page.cv-ats-page .ats-content .ats-header{
+    padding:0 0 .45em;margin-bottom:var(--ats-section-gap);
+    border-bottom:2px solid #284965;
+}
+#cv-page.cv-ats-page .ats-content h1{
+    color:#17324e;font-size:2.28em;font-weight:700;line-height:1.05;
+    letter-spacing:-.035em;margin-bottom:.13em;
+}
+#cv-page.cv-ats-page .ats-content .ats-headline{
+    color:#355973;font-size:1.14em;font-weight:700;margin-bottom:.17em;
+}
+#cv-page.cv-ats-page .ats-content .ats-contact{
+    font-size:.96em;color:#3e4c5c;margin-bottom:.15em;
+}
+#cv-page.cv-ats-page .ats-content .ats-section+.ats-section{
+    margin-top:var(--ats-section-gap);
+}
+#cv-page.cv-ats-page .ats-content h2{
+    color:#173b59;font-size:1.20em;font-weight:700;line-height:1.15;
+    letter-spacing:.075em;text-transform:uppercase;
+    padding-bottom:.16em;margin-bottom:var(--ats-heading-gap);
+    border-bottom:1px solid #9aafbf;
+}
+#cv-page.cv-ats-page .ats-content .ats-entry-group+.ats-entry-group{
+    margin-top:var(--ats-entry-gap);
+}
+#cv-page.cv-ats-page .ats-content h3{
+    font-size:1.09em;font-weight:400;line-height:1.15;margin-bottom:.10em;color:#182c42;
+}
+#cv-page.cv-ats-page .ats-content .ats-run-title{font-weight:700;color:#172e47;}
+#cv-page.cv-ats-page .ats-content .ats-run-organization{font-weight:600;color:#345a73;}
+#cv-page.cv-ats-page .ats-content .ats-run-date{font-size:.94em;color:#4e5d6e;}
+#cv-page.cv-ats-page .ats-content .ats-run-separator{color:#697a8c;font-weight:400;}
+#cv-page.cv-ats-page .ats-content .ats-run-label{font-weight:700;color:#243f59;}
+#cv-page.cv-ats-page .ats-content .ats-paragraph{
+    font-size:1em;margin-bottom:var(--ats-paragraph-gap);
+}
+#cv-page.cv-ats-page .ats-content .ats-keywords{
+    color:#42566a;font-size:.95em;margin-bottom:var(--ats-paragraph-gap);
+}
+#cv-page.cv-ats-page .ats-content .ats-keywords strong{color:#263d51;font-weight:700;}
+#cv-page.cv-ats-page .ats-content .ats-inline-topics{font-size:.87em;color:#43566a;font-weight:400;}
+#cv-page.cv-ats-page .ats-content .ats-extra-field{font-weight:400;color:#42566a;}
 @media print{
     #cv-page.cv-ats-page{background:white!important;overflow:hidden!important;break-inside:avoid;}
     #cv-page.cv-ats-page .ats-content{print-color-adjust:exact;}

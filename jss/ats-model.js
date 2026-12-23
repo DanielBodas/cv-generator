@@ -17,10 +17,26 @@ export const atsNames={profile:'Professional Profile',header:'Contact Informatio
 
 export function buildATS(data={}){
     const records=[];
-    const add=(kind,value)=>{const t=text(value);if(t)records.push({kind,text:t});};
+    const add=(kind,value,parts)=>{const t=text(value);if(t)records.push({kind,text:t,...(parts?.length?{parts}: {})});};
+    // Keep literal reading order and separators, while exposing semantic runs
+    // to the document renderer for typographic hierarchy.
+    const styled=(kind,values,separator=' | ')=>{
+        const parts=[];
+        for(const [value,style] of values){
+            const t=text(value);if(!t)continue;
+            if(parts.length)parts.push({text:separator,style:'separator'});
+            parts.push({text:t,style});
+        }
+        add(kind,parts.map(p=>p.text).join(''),parts);
+    };
+    const itemRecord=work=>{
+        const start=records.length;work();
+        if(records.length>start)records[start].entryStart=true;
+    };
+    const sectionExtras=(value,known)=>extras(value,known).forEach(v=>add('section-detail',v));
     const section=(id,work)=>{
         const start=records.length;work();
-        if(records.length>start)records.splice(start,0,{kind:'section',text:atsNames[id]});
+        if(records.length>start)records.splice(start,0,{kind:'section',text:atsNames[id],sectionId:id});
     };
     const profile=data.profile||{},header=data.header||{};
     // The alternate header is a legacy presentation of the same identity.
@@ -39,29 +55,29 @@ export function buildATS(data={}){
         extras(data.about,['description']).forEach(v=>add('paragraph',v));
     });
     section('experience',()=>{
-        rows(data.experience?.experience).forEach(item=>{
+        rows(data.experience?.experience).forEach(item=>itemRecord(()=>{
             if(typeof item!=='object'||!item){add('paragraph',item);return;}
-            add('entry',join([item.role,item.company,item.dates]));
+            styled('entry',[[item.role,'title'],[item.company,'organization'],[item.dates,'date']]);
             add('paragraph',item.description);
             if(text(item.tags))add('keywords','Skills: '+text(item.tags));
             extras(item,['role','company','dates','description','tags']).forEach(v=>add('paragraph',v));
-        });
-        extras(data.experience,['experience']).forEach(v=>add('paragraph',v));
+        }));
+        sectionExtras(data.experience,['experience']);
     });
     section('education',()=>{
-        rows(data.education?.education).forEach(item=>{
+        rows(data.education?.education).forEach(item=>itemRecord(()=>{
             if(typeof item!=='object'||!item){add('paragraph',item);return;}
-            add('entry',join([item.degree,item.school,item.year]));
+            styled('entry',[[item.degree,'title'],[item.school,'organization'],[item.year,'date']]);
             add('paragraph',item.description);
             if(text(item.tags))add('keywords','Topics: '+text(item.tags));
             extras(item,['degree','school','year','description','tags']).forEach(v=>add('paragraph',v));
-        });
-        extras(data.education,['education']).forEach(v=>add('paragraph',v));
+        }));
+        sectionExtras(data.education,['education']);
     });
     section('methods-tools',()=>{
         rows(data['methods-tools']?.skills).forEach(item=>{
             if(typeof item!=='object'||!item){add('paragraph',item);return;}
-            add('paragraph',join([item.category,item.items],': '));
+            styled('paragraph',[[item.category,'label'],[item.items,'detail']],': ');
             extras(item,['category','items']).forEach(v=>add('paragraph',v));
         });
         extras(data['methods-tools'],['skills']).forEach(v=>add('paragraph',v));
@@ -69,18 +85,18 @@ export function buildATS(data={}){
     section('executive-highlights',()=>{
         rows(data['executive-highlights']?.highlights).forEach(item=>{
             if(typeof item!=='object'||!item){add('paragraph',item);return;}
-            add('paragraph',join([item.label,item.text],': '));
+            styled('paragraph',[[item.label,'label'],[item.text,'detail']],': ');
             extras(item,['label','text']).forEach(v=>add('paragraph',v));
         });
         extras(data['executive-highlights'],['highlights']).forEach(v=>add('paragraph',v));
     });
     section('iniciatives',()=>{
-        rows(data.iniciatives?.initiatives).forEach(item=>{
+        rows(data.iniciatives?.initiatives).forEach(item=>itemRecord(()=>{
             if(typeof item!=='object'||!item){add('paragraph',item);return;}
-            add('entry',join([item.role,item.organization]));
+            styled('entry',[[item.role,'title'],[item.organization,'organization']]);
             extras(item,['role','organization']).forEach(v=>add('paragraph',v));
-        });
-        extras(data.iniciatives,['initiatives']).forEach(v=>add('paragraph',v));
+        }));
+        sectionExtras(data.iniciatives,['initiatives']);
     });
     section('languages',()=>{
         const languages=rows(data.languages?.languages).map(item=>typeof item==='object'&&item?join([item.name,text(item.code)||text(item.pct===undefined?'':item.pct+'%'),...extras(item,['name','code','pct'])],': '):text(item));
