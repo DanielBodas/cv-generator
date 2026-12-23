@@ -27,8 +27,8 @@ test('section scripts load as native modules without unsafe-eval',async()=>{
     }
 });
 
-test('fit mode keeps the whole page within the viewport and clamps pan',()=>{
-    const r=context.computeCVZoomLayout(794,1123,600,700,null,300,-400);
+test('fit mode keeps the whole page within the viewport and starts centered',()=>{
+    const r=context.computeCVZoomLayout(794,1123,600,700,null,0,0);
     assert.ok(r.w<=600&&r.h<=700);
     assert.equal(r.x,0); assert.equal(r.y,0);
 });
@@ -41,11 +41,11 @@ test('pointer-anchored zoom preserves the location under the cursor',()=>{
     assert.equal(r.x,-60); assert.equal(r.y,-90);
 });
 
-test('hand mode allows intentional movement within unused margins even when the page fits',()=>{
-    const r=context.computeCVZoomLayout(794,1123,1000,700,null,90,90,true);
+test('direct pan uses unused margins even when the page fits',()=>{
+    const r=context.computeCVZoomLayout(794,1123,1000,700,null,90,90);
     assert.ok(r.maxX>90);
     assert.equal(r.x,90);
     assert.equal(r.y,0);
-    const normal=context.computeCVZoomLayout(794,1123,1000,700,null,90,90,false);
-    assert.equal(normal.x,0);
+    const edge=context.computeCVZoomLayout(794,1123,1000,700,null,99999,0);
+    assert.equal(edge.x,edge.maxX);
 });
