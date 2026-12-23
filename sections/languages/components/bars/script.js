@@ -7,23 +7,14 @@ function init(data, cfg, el) {
         const pct = bar.getAttribute('data-pct');
         if (pct) bar.style.width = `${pct}%`;
     });
-    setupOverflowController(el, cfg);
+
 }
 
 function onOverflow(el, cfg) {
     const items = Array.from(el.querySelectorAll('.lang-item'));
-    const parentArea = el.closest('.area-container');
 
-    const isOver = () => {
-        const selfOver = el.scrollHeight > (el.clientHeight + 4);
-        const areaOver = parentArea && parentArea.scrollHeight > (parentArea.clientHeight + 4);
-        return selfOver || areaOver;
-    };
-    const hasRoom = () => {
-        const selfRoom = el.scrollHeight < (el.clientHeight - 8);
-        const areaRoom = parentArea && parentArea.scrollHeight < (parentArea.clientHeight - 10);
-        return selfRoom && areaRoom;
-    };
+    const isOver = () => !el.__measuring && window.cvSectionContentHeight(el) > el.clientHeight + 1;
+    const hasRoom = () => !el.__measuring && window.cvSectionContentHeight(el) < el.clientHeight - 3;
 
     items.forEach(item => item.classList.remove('is-minimized'));
     el.classList.remove('mode-compact');
@@ -60,33 +51,4 @@ function onOverflow(el, cfg) {
     }
 }
 
-function setupOverflowController(el, cfg) {
-    const parentArea = el.closest('.area-container');
-    if (el.__overflowController) {
-        if (el.__overflowController.ro) el.__overflowController.ro.disconnect();
-        window.removeEventListener('resize', el.__overflowController.onResize);
-    }
-    let timerId = null, isRunning = false, lastRunAt = 0;
-    const run = () => {
-        if (isRunning) return;
-        isRunning = true;
-        try { onOverflow(el, cfg); lastRunAt = Date.now(); }
-        finally { requestAnimationFrame(() => { isRunning = false; }); }
-    };
-    const schedule = () => {
-        if (Date.now() - lastRunAt < 180) return;
-        clearTimeout(timerId);
-        timerId = setTimeout(run, 90);
-    };
-    window.addEventListener('resize', schedule);
-    let ro = null;
-    if (typeof ResizeObserver !== 'undefined') {
-        ro = new ResizeObserver(schedule);
-        ro.observe(el);
-        if (parentArea) ro.observe(parentArea);
-    }
-    el.__overflowController = { ro, onResize: schedule };
-    schedule();
-}
-
-return { init, onOverflow };
+export { init, onOverflow };

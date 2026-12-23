@@ -31,3 +31,39 @@ body {background-color:var(--cv-shell-bg);background-image:radial-gradient(#bac6
 .cv-google-container {display:flex;justify-content:center;min-height:44px;width:100%;margin:16px 0 10px}.cv-access-alternative{display:block;width:100%;background:transparent;color:#49627c;font:600 12px Inter,sans-serif;border:0;padding:10px 0;margin:6px 0;cursor:pointer}.cv-access-alternative:hover{color:#245b96;text-decoration:underline}.cv-access-card form[hidden]{display:none!important}.cv-access-card form:not([hidden]){margin-top:8px}
 
 .cv-dev-label{color:#8b5813;background:#fff2dc;border:1px solid #e8d3ad;border-radius:5px;padding:3px 6px;font-size:10px;letter-spacing:0;white-space:nowrap;}.cv-canvas-caption .cv-dev-label{margin-left:0!important;}.cv-canvas-caption span:last-of-type{margin-left:auto;font-weight:500;letter-spacing:0}.cv-dev-note{margin-top:12px!important;background:#fff4e2;color:#8b5813!important;border-radius:7px;padding:8px;font-size:11px!important}.cv-dev-label[hidden]{display:none!important}
+
+/* Fit the whole document in the available viewport; tools never overlay the paper. */
+@media screen {
+    html, body {width:100%;height:100%;overflow:hidden;}
+    body {height:100dvh;min-height:0;padding:0;gap:0;display:flex;flex-direction:column;align-items:stretch;}
+    .cv-app-header {position:relative;inset:auto;flex:none;height:auto;min-height:58px;padding-top:env(safe-area-inset-top);}
+    .app-container {flex:1;min-height:0;overflow:hidden;display:flex;flex-direction:column;}
+    .cv-viewport {flex:1;min-height:0;display:flex;flex-direction:column;overflow:hidden;padding:0 12px max(8px,env(safe-area-inset-bottom));}
+    .cv-canvas-caption {flex:none;width:100%;max-width:780px;margin:0 auto;padding:8px 0 5px;letter-spacing:.35px;flex-wrap:wrap;}
+    .cv-stage {flex:1;min-height:0;min-width:0;display:grid;place-items:center;overflow:hidden;padding:6px 4px 8px;}
+    #cv-wrapper {position:relative;flex:none;margin:0;}
+    #cv-page {position:absolute;top:0;left:0;transform-origin:top left;min-width:var(--a4-w);min-height:var(--a4-h);border:0!important;}
+    .floating-actions-menu {position:relative;inset:auto;transform:none;margin:8px auto 0;flex:none;width:max-content;max-width:100%;}
+    .floating-actions-menu:hover {transform:none;}
+    .floating-actions-menu[hidden] {display:none!important;}
+    .cv-view-toggle[aria-expanded="false"] {background:#e8f0fa;color:#245b96;}
+    .cv-tools-hidden .inline-toolbar {display:none;}
+    .cv-access-layer {overflow:auto;}
+    @media (max-width:768px) {
+        .cv-app-header {min-height:48px;padding-inline:10px;}
+        .cv-viewport {padding-inline:7px;}
+        .cv-canvas-caption {padding:6px 2px 3px;gap:5px;}
+        .cv-stage {padding:3px 1px 5px;}
+        .floating-actions-menu {margin-top:5px;width:min(100%,440px);padding:4px;}
+        .dock-btn {min-height:44px;}
+    }
+    @media (max-width:350px) {
+        .cv-brand {gap:4px;}
+        .cv-view-toggle {padding:5px 6px;}
+        .cv-app-actions {gap:3px;}
+    }
+}
+@media print {
+    .app-container,.cv-viewport,.cv-stage,#cv-wrapper {display:block!important;position:static!important;width:auto!important;height:auto!important;padding:0!important;overflow:visible!important;margin:0!important;background:white!important;}
+    #cv-page {position:relative!important;transform:none!important;min-width:0!important;min-height:0!important;border:0!important;box-shadow:none!important;}
+}
