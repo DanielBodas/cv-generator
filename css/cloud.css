@@ -185,3 +185,17 @@ body {background-color:var(--cv-shell-bg);background-image:radial-gradient(#bac6
     #cv-wrapper {left:auto!important;top:auto!important;}
     .cv-zoom-tools {display:none!important;}
 }
+
+/* Explicit hand tool, available at every zoom level. */
+#cv-pan-mode {padding-inline:7px;gap:4px;}
+#cv-pan-mode[aria-pressed="true"] {background:#dce9fa;color:#245b96;}
+.cv-zoom-menu-toggle .cv-zoom-icon,.cv-zoom-menu-toggle .cv-hand-icon {display:grid;place-items:center;}
+.cv-zoom-menu-toggle .cv-hand-icon,.cv-zoom-menu-toggle.is-hand-mode .cv-zoom-icon {display:none;}
+.cv-zoom-menu-toggle.is-hand-mode .cv-hand-icon {display:grid;}
+.cv-zoom-menu-toggle.is-hand-mode {background:#e8f0fa;color:#245b96;}
+@media screen and (max-width:1023px) {
+    #cv-zoom-menu .cv-zoom-icon,#cv-zoom-menu.is-hand-mode .cv-hand-icon {display:grid;}
+    #cv-zoom-menu:not(.is-hand-mode) .cv-hand-icon,#cv-zoom-menu.is-hand-mode .cv-zoom-icon {display:none;}
+    #cv-pan-mode {padding-inline:6px;}
+}
+.cv-paper-window.is-hand-mode {cursor:grab;}

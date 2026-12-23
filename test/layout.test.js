@@ -40,3 +40,12 @@ test('pointer-anchored zoom preserves the location under the cursor',()=>{
     const r=context.zoomPanAt(20,30,100,150,1,2);
     assert.equal(r.x,-60); assert.equal(r.y,-90);
 });
+
+test('hand mode allows intentional movement within unused margins even when the page fits',()=>{
+    const r=context.computeCVZoomLayout(794,1123,1000,700,null,90,90,true);
+    assert.ok(r.maxX>90);
+    assert.equal(r.x,90);
+    assert.equal(r.y,0);
+    const normal=context.computeCVZoomLayout(794,1123,1000,700,null,90,90,false);
+    assert.equal(normal.x,0);
+});

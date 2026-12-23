@@ -470,14 +470,16 @@ window.fitDocumentSections = fitDocumentSections;
  * Zoom is screen-only. A null scale is fit mode; manual scale and pan do not
  * modify the A4 layout, CV settings, data, or PDF output.
  */
-const cvZoom = {scale:null, x:0, y:0, layout:null};
+const cvZoom = {scale:null, x:0, y:0, hand:false, layout:null};
 const CV_MAX_ZOOM = 3;
 function clamp(value, min, max) {return Math.min(max,Math.max(min,value));}
-function computeCVZoomLayout(width,height,availableWidth,availableHeight,scale,x,y) {
+function computeCVZoomLayout(width,height,availableWidth,availableHeight,scale,x,y,hand=false) {
     const fit = Math.min(1,availableWidth/width,availableHeight/height);
     const zoom = scale === null ? fit : clamp(scale,fit,CV_MAX_ZOOM);
     const w=width*zoom,h=height*zoom;
-    const maxX=Math.max(0,(w-availableWidth)/2),maxY=Math.max(0,(h-availableHeight)/2);
+    // Explicit hand mode also uses the free margins when the page is smaller than the canvas.
+    const maxX=hand?Math.abs(w-availableWidth)/2:Math.max(0,(w-availableWidth)/2);
+    const maxY=hand?Math.abs(h-availableHeight)/2:Math.max(0,(h-availableHeight)/2);
     return {fit,scale:zoom,w,h,maxX,maxY,x:maxX===0?0:clamp(x,-maxX,maxX),y:maxY===0?0:clamp(y,-maxY,maxY)};
 }
 function zoomPanAt(x,y,anchorX,anchorY,oldScale,newScale) {
@@ -491,27 +493,32 @@ window.adjustCVScale = function() {
     if (!page || !viewport || window.matchMedia('print').matches) return;
     const width=page.offsetWidth,height=page.offsetHeight,aw=viewport.clientWidth,ah=viewport.clientHeight;
     if (!(width>0&&height>0&&aw>0&&ah>0)) return;
-    const layout=computeCVZoomLayout(width,height,aw,ah,cvZoom.scale,cvZoom.x,cvZoom.y);
+    const layout=computeCVZoomLayout(width,height,aw,ah,cvZoom.scale,cvZoom.x,cvZoom.y,cvZoom.hand);
     cvZoom.layout=layout;cvZoom.x=layout.x;cvZoom.y=layout.y;
     if(cvZoom.scale!==null)cvZoom.scale=layout.scale;
     wrapper.style.width=layout.w+'px';wrapper.style.height=layout.h+'px';
     wrapper.style.left=((aw-layout.w)/2+layout.x)+'px';wrapper.style.top=((ah-layout.h)/2+layout.y)+'px';
     page.style.transform='scale('+layout.scale+')';
-    viewport.classList.toggle('is-pannable',layout.maxX>0.5||layout.maxY>0.5);
+    viewport.classList.toggle('is-pannable',cvZoom.hand||layout.maxX>0.5||layout.maxY>0.5);
+    viewport.classList.toggle('is-hand-mode',cvZoom.hand);
     const value=document.getElementById('cv-zoom-value');
     if(value){const label=Math.round(layout.scale*100)+'%'; if(value.textContent!==label)value.textContent=label;}
     document.getElementById('cv-zoom-out').disabled=layout.scale<=layout.fit+.001;
     document.getElementById('cv-zoom-in').disabled=layout.scale>=CV_MAX_ZOOM-.001;
-    document.getElementById('cv-zoom-fit').classList.toggle('is-fit',cvZoom.scale===null);
-    document.getElementById('cv-zoom-menu').classList.toggle('is-zoomed',cvZoom.scale!==null);
+    document.getElementById('cv-zoom-fit').classList.toggle('is-fit',cvZoom.scale===null&&Math.abs(cvZoom.x)<.5&&Math.abs(cvZoom.y)<.5);
+    document.getElementById('cv-pan-mode').setAttribute('aria-pressed',String(cvZoom.hand));
+    const menu=document.getElementById('cv-zoom-menu');
+    menu.classList.toggle('is-zoomed',cvZoom.scale!==null);
+    menu.classList.toggle('is-hand-mode',cvZoom.hand);
+    menu.setAttribute('aria-label',cvZoom.hand?'Modo mano activo: controles del CV':'Zoom y desplazamiento del CV');
 };
 
-function fitCV() {cvZoom.scale=null;cvZoom.x=0;cvZoom.y=0;window.adjustCVScale();}
+function fitCV(resetHand=true) {cvZoom.scale=null;cvZoom.x=0;cvZoom.y=0;if(resetHand)cvZoom.hand=false;window.adjustCVScale();}
 function zoomCV(next,clientX,clientY) {
     const layout=cvZoom.layout,viewport=document.querySelector('.cv-paper-window');
     if(!layout||!viewport)return;
     const scale=clamp(next,layout.fit,CV_MAX_ZOOM);
-    if(scale<=layout.fit+.001){fitCV();return;}
+    if(scale<=layout.fit+.001){fitCV(false);return;}
     const rect=viewport.getBoundingClientRect();
     const ax=clientX==null?0:clientX-rect.left-rect.width/2;
     const ay=clientY==null?0:clientY-rect.top-rect.height/2;
@@ -535,10 +542,15 @@ function setupCanvasZoom() {
     document.getElementById('cv-zoom-in').addEventListener('click',()=>zoomCV(cvZoom.layout.scale*1.25));
     document.getElementById('cv-zoom-out').addEventListener('click',()=>zoomCV(cvZoom.layout.scale/1.25));
     document.getElementById('cv-zoom-fit').addEventListener('click',()=>{fitCV();showMenu(false);});
+    document.getElementById('cv-pan-mode').addEventListener('click',()=>{cvZoom.hand=!cvZoom.hand;showMenu(false);window.adjustCVScale();});
     viewport.addEventListener('wheel',event=>{
         if(!cvZoom.layout||event.target.closest('button,input,select,textarea'))return;
         event.preventDefault();
-        const delta=event.deltaY*(event.deltaMode===1?16:event.deltaMode===2?100:1);
+        const unit=event.deltaMode===1?16:event.deltaMode===2?100:1;
+        if(cvZoom.hand&&!event.ctrlKey&&!event.metaKey){
+            panCV(-(event.deltaX||(event.shiftKey?event.deltaY:0))*unit,-(event.shiftKey?0:event.deltaY)*unit);return;
+        }
+        const delta=event.deltaY*unit;
         zoomCV(cvZoom.layout.scale*Math.exp(clamp(-delta*.002,-.5,.5)),event.clientX,event.clientY);
     },{passive:false});
     viewport.addEventListener('dblclick',event=>{
@@ -552,6 +564,7 @@ function setupCanvasZoom() {
         if(key==='+'||key==='=')zoomCV(cvZoom.layout.scale*1.25);
         else if(key==='-')zoomCV(cvZoom.layout.scale/1.25);
         else if(key==='0'||key==='Home')fitCV();
+        else if(key.toLowerCase()==='h'){cvZoom.hand=!cvZoom.hand;window.adjustCVScale();}
         else if(key==='ArrowLeft')panCV(60,0);
         else if(key==='ArrowRight')panCV(-60,0);
         else if(key==='ArrowUp')panCV(0,60);
@@ -568,6 +581,7 @@ function setupCanvasZoom() {
         if(event.button!==0||event.target.closest(interactive))return;
         if(!pointers.size)dragged=false;
         pointers.set(event.pointerId,{...point(event),startX:event.clientX,startY:event.clientY});
+        if(viewport.classList.contains('is-pannable')){capture(event.pointerId);event.preventDefault();}
         if(pointers.size===2){
             dragged=true;for(const id of pointers.keys())capture(id);
         }

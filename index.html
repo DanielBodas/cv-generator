@@ -30,12 +30,13 @@
         <div class="cv-app-actions">
             <div class="cv-zoom-control">
             <button type="button" class="cv-account cv-zoom-menu-toggle" id="cv-zoom-menu" aria-controls="cv-zoom-tools" aria-expanded="false" aria-label="Zoom del CV" title="Zoom del CV">
-                <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4m-9.5-12v5m-2.5-2.5h5"/></svg>
+                <span class="cv-zoom-icon"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4m-9.5-12v5m-2.5-2.5h5"/></svg></span><span class="cv-hand-icon"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M8 13V6a1.5 1.5 0 0 1 3 0v5-7a1.5 1.5 0 0 1 3 0v7-5a1.5 1.5 0 0 1 3 0v7-3a1.5 1.5 0 0 1 3 0v5a7 7 0 0 1-7 7h-1c-2.2 0-3.8-1-5-3l-3.4-5.3a1.6 1.6 0 0 1 2.5-2l1.9 1.7Z"/></svg></span>
             </button>
             <div class="cv-zoom-tools hide-on-print" id="cv-zoom-tools" role="group" aria-label="Zoom del documento">
                 <button type="button" id="cv-zoom-out" aria-label="Alejar CV" title="Alejar CV"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 12h14"/></svg></button>
                 <output id="cv-zoom-value" aria-live="polite" aria-label="Nivel de zoom">100%</output>
                 <button type="button" id="cv-zoom-in" aria-label="Acercar CV" title="Acercar CV"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 12h14m-7-7v14"/></svg></button>
+                <button type="button" id="cv-pan-mode" aria-pressed="false" aria-label="Modo mano: mover CV" title="Modo mano: arrastrar CV"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M8 13V6a1.5 1.5 0 0 1 3 0v5-7a1.5 1.5 0 0 1 3 0v7-5a1.5 1.5 0 0 1 3 0v7-3a1.5 1.5 0 0 1 3 0v5a7 7 0 0 1-7 7h-1c-2.2 0-3.8-1-5-3l-3.4-5.3a1.6 1.6 0 0 1 2.5-2l1.9 1.7Z"/></svg><span>Mover</span></button>
                 <button type="button" id="cv-zoom-fit" aria-label="Encajar CV completo" title="Encajar CV completo"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3H3v6m12-6h6v6m0 6v6h-6m-6 0H3v-6"/><rect x="8" y="6" width="8" height="12" rx="1"/></svg><span>Encajar</span></button>
             </div>
             </div>
