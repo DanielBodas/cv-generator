@@ -22,3 +22,16 @@ test('install flow does not register service workers or cache private data',()=>
     const source=fs.readFileSync(new URL('../jss/install.js',import.meta.url),'utf8');
     assert.doesNotMatch(source,/serviceWorker\.register|caches\.open|localStorage\.setItem|sessionStorage\.setItem/);
 });
+
+test('the project has conventional root favicon formats and a consistent app icon',()=>{
+    const html=fs.readFileSync(new URL('../index.html',import.meta.url),'utf8');
+    assert.match(html,/rel="icon" href="\/favicon.ico"/);
+    assert.match(html,/rel="icon" type="image\/png" sizes="32x32" href="\/favicon.png"/);
+    const ico=fs.readFileSync(new URL('../public/favicon.ico',import.meta.url));
+    assert.equal(ico.readUInt16LE(0),0);assert.equal(ico.readUInt16LE(2),1);
+    const sizes=Array.from({length:ico.readUInt16LE(4)},(_,i)=>ico[6+i*16]||256);
+    assert.ok([16,32,48,64].every(size=>sizes.includes(size)));
+    const png=fs.readFileSync(new URL('../public/favicon.png',import.meta.url));
+    assert.equal(png.readUInt32BE(16),32);assert.equal(png.readUInt32BE(20),32);
+    assert.match(html,/class="cv-brand-mark"[^>]*><img src="\/favicon.svg"/);
+});

@@ -1,0 +1,32 @@
+import {config,sessionInfo,originOK,headers,body} from '../server/auth.js';
+import {validDraft} from '../server/model.js';
+import {validLetter,normalizeLetter} from '../server/profiles.js';
+
+export function createPdfHandler({getConfig=config,render=async value=>(await import('../server/pdf-render.js')).renderPdf(value)}={}){
+    return async function handler(req,res){
+        headers(res);
+        const c=getConfig();
+        if(!c||!sessionInfo(c,req))return res.status(401).json({error:'Inicia sesión para descargar el PDF.'});
+        if(req.method!=='POST')return res.status(405).json({error:'Método no permitido'});
+        if(!originOK(c,req))return res.status(403).json({error:'Origen no autorizado'});
+        let data;
+        try{
+            data=body(req);
+            if(!validDraft(data?.draft)||!validLetter(data?.letter)||!['cv','letter'].includes(data.document))throw Error();
+            if(data.document==='letter'&&!data.letter.body?.trim())throw Error();
+        }catch{return res.status(400).json({error:'Documento no válido.'});}
+        try{
+            const bytes=await render({draft:data.draft,letter:normalizeLetter(data.letter),document:data.document});
+            if(!Buffer.isBuffer(bytes)||bytes.length>4_300_000||bytes.subarray(0,5).toString()!=='%PDF-')throw Error('output');
+            res.setHeader('Content-Type','application/pdf');
+            res.setHeader('Content-Disposition','attachment; filename="'+(data.document==='letter'?'Carta':'CV')+'.pdf"');
+            return res.status(200).send(bytes);
+        }catch(error){
+            if(error?.code==='BUSY')return res.status(429).json({error:'Ya se está preparando un PDF. Reintenta en unos segundos.'});
+            // Never log CV content, headers, tokens or the input document.
+            console.error('PDF rendering failed:',error?.name||'Error');
+            return res.status(503).json({error:'No se pudo preparar el PDF. Reinténtalo.'});
+        }
+    };
+}
+export default createPdfHandler();

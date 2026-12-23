@@ -21,3 +21,6 @@ yarn-error.log*
 CV_DanielBodas_2024.pdf
 sections/profile/photo.svg
 public/sections/profile/photo.svg
+
+# Local font assets copied from the licensed npm package
+/public/fonts/
