@@ -13,9 +13,11 @@
     <link rel="icon" type="image/svg+xml" href="favicon.svg">
     <link rel="stylesheet" href="css/main.css">
     <link rel="stylesheet" href="css/inline-editor.css">
+    <link rel="stylesheet" href="css/cloud.css">
+    <meta name="robots" content="noindex,nofollow">
 </head>
 
-<body>
+<body class="cv-locked">
 
     <div class="app-container">
         <!-- Contenedor del CV -->
@@ -47,6 +49,10 @@
 
                 <div class="dock-divider"></div>
 
+                <!-- Historial en la nube: mismo patrón de botones del dock -->
+                <button id="btn-history" title="Historial de versiones" aria-label="Historial de versiones" class="dock-btn" onclick="window.CVCloud.showHistory()">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 1 3 6.7M3 12V6m0 6h6"/><path d="M12 7v5l3 2"/></svg>
+                </button>
                 <!-- Backups / Exportar -->
                 <button id="btn-backups" title="Guardar / Cargar JSON" class="dock-btn">
                     <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none"
@@ -73,6 +79,7 @@
                 <!-- Aquí inyectaremos los settings generales (colores, fuentes) -->
             </div>
 
+            <div id="cv-cloud-status" class="hide-on-print" role="status" aria-live="polite">Conectando…</div>
             <!-- Contenedor para escalado del A4 en móvil -->
             <div id="cv-wrapper">
                 <!-- Hoja A4 pura, sin botones dentro -->
@@ -99,6 +106,7 @@
             }
         }
     </script>
+    <script src="jss/cloud.js"></script>
     <script src="jss/app.js" onerror="handleScriptError('jss/app.js')"></script>
     <script src="jss/inline-editor.js" onerror="handleScriptError('jss/inline-editor.js')"></script>
 </body>

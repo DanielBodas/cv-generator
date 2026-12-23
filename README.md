@@ -1,0 +1,11 @@
+# Original CV — MongoDB and version history
+
+Original visual renderer and section controls are preserved from main (`02b50c7`). The branch removes public CV JSON from the current source tree/build, instead loading the exact master config and section data from a dedicated MongoDB database `cvstudio_data`. The existing profile photo is served only by the authenticated `/api/photo` function. Previous Git history and production are unchanged; making the repository private is a separate access decision.
+
+## Data model
+- `workspaces`: one owner document with the working draft `{masterConfig, sectionsData}` and a revision for automatic saves.
+- `versions`: immutable snapshots of each named version, including the original import. Restoring first creates a safety snapshot of the current draft. No history is overwritten.
+- The original editor, PDF print, data editing, layouts and customization all remain. ATS development is deliberately postponed.
+
+## Deployment
+`npm ci`, `npm run preflight`. Preview branch `feature/cv-mongodb-history` requires server-side variables `CV_ALLOWED_EMAIL`, `CV_ORIGIN` (HTTPS origin), `CV_MONGODB_URI` (scoped DB account), `CV_DB_NAME=cvstudio_data`, `CV_AUTH_SECRET` and `CV_PREVIEW_KEY_HASH` (SHA-256 of a strong unique preview code). Production requires independent Google web client configuration and secret; the preview code cannot work in production. No mock fallback or public JSON. Never commit private CV values.
