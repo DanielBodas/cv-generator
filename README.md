@@ -12,3 +12,6 @@ Original visual renderer and section controls are preserved from main (`02b50c7`
 
 ## Access audit
 `access_logs` stores successful login/logout events, authenticated method, session ID, timestamp and coarse OS/browser. Google logs verified email; shared code cannot identify a person and is explicitly shown unverified. Passwords, codes, raw user agents and IPs are not stored. Only the authenticated CV owner can view latest 100 events. Older session cookies require a fresh login after audit activation.
+
+## Google sign-in
+Configure a Google OAuth web client with Authorized JavaScript origins for the exact stable Preview alias and production domain. No client secret or redirect URI is needed for GIS popup ID-token verification. Set `CV_GOOGLE_CLIENT_ID` in the relevant Vercel environment; existing Preview code remains a fallback until explicitly removed. The production environment is Google-only, validates verified owner email and audience, and uses a signed five-minute nonce cookie to bind the credential to the login page. Production must use independent auth secret, origin and scoped MongoDB credentials; never enable preview code there.

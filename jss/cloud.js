@@ -40,13 +40,24 @@
         const err=document.createElement('p');err.className='cv-cloud-error';err.setAttribute('role','alert');
         await new Promise(resolve=>{
             async function enter(payload){try{const result=await post('/api/session',payload);identity=result.identity;loading();resolve();}catch(e){err.textContent=e.message;}}
-            if(session.method==='code'){
-                const form=document.createElement('form');const label=document.createElement('label');label.htmlFor='cv-access-code';label.textContent='Código de acceso';
-                const input=document.createElement('input');input.id='cv-access-code';input.type='password';input.placeholder='Introduce tu código';input.autocomplete='one-time-code';input.required=true;
-                const button=document.createElement('button');button.textContent='Entrar';button.className='cv-access-submit';form.append(label,input,button);form.onsubmit=e=>{e.preventDefault();button.disabled=true;err.textContent='';enter({code:input.value}).finally(()=>button.disabled=false);};host.append(form,err);if(matchMedia("(pointer:fine)").matches)input.focus();
-            }else{
-                const container=document.createElement('div');host.append(container,err);const script=document.createElement('script');script.src='https://accounts.google.com/gsi/client';script.onload=()=>{google.accounts.id.initialize({client_id:session.clientId,callback:({credential})=>enter({credential})});google.accounts.id.renderButton(container,{theme:'outline',size:'large',locale:'es'});};script.onerror=()=>err.textContent='No se pudo cargar Google.';document.head.append(script);
+            const hasGoogle=session.method==='google'||session.method==='both';
+            const hasCode=session.method==='code'||session.method==='both';
+            let codeForm=null;
+            if(hasGoogle){
+                const container=document.createElement('div');container.className='cv-google-container';container.setAttribute('aria-label','Iniciar sesión con Google');host.append(container);
+                const script=document.createElement('script');script.src='https://accounts.google.com/gsi/client';script.async=true;script.defer=true;
+                script.onload=()=>{try{google.accounts.id.initialize({client_id:session.clientId,nonce:session.googleNonce,auto_select:false,ux_mode:'popup',callback:({credential})=>enter({credential})});google.accounts.id.renderButton(container,{theme:'outline',size:'large',text:'signin_with',locale:'es',width:Math.min(300,Math.max(200,container.clientWidth))});}catch{err.textContent='No se pudo inicializar Google. Recarga para intentarlo de nuevo.';if(codeForm)codeForm.hidden=false;}};
+                script.onerror=()=>{err.textContent='No se pudo cargar Google.';if(codeForm)codeForm.hidden=false;};document.head.append(script);
             }
+            if(hasCode){
+                const form=document.createElement('form');codeForm=form;
+                const label=document.createElement('label');label.htmlFor='cv-access-code';label.textContent='Código de acceso';
+                const input=document.createElement('input');input.id='cv-access-code';input.type='password';input.placeholder='Introduce tu código';input.autocomplete='one-time-code';input.required=true;
+                const button=document.createElement('button');button.textContent='Entrar';button.className='cv-access-submit';form.append(label,input,button);form.onsubmit=e=>{e.preventDefault();button.disabled=true;err.textContent='';enter({code:input.value}).finally(()=>button.disabled=false);};
+                if(hasGoogle){form.hidden=true;const alternative=document.createElement('button');alternative.type='button';alternative.className='cv-access-alternative';alternative.textContent='Usar código de acceso';alternative.setAttribute('aria-expanded','false');alternative.onclick=()=>{form.hidden=!form.hidden;alternative.setAttribute('aria-expanded',String(!form.hidden));alternative.textContent=form.hidden?'Usar código de acceso':'Ocultar acceso por código';};host.append(alternative);}
+                host.append(form);if(!hasGoogle&&matchMedia('(pointer:fine)').matches)input.focus();
+            }
+            host.append(err);
             const note=document.createElement('p');note.className='cv-access-note';note.textContent='Espacio privado · El registro guarda fecha, método y tipo de dispositivo, nunca tu código.';host.append(note);
         });
     }
