@@ -25,3 +25,13 @@ test('account integrates version history, archives and live save status without 
     assert.match(account,/id="cv-account-sync-text"/);
     assert.doesNotMatch(account,/access-logs|cv-access-list/);
 });
+
+test('the retractable dock maintains accessible state and does not reserve a hidden row',()=>{
+    const app=fs.readFileSync(new URL('../jss/app.js',import.meta.url),'utf8');
+    const css=fs.readFileSync(new URL('../css/document-switch.css',import.meta.url),'utf8');
+    assert.match(app,/tools\.inert=hidden/);
+    assert.match(app,/tools\.setAttribute\('aria-hidden',String\(hidden\)\)/);
+    assert.match(css,/\.cv-tools-hidden \.cv-tool-shell\{width:38px;height:38px;right:[^;]+;border-radius:50%/);
+    assert.match(css,/\.cv-tools-hidden \.cv-viewport\{padding-inline:env\(safe-area-inset-left\) env\(safe-area-inset-right\);padding-bottom:env\(safe-area-inset-bottom\)/);
+    assert.match(css,/prefers-reduced-motion:reduce[^\n]*\.cv-tool-shell[^\n]*transition:none!important/);
+});

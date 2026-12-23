@@ -604,8 +604,11 @@ function setupCanvasZoom() {
 document.addEventListener('DOMContentLoaded',()=>{
     const toggle=document.getElementById('cv-dock-toggle'),tools=document.getElementById('cv-tools');
     toggle.addEventListener('click',()=>{
-        const hidden=!tools.hidden;
-        tools.hidden=hidden;
+        const hidden=!document.body.classList.contains('cv-tools-hidden');
+        // Hide from keyboard and assistive technology immediately; CSS completes
+        // the visual retraction while keeping the same shell in place.
+        tools.inert=hidden;
+        tools.setAttribute('aria-hidden',String(hidden));
         document.body.classList.toggle('cv-tools-hidden',hidden);
         toggle.setAttribute('aria-expanded',String(!hidden));
         toggle.setAttribute('aria-label',hidden?'Mostrar herramientas':'Ocultar herramientas');
