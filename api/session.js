@@ -18,14 +18,14 @@ return async function handler(req,res) {
     const codeEnabled=!!c?.preview;
     let googleNonce=null;
     if(googleEnabled&&!current){const challenge=issueNonce(c);googleNonce=challenge.nonce;res.setHeader('Set-Cookie',challenge.cookie);}
-    return res.status(200).json({enabled:!!c,method:googleEnabled?(codeEnabled?'both':'google'):'code',clientId:googleEnabled?c.clientId:null,googleNonce,authenticated:!!current,identity:current?{method:current.method,verifiedEmail:current.method==='google'?current.email:null}:null});
+    return res.status(200).json({enabled:!!c,method:googleEnabled?(codeEnabled?'both':'google'):'code',clientId:googleEnabled?c.clientId:null,googleNonce,environment:c?.environment||null,authenticated:!!current,identity:current?{method:current.method,verifiedEmail:current.method==='google'?current.email:null}:null});
   }
   if(!c) return res.status(503).json({error:'Acceso privado sin configurar'});
   if(!originOK(c,req)) return res.status(403).json({error:'Origen no autorizado'});
   if(req.method==='DELETE') {
     // Logging failure must not prevent a user from clearing an existing session.
     if(current) try {
-      await (await getDb(c)).collection('access_logs').insertOne(accessEvent({owner:c.email,method:current.method,sessionId:current.sessionId,event:'logout',userAgent:req.headers['user-agent']}));
+      await (await getDb(c)).collection('access_logs').insertOne(accessEvent({owner:c.email,method:current.method,sessionId:current.sessionId,event:'logout',environment:c.environment,userAgent:req.headers['user-agent']}));
     } catch { /* clear cookie regardless */ }
     res.setHeader('Set-Cookie',[cookie(''),clearNonce()]);
     return res.status(200).json({ok:true});
@@ -51,7 +51,7 @@ return async function handler(req,res) {
   if(pinAttempt)try{await pinAttempt.clear();}catch{}
   const sessionId=randomUUID();
   try {
-    await (await getDb(c)).collection('access_logs').insertOne(accessEvent({owner:c.email,method,sessionId,userAgent:req.headers['user-agent']}));
+    await (await getDb(c)).collection('access_logs').insertOne(accessEvent({owner:c.email,method,sessionId,environment:c.environment,userAgent:req.headers['user-agent']}));
   } catch {return res.status(503).json({error:'No se pudo registrar el acceso. Inténtalo de nuevo.'});}
   res.setHeader('Set-Cookie',[cookie(token(c,Date.now(),{method,sessionId})),clearNonce()]);
   return res.status(200).json({ok:true,identity:{method,verifiedEmail:method==='google'?c.email:null}});

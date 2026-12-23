@@ -1,7 +1,7 @@
 /* Private storage adapter for the original CV renderer. */
 (() => {
     let revision = null, pending = false, inFlight = null, timer = null, blocked = false;
-    let authenticated = false, identity = null;
+    let authenticated = false, identity = null, environment = null;
     const status = (message, error = false) => {
         const el = document.getElementById('cv-cloud-status');
         if (el) {const label=document.getElementById('cv-cloud-status-text');if(label) label.textContent=message==='Guardado en la nube'?'Guardado':message==='Sin sincronizar · pulsa para reintentar'?'Sin sincronizar':message==='Conflicto · exporta tu borrador'?'Conflicto':message;el.title=message;el.classList.toggle('cv-cloud-error',error);el.toggleAttribute('data-saving',message==='Guardando…');}
@@ -58,19 +58,19 @@
                 host.append(form);if(!hasGoogle&&matchMedia('(pointer:fine)').matches)input.focus();
             }
             host.append(err);
-            const note=document.createElement('p');note.className='cv-access-note';note.textContent='Espacio privado · El registro guarda fecha, método y tipo de dispositivo, nunca tu código.';host.append(note);
+            const note=document.createElement('p');note.className='cv-access-note';note.textContent='Espacio privado · El registro guarda fecha, método y tipo de dispositivo, nunca tu código.';host.append(note);if(session.environment==='preview'){const warning=document.createElement('p');warning.className='cv-dev-note';warning.textContent='Desarrollo conectado al CV real. Antes del primer cambio se guardará una copia histórica.';host.append(warning);}
         });
     }
     async function open() {
         status('Conectando…');
-        const session=await request('/api/session');identity=session.identity;
+        const session=await request('/api/session');identity=session.identity;environment=session.environment;
         if(!session.authenticated)await login(session);else loading();
         const workspace=await request('/api/workspace');
         if(!workspace.draft?.masterConfig||!workspace.draft?.sectionsData)throw new Error('No se encontró el CV migrado.');
         revision=workspace.revision;authenticated=true;
         status('Guardado en la nube');return workspace.draft;
     }
-    function ready() {document.body.classList.remove('cv-locked');document.getElementById('cv-access-layer')?.setAttribute('aria-hidden','true');setTimeout(checkFit,100);}
+    function ready() {const label=document.getElementById('cv-dev-label');if(label)label.hidden=environment!=='preview';document.body.classList.remove('cv-locked');document.getElementById('cv-access-layer')?.setAttribute('aria-hidden','true');setTimeout(checkFit,100);}
     function checkFit() {
         const button=document.getElementById('cv-overflow');if(!button)return;
         const overflow=[...document.querySelectorAll('#cv-page .area-container')].some(el=>el.scrollHeight>el.clientHeight+3||el.scrollWidth>el.clientWidth+3);
@@ -127,7 +127,7 @@
         document.getElementById('cv-logout').onclick=async()=>{try{await flush();await request('/api/session',{method:'DELETE'});location.reload();}catch(e){message.textContent=e.message;}};
         try{const result=await request('/api/access-logs');list.replaceChildren();if(!result.logs.length)list.textContent='No hay accesos registrados todavía.';
             const fmt=new Intl.DateTimeFormat('es-ES',{dateStyle:'medium',timeStyle:'short',timeZone:'Europe/Madrid'});
-            for(const log of result.logs){const row=document.createElement('div');row.className='cv-access-event';const name=document.createElement('strong');name.textContent=log.event==='logout'?'Sesión cerrada':'Inicio de sesión';const method=document.createElement('span');method.className='cv-event-method';method.textContent=log.method==='google'?'Google':'Código';const device=document.createElement('small');device.textContent=[log.verifiedEmail,log.device?.os,log.device?.browser].filter(Boolean).join(' · ')||'Sin datos de dispositivo';const time=document.createElement('span');time.className='cv-event-time';try{time.textContent=fmt.format(new Date(log.timestamp));}catch{time.textContent='Fecha no disponible';}row.append(name,method,device,time);list.append(row);}
+            for(const log of result.logs){const row=document.createElement('div');row.className='cv-access-event';const name=document.createElement('strong');name.textContent=log.event==='logout'?'Sesión cerrada':'Inicio de sesión';const method=document.createElement('span');method.className='cv-event-method';method.textContent=(log.method==='google'?'Google':'Código')+(log.environment==='preview'?' · Dev':log.environment==='production'?' · Prod':'');const device=document.createElement('small');device.textContent=[log.verifiedEmail,log.device?.os,log.device?.browser].filter(Boolean).join(' · ')||'Sin datos de dispositivo';const time=document.createElement('span');time.className='cv-event-time';try{time.textContent=fmt.format(new Date(log.timestamp));}catch{time.textContent='Fecha no disponible';}row.append(name,method,device,time);list.append(row);}
         }catch(e){list.textContent=e.message;}
     }
     document.addEventListener('cv-refreshed',()=>setTimeout(checkFit,100));
@@ -135,5 +135,5 @@
     window.addEventListener('resize',()=>setTimeout(checkFit,100));
     document.addEventListener('DOMContentLoaded',()=>{document.getElementById('cv-cloud-status').addEventListener('click',()=>{if(pending&&!blocked)flush().catch(()=>{});});});
     window.addEventListener('beforeunload',event=>{if(pending||inFlight){event.preventDefault();event.returnValue='';}});
-    window.CVCloud={open,ready,showStartupError,queueSave,flush,showHistory,showAccount,showFit,showContent,printCV,restore,importDraft};
+    window.CVCloud={open,ready,showStartupError,queueSave,flush,showHistory,showAccount,showFit,showContent,printCV,restore,importDraft,isDevelopment:()=>environment==='preview'};
 })();

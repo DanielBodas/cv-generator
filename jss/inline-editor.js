@@ -684,6 +684,7 @@ function generatePremiumFormFields(obj, parentElement, pathKeys, sectionId, forc
                 btnDel.onclick = (e) => {
                     e.preventDefault();
                     e.stopPropagation();
+                    if (window.CVCloud.isDevelopment() && !confirm('Vas a eliminar este elemento del CV real. ¿Continuar?')) return;
                     val.splice(idx, 1);
                     window.CVCloud.queueSave();
                     window.refreshSection(sectionId);
