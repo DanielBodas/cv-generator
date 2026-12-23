@@ -1,0 +1,38 @@
+/* Document selection is workspace chrome, never part of the printable paper or editor dock. */
+@media screen {
+    .cv-document-switch {position:relative;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:center;gap:0;flex:none;width:150px;min-width:0;padding:3px;background:#edf2f8;border:1px solid #dfe7ef;border-radius:10px;isolation:isolate;touch-action:pan-y;user-select:none;-webkit-user-select:none;}
+    .cv-document-thumb {position:absolute;z-index:-1;top:3px;bottom:3px;left:3px;width:calc((100% - 6px)/2);background:#fff;border:1px solid #dbe5f1;border-radius:7px;box-shadow:0 1px 5px #1f406e19;transition:transform .19s cubic-bezier(.2,.8,.2,1);pointer-events:none;}
+    .cv-document-switch[data-document=letter] .cv-document-thumb{transform:translateX(100%);}
+    .cv-document-switch button{position:relative;display:flex;justify-content:center;align-items:center;gap:5px;width:100%;min-width:0;min-height:32px;padding:4px 5px;background:none;border:0;border-radius:7px;color:#61748c;font:650 12px/1.1 Inter,sans-serif;cursor:pointer;white-space:nowrap;touch-action:pan-y;}
+    .cv-document-switch button svg{flex:none;}
+    .cv-document-switch button[aria-pressed=true]{color:#245b96;}
+    .cv-document-switch button:focus-visible{outline:2px solid #84adf6;outline-offset:1px;}
+    #cv-tools .dock-btn{justify-content:center;}
+    #cv-tools .dock-btn .dock-label {display:block;text-align:center;line-height:1.15;}
+    #cv-tools .dock-btn svg{flex:none;}
+}
+@media screen and (min-width:1024px) {
+    .cv-app-header{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(max-content,1fr);gap:10px;}
+    .cv-app-header .cv-brand{min-width:0;}
+    .cv-app-actions{justify-self:end;min-width:0;}
+    #cv-tools .dock-btn{justify-content:flex-start;}
+    #cv-tools .dock-btn .dock-label{text-align:left;}
+}
+@media screen and (max-width:1023px) {
+    .cv-app-header{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"brand actions" "document document";grid-template-rows:auto auto;gap:3px 6px;padding-block:env(safe-area-inset-top) 5px;min-height:0;}
+    .cv-app-header .cv-brand{grid-area:brand;min-height:43px;min-width:0;}
+    .cv-app-header .cv-app-actions{grid-area:actions;justify-self:end;min-width:0;}
+    .cv-document-switch{grid-area:document;justify-self:center;width:146px;padding:2px;border-radius:9px;}
+    .cv-document-thumb{top:2px;bottom:2px;left:2px;width:calc((100% - 4px)/2);}
+    .cv-document-switch button{min-height:28px;font-size:12px;}
+    #cv-tools{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:3px;width:min(100%,440px);padding:4px;}
+    #cv-tools[hidden]{display:none!important;}
+    #cv-tools .dock-divider{display:none;}
+    #cv-tools .dock-btn{width:100%;max-width:none;min-height:44px;min-width:0;padding:4px 1px;gap:4px;}
+    #cv-tools .dock-label{font-size:10px;letter-spacing:-.15px;}
+}
+@media screen and (max-width:350px) {
+    .cv-document-switch{width:138px;}
+    #cv-tools .dock-label{font-size:8.5px;}
+}
+@media(prefers-reduced-motion:reduce){.cv-document-thumb{transition:none!important;}}

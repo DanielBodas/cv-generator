@@ -1,7 +1,7 @@
 document.addEventListener('DOMContentLoaded', () => {
     // Bindear botones del Dock (estáticos en el HTML, se bindean una sola vez)
     document.getElementById('btn-general-settings')?.addEventListener('click', () => openGeneralSettingsModal());
-    document.getElementById('btn-structure')?.addEventListener('click', () => openStructureModal());
+    document.getElementById('btn-structure')?.addEventListener('click', () => window.CVDocuments?.isLetter()?window.CVDocuments.showLetterPanel('recipient','btn-structure'):openStructureModal());
     document.getElementById('btn-backups')?.addEventListener('click', openBackupsModal);
 
     // EVENT DELEGATION para toolbar inline (evita duplicados en cada re-render)
@@ -194,7 +194,8 @@ document.addEventListener('keydown',event=>{
    MODAL 1: AJUSTES GENERALES
    ========================================== */
 function openGeneralSettingsModal(tab='layout') {
-    window.CVDocuments?.showCV();
+    const letterMode=window.CVDocuments?.isLetter();
+    if(letterMode)tab='style';else window.CVDocuments?.showCV();
     const config = window.CVConfig;
     const debugLevel = config.layout?.debugLayout || 0;
     const plan = window.CVLayouts.resolveLayout(config);
@@ -208,10 +209,10 @@ function openGeneralSettingsModal(tab='layout') {
     const dimensions=(plan.areaNames.includes('sidebar')?dimension('width','Ancho lateral (px)',plan.width,160,320):'')+(plan.variant.id==='header'?dimension('topHeight','Altura cabecera (px)',plan.topHeight,115,230):'');
     const html = `
         <div class="modal-header">
-            <h2>Diseño del CV</h2>
+            <h2>${letterMode?'Estilo de la carta':'Diseño del CV'}</h2>
             <button class="btn-close" onclick="closeModal()">×</button>
         </div>
-        ${editorTabs([['layout','Plantilla'],['size','Medidas'],['style','Estilo']],tab)}
+        ${letterMode?'':editorTabs([['layout','Plantilla'],['size','Medidas'],['style','Estilo']],tab)}
         <div class="modal-body" data-panel-page="layout" ${tab==='layout'?'':'hidden'}>
             <div class="cv-editor-section-label">Plantilla</div>
             <div class="cv-layout-gallery">${gallery}</div>
@@ -226,6 +227,7 @@ function openGeneralSettingsModal(tab='layout') {
             <p class="cv-control-hint">Las medidas no cambian el tamaño del PDF; ajustan cómo se reparte el espacio.</p>
         </div>
         <div class="modal-body" data-panel-page="style" ${tab==='style'?'':'hidden'}>
+            ${letterMode?'<p class="cv-control-hint" style="margin-bottom:10px">La carta y el CV comparten colores y tipografía.</p>':''}
             <div class="cv-editor-section-label">Colores</div>
             <div class="form-group-grid">
                 <div class="form-group-row">
@@ -264,7 +266,7 @@ function openGeneralSettingsModal(tab='layout') {
                 </select>
             </div>
 
-            <details class="cv-layout-advanced"><summary>Ajustes técnicos</summary>
+            <details class="cv-layout-advanced" ${letterMode?'hidden':''}><summary>Ajustes técnicos</summary>
             <div class="form-group-single">
                 <label>Modo de visualización técnica</label>
                 <div class="debug-toggle-group" id="debug-toggle-group">
@@ -276,7 +278,7 @@ function openGeneralSettingsModal(tab='layout') {
             <p class="modal-help-text">Muestra las cajas de grid, áreas y márgenes. Se restablece automáticamente al recargar la página.</p>
             </details>
         </div>
-        <div class="modal-footer cv-panel-footer"><span class="cv-panel-autosave">Guardado automático</span><button type="button" class="modal-btn" onclick="closeModal()">Ver CV</button></div>
+        <div class="modal-footer cv-panel-footer"><span class="cv-panel-autosave">Guardado automático</span><button type="button" class="modal-btn" onclick="closeModal()">${letterMode?'Ver carta':'Ver CV'}</button></div>
     `;
     showModal(html, 'btn-general-settings');
     const modal=document.getElementById('general-settings-modal');

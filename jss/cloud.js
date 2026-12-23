@@ -80,7 +80,7 @@
         const overflow=window.CVDocuments?.isLetter()?window.CVDocuments.overflow():[...document.querySelectorAll('#cv-page .area-container')].some(el=>el.scrollHeight>el.clientHeight+3||el.scrollWidth>el.clientWidth+3) || [...document.querySelectorAll('#cv-page .cv-section')].some(el=>getComputedStyle(el).position!=='absolute' && window.cvSectionContentHeight?.(el)>el.clientHeight+2);
         button.hidden=!overflow;return overflow;
     }
-    function showFit() {if(window.CVDocuments?.isLetter()){showModal(`<div class="modal-header"><h2>Espacio de la carta</h2><button class="btn-close" onclick="closeModal()">×</button></div><div class="modal-body"><p class="modal-desc-text">La carta ocupa más de una página. Reduce el texto antes de exportarla.</p><button class="modal-btn" onclick="window.CVDocuments.showLetterPanel()">Editar carta</button></div>`,'btn-letter');return;}showModal(`<div class="modal-header"><h2>Espacio del documento</h2><button class="btn-close" onclick="closeModal()">×</button></div><div class="modal-body"><p class="modal-desc-text">Hay contenido que podría quedar fuera de la hoja A4. Revisa los pesos de las secciones o compacta el texto antes de exportar. No se ha eliminado ningún dato de tu CV.</p><button class="modal-btn" onclick="closeModal();document.getElementById('btn-structure').click()">Revisar estructura</button></div>`);}
+    function showFit() {if(window.CVDocuments?.isLetter()){showModal(`<div class="modal-header"><h2>Espacio de la carta</h2><button class="btn-close" onclick="closeModal()">×</button></div><div class="modal-body"><p class="modal-desc-text">La carta ocupa más de una página. Reduce el texto antes de exportarla.</p><button class="modal-btn" onclick="window.CVDocuments.showLetterPanel()">Editar carta</button></div>`,'btn-content');return;}showModal(`<div class="modal-header"><h2>Espacio del documento</h2><button class="btn-close" onclick="closeModal()">×</button></div><div class="modal-body"><p class="modal-desc-text">Hay contenido que podría quedar fuera de la hoja A4. Revisa los pesos de las secciones o compacta el texto antes de exportar. No se ha eliminado ningún dato de tu CV.</p><button class="modal-btn" onclick="closeModal();document.getElementById('btn-structure').click()">Revisar estructura</button></div>`);}
     function queueSave(){
         if (!authenticated || revision===null) return;
         pending=true;status('Guardando…');clearTimeout(timer);timer=setTimeout(()=>{flush().catch(()=>{});},350);
@@ -99,8 +99,8 @@
         await inFlight;if(pending)return flush();
     }
     async function saveVersion(name){await flush();const r=await post(versionsURL(),{action:'save',revision,name});return r;}
-    async function restore(id){await flush();const r=await post(versionsURL(),{action:'restore',revision,id});window.CVConfig=r.draft.masterConfig;window.CVSectionsData=r.draft.sectionsData;letter=r.letter||letter;revision=r.revision;status('Versión restaurada');window.CVDocuments?.showCV();await window.refreshCV();}
-    async function importDraft(data){await flush();await saveVersion('Copia antes de importar');const draft={masterConfig:data.masterConfig,sectionsData:{...window.CVSectionsData,...data.sectionsData}};const nextLetter=data.coverLetter||letter;const r=await request(workspaceURL(),{method:'PUT',body:JSON.stringify({revision,draft,letter:nextLetter})});revision=r.revision;window.CVConfig=draft.masterConfig;window.CVSectionsData=draft.sectionsData;letter=nextLetter;status('Copia importada y guardada');window.CVDocuments?.showCV();await window.refreshCV();}
+    async function restore(id){await flush();const r=await post(versionsURL(),{action:'restore',revision,id});window.CVConfig=r.draft.masterConfig;window.CVSectionsData=r.draft.sectionsData;letter=r.letter||letter;revision=r.revision;status('Versión restaurada');const wasLetter=window.CVDocuments?.isLetter();window.CVDocuments?.showCV();await window.refreshCV();if(wasLetter)window.CVDocuments?.showLetter();}
+    async function importDraft(data){await flush();await saveVersion('Copia antes de importar');const draft={masterConfig:data.masterConfig,sectionsData:{...window.CVSectionsData,...data.sectionsData}};const nextLetter=data.coverLetter||letter;const r=await request(workspaceURL(),{method:'PUT',body:JSON.stringify({revision,draft,letter:nextLetter})});revision=r.revision;window.CVConfig=draft.masterConfig;window.CVSectionsData=draft.sectionsData;letter=nextLetter;status('Copia importada y guardada');const wasLetter=window.CVDocuments?.isLetter();window.CVDocuments?.showCV();await window.refreshCV();if(wasLetter)window.CVDocuments?.showLetter();}
     async function showHistory(){
         if(!authenticated)return;
         const html=`<div class="modal-header"><h2>Historial de versiones</h2><button class="btn-close" onclick="closeModal()">×</button></div><div class="modal-body cv-history"><p class="modal-desc-text">El historial pertenece al perfil activo. Guarda una versión del CV y su carta cuando quieras conservar el contenido y diseño de hoy.</p><form id="cv-save-version"><label for="cv-version-name">Nombre de la versión</label><div class="cv-history-row"><input id="cv-version-name" placeholder="Ej. Diciembre 2026" maxlength="100" required><button class="modal-btn" type="submit">Guardar</button></div></form><div id="cv-history-message" role="status"></div><p class="modal-section-label">Versiones guardadas</p><div id="cv-versions-list">Cargando…</div></div>`;
@@ -112,6 +112,7 @@
     }
     function showContent(){
         if(!authenticated)return;
+        if(window.CVDocuments?.isLetter()){window.CVDocuments.showLetterPanel('letter','btn-content');return;}
         window.CVDocuments?.showCV();
         showModal(`<div class="modal-header"><h2>Contenido del CV</h2><button class="btn-close" onclick="closeModal()">×</button></div><div class="modal-body cv-content-panel"><div id="cv-content-list"></div></div><div class="modal-footer cv-panel-footer"><span class="cv-panel-autosave">Guardado automático</span><button type="button" class="modal-btn" onclick="closeModal()">Ver CV</button></div>`, "btn-content");
         const list=document.getElementById('cv-content-list');
@@ -148,12 +149,13 @@
             const r=await request(workspaceURL(id));
             if(!r.draft?.masterConfig||!r.draft?.sectionsData)throw new Error('No se pudo abrir el perfil.');
             await flush();
+            const wasLetter=window.CVDocuments?.isLetter();
             window.CVDocuments?.showCV();
             closeModal();
             profile=r.profile;revision=r.revision;letter=r.letter||{};
             window.CVConfig=r.draft.masterConfig;window.CVSectionsData=r.draft.sectionsData;
             blocked=false;pending=false;updateProfileLabel();
-            await window.refreshCV();status('Guardado en la nube');
+            await window.refreshCV();if(wasLetter)window.CVDocuments?.showLetter();status('Guardado en la nube');
             if(matchMedia('(min-width:1024px)').matches)showContent();
         }finally{switching=false;document.body.classList.remove('cv-switching');}
     }

@@ -26,3 +26,5 @@ The section registry in `jss/section-registry.js` owns template and script avail
 
 ## Editor panels
 All editor screens use the same fixed header, independent content scroll surface and optional persistent action footer. On phones the editor uses the visible viewport (including keyboard changes), while desktop keeps the side inspector. Design separates layout from appearance; structure groups sections by zone and progressively reveals order, location and weight. Content and section presentation are separate tabs with shared weight controls. Profile and letter editing use the same panel and return navigation. Changes use the existing autosave/history and do not alter the underlying data schema.
+
+The document switch lives in the header, separate from the editing dock. It supports tapping or swiping between CV and cover letter. The editing dock is ordered Design / Structure / Content and adapts to the selected document: letter structure opens recipient/signature fields, content opens the letter text, and design edits the shared visual style. The currently visible document is the one exported to PDF.

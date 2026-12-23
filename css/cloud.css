@@ -235,7 +235,6 @@ body {background-color:var(--cv-shell-bg);background-image:radial-gradient(#bac6
 .cv-letter-toolbar,.cv-letter-template{display:flex;gap:8px;align-items:center;justify-content:space-between;}
 .cv-letter-template select{margin:0;flex:1;}
 .cv-letter-toolbar .cv-profile-back{margin:0;}
-#btn-letter.is-document-active{color:#245b96;background:#eaf1fa;}
 .cv-letter-page{background:#fff;display:block;color:var(--text);padding:48px 52px;font:13px/1.6 var(--font);overflow:hidden;}
 .cv-letter-content{height:100%;overflow:hidden;}
 .cv-letter-head{border-bottom:2px solid var(--primary);padding-bottom:16px;margin-bottom:24px;}

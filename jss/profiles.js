@@ -3,12 +3,25 @@
     const cloud=()=>window.CVCloud;
     const element=(tag,cls,text)=>{const el=document.createElement(tag);if(cls)el.className=cls;if(text!==undefined)el.textContent=text;return el;};
     const isLetter=()=>!document.getElementById('cv-letter-page').hidden;
+    function updateDocumentChrome(kind){
+        const selector=document.getElementById('cv-document-switch');
+        selector.dataset.document=kind;
+        selector.querySelectorAll('button[data-document]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.document===kind)));
+        document.body.dataset.document=kind;
+        const letter=kind==='letter';
+        const documentName=letter?'carta de presentación':'CV';
+        const viewport=document.querySelector('.cv-paper-window');
+        viewport?.setAttribute('aria-label','Vista de '+documentName+'. Arrastra el documento para moverlo y usa el zoom para acercarlo.');
+        for(const [id,title] of [['btn-general-settings',letter?'Estilo de la carta':'Diseño'],['btn-structure',letter?'Datos y firma de la carta':'Estructura'],['btn-content',letter?'Contenido de la carta':'Contenido'],['btn-print','PDF de '+documentName]]){
+            const button=document.getElementById(id);if(button){button.title=title;button.setAttribute('aria-label',title);}
+        }
+    }
     function showCV(){
         const cv=document.getElementById('cv-page'),letter=document.getElementById('cv-letter-page');
-        if(!cv||!letter||letter.hidden)return;
-        letter.hidden=true;cv.hidden=false;
-        document.getElementById('btn-letter')?.classList.remove('is-document-active');
-        window.fitDocumentSections?.();fitCV();cloud().checkFit();
+        if(!cv||!letter)return;
+        const changed=!letter.hidden;
+        letter.hidden=true;cv.hidden=false;updateDocumentChrome('cv');
+        if(changed){window.fitDocumentSections?.();fitCV();cloud().checkFit();}
     }
     function renderLetter(){
         const page=document.getElementById('cv-letter-page');if(!page)return;
@@ -38,7 +51,7 @@
         const cv=document.getElementById('cv-page'),letter=document.getElementById('cv-letter-page');
         const changed=letter.hidden;
         cv.hidden=true;letter.hidden=false;renderLetter();
-        document.getElementById('btn-letter').classList.add('is-document-active');
+        updateDocumentChrome('letter');
         if(changed)fitCV();else window.adjustCVScale();
         cloud().checkFit();
     }
@@ -110,28 +123,30 @@
         if(archive)archive.onclick=async()=>{archive.disabled=true;try{await cloud().archiveProfile(item,true);await showProfiles();}catch(e){message.textContent=e.message;archive.disabled=false;}};
     }
 
-    function showLetterPanel(){
+    function showLetterPanel(tab='letter',panel=tab==='recipient'||tab==='signature'?'btn-structure':'btn-content'){
         if(!cloud().isAuthenticated())return;
+        if(!['recipient','letter','signature'].includes(tab))tab='letter';
         showLetter();
         showModal(`<div class="modal-header"><h2>Carta de presentación</h2><button class="btn-close" onclick="closeModal()">×</button></div>
-        ${editorTabs([['recipient','Datos'],['letter','Carta'],['signature','Firma']],'letter')}
-        <div class="modal-body cv-letter-editor" data-panel-page="recipient" hidden>
+        ${editorTabs([['recipient','Datos'],['letter','Carta'],['signature','Firma']],tab)}
+        <div class="modal-body cv-letter-editor" data-panel-page="recipient" ${tab==="recipient"?"":"hidden"}>
           <div class="cv-editor-section-label">Destinatario</div>
           <label>Empresa<input data-letter="company" maxlength="160" placeholder="Empresa"></label>
           <label>Puesto<input data-letter="role" maxlength="160" placeholder="Puesto objetivo"></label>
           <label>Persona / equipo<input data-letter="recipient" maxlength="160" placeholder="Opcional"></label>
           <label>Fecha<input data-letter="date" type="date"></label>
         </div>
-        <div class="modal-body cv-letter-editor" data-panel-page="letter">
+        <div class="modal-body cv-letter-editor" data-panel-page="letter" ${tab==="letter"?"":"hidden"}>
           <div class="cv-letter-template"><select id="cv-letter-language" aria-label="Idioma del borrador"><option value="es">Español</option><option value="en">English</option></select><button type="button" id="cv-letter-template" class="cv-profile-edit">Crear borrador</button></div>
           <label>Asunto<input data-letter="subject" maxlength="200" placeholder="Candidatura"></label>
           <label>Saludo<input data-letter="greeting" maxlength="200" placeholder="Estimado equipo…"></label>
           <label>Texto de la carta<textarea data-letter="body" maxlength="20000" rows="9" placeholder="Presenta tu motivación y experiencia relevante"></textarea></label>
         </div>
-        <div class="modal-body cv-letter-editor" data-panel-page="signature" hidden>
+        <div class="modal-body cv-letter-editor" data-panel-page="signature" ${tab==="signature"?"":"hidden"}>
           <label>Despedida<input data-letter="closing" maxlength="200"></label><label>Firma<input data-letter="signature" maxlength="160"></label>
         </div>
-        <div class="modal-footer cv-panel-footer"><button type="button" class="cv-editor-secondary" id="cv-letter-pdf">PDF carta</button><button type="button" class="modal-btn" onclick="closeModal()">Ver carta</button></div>`,'btn-letter',{back:()=>{showCV();closeModal();},backLabel:'Volver al CV'});
+        <div class="modal-footer cv-panel-footer"><button type="button" class="cv-editor-secondary" id="cv-letter-pdf">PDF carta</button><button type="button" class="modal-btn" onclick="closeModal()">Ver carta</button></div>`,panel);
+        document.querySelectorAll('#general-settings-modal [data-panel-tab]').forEach(b=>b.addEventListener('click',()=>setActiveEditorPanel(b.dataset.panelTab==='letter'?'btn-content':'btn-structure')));
         const fields=[...document.querySelectorAll('[data-letter]')];
         const hydrate=()=>{const l=cloud().getLetter();fields.forEach(f=>f.value=l[f.dataset.letter]||'');};
         hydrate();
@@ -161,5 +176,36 @@
             cloud().setLetter(next);hydrate();renderLetter();cloud().checkFit();
         };
     }
-    window.CVDocuments={showProfiles,showLetterPanel,showCV,isLetter,renderLetter,overflow};
+    function selectDocument(kind){
+        if(!cloud().isAuthenticated()||!['cv','letter'].includes(kind)||(kind==='letter')===isLetter())return;
+        const panel=document.querySelector('#cv-tools .dock-btn.is-active')?.id;
+        if(kind==='letter')showLetter();else showCV();
+        // Keep the desktop inspector contextual; the mobile toggle never opens a modal.
+        if(matchMedia('(min-width:1024px)').matches&&document.body.classList.contains('cv-panel-open')&&['btn-general-settings','btn-structure','btn-content'].includes(panel)){
+            document.getElementById(panel)?.click();
+        }
+    }
+    function bindDocumentSwitch(){
+        const selector=document.getElementById('cv-document-switch');
+        let start=null,suppressUntil=0;
+        selector.querySelectorAll('button[data-document]').forEach(button=>button.addEventListener('click',event=>{
+            if(performance.now()<suppressUntil){event.preventDefault();return;}
+            selectDocument(button.dataset.document);
+        }));
+        selector.addEventListener('pointerdown',event=>{start={id:event.pointerId,x:event.clientX,y:event.clientY};});
+        selector.addEventListener('pointercancel',()=>{start=null;});
+        selector.addEventListener('pointerup',event=>{
+            if(start?.id!==event.pointerId)return;
+            const dx=event.clientX-start.x,dy=event.clientY-start.y;start=null;
+            if(Math.abs(dx)>=18&&Math.abs(dx)>Math.abs(dy)){suppressUntil=performance.now()+240;selectDocument(dx>0?'letter':'cv');}
+        });
+        selector.addEventListener('keydown',event=>{
+            if(!['ArrowLeft','ArrowRight','Home','End'].includes(event.key))return;
+            event.preventDefault();const kind=['ArrowLeft','Home'].includes(event.key)?'cv':'letter';
+            selectDocument(kind);selector.querySelector('button[data-document="'+kind+'"]').focus();
+        });
+        updateDocumentChrome('cv');
+    }
+    document.addEventListener('DOMContentLoaded',bindDocumentSwitch);
+    window.CVDocuments={showProfiles,showLetterPanel,showCV,showLetter,selectDocument,isLetter,renderLetter,overflow};
 })();
