@@ -43,13 +43,7 @@
                 <button type="button" class="cv-pdf-choice" data-pdf-document="both" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="3" width="12" height="15" rx="2"/><path d="M15 21H6a2 2 0 0 1-2-2V8M11 8h6m-6 4h6"/></svg><strong>Ambos</strong><small>Un PDF</small></button>
             </div>
             <p id="cv-pdf-message" role="status"></p>
-            <button type="button" id="cv-pdf-generate" class="cv-pdf-primary">Preparar PDF</button>
-            <div class="cv-pdf-actions" id="cv-pdf-actions" hidden>
-                <a id="cv-pdf-download" class="cv-pdf-primary" download>Descargar PDF</a>
-                <button id="cv-pdf-share" type="button" class="cv-pdf-secondary" hidden>Compartir / Guardar en Archivos</button>
-                <a id="cv-pdf-open" class="cv-pdf-secondary" target="_blank" rel="noopener">Abrir PDF</a>
-            </div>
-            <button type="button" id="cv-pdf-retry" class="cv-pdf-secondary" hidden>Reintentar</button>
+            <a id="cv-pdf-download" class="cv-pdf-primary" role="button" download aria-disabled="true" tabindex="-1">Guardar PDF</a>
         </div>
     </dialog>
     <header class="cv-app-header hide-on-print">
