@@ -45,6 +45,13 @@ async function initCVStart() {
     }
 }
 
+/** Only count records actually omitted; education always advertises its limit. */
+function sectionOverflowLabel(id,key,count,strategy){
+    if(count<=0||!(strategy==='indicator'||id==='education'&&key==='education'))return '';
+    const unit=id==='education'?(count===1?'more qualification':'more qualifications'):id==='experience'?(count===1?'additional role':'additional professional roles'):'additional elements';
+    return '+'+count+' '+unit;
+}
+
 /**
  * Renderiza todo el CV a partir de window.CVConfig y window.CVSectionsData
  */
@@ -199,16 +206,13 @@ async function populateSection(cfg, el, areaWeights = null) {
                 });
                 return t;
             }).join('');
-            if (cfg.maxItems && list.length > cfg.maxItems && cfg.overflowStrategy === 'indicator') {
-                const diff = list.length - cfg.maxItems;
-                let unit = 'additional elements';
-                if (cfg.id === 'experience') unit = diff === 1 ? 'additional role' : 'additional professional roles';
-                if (cfg.id === 'education') unit = diff === 1 ? 'additional course/degree' : 'additional courses & degrees';
+            const hiddenLabel=sectionOverflowLabel(cfg.id,key,list.length-items.length,cfg.overflowStrategy);
+            if(hiddenLabel) {
 
                 return rendered + `
                     <div class="overflow-indicator">
                         <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="16"></line><line x1="8" y1="12" x2="16" y2="12"></line></svg>
-                        <span>+${diff} ${unit}</span>
+                        <span>${hiddenLabel}</span>
                     </div>`;
             }
             return rendered;

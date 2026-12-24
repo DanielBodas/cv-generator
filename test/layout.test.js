@@ -65,3 +65,11 @@ test('collapsed dock can occupy blank margin without covering any document conte
     assert.ok(hidden>open);assert.ok((hidden-h.h)/2+1070*h.scale<=542+.01);
     assert.equal(context.computeDockSafeHeight(794,1123,1000,700,{left:7,right:45,top:646}),700);
 });
+
+test('education always reports the exact number of omitted qualifications',()=>{
+    assert.equal(context.sectionOverflowLabel('education','education',2,undefined),'+2 more qualifications');
+    assert.equal(context.sectionOverflowLabel('education','education',1,undefined),'+1 more qualification');
+    assert.equal(context.sectionOverflowLabel('education','education',0,'indicator'),'');
+    assert.equal(context.sectionOverflowLabel('experience','experience',2,undefined),'');
+    assert.equal(context.sectionOverflowLabel('experience','experience',2,'indicator'),'+2 additional professional roles');
+});

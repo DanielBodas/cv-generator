@@ -70,3 +70,5 @@ Las correcciones ATS de puesto, empresa y ubicación acompañan al mismo registr
 
 ### Ajuste del documento en móvil
 La barra abierta ocupa el margen disponible sin tapar la hoja; al cerrarla se aprovecha el espacio adicional solo si el botón no cubre contenido. La cabecera infográfica mide sus bloques reales y ajusta la altura de la fila antes de repartir el resto del A4. El aviso distingue contenido recortado de un simple excedente de padding y se recalcula al cargar fuentes o regresar a la app.
+
+La franja editorial de impacto reúne el gráfico, cifra y texto en una columna visual compacta. El límite de elementos de Educación siempre muestra el número real de titulaciones adicionales en el CV, sin eliminarlas del perfil ni del ATS.
