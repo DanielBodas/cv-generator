@@ -35,11 +35,11 @@
     border-bottom:2px solid #264967;
 }
 #cv-page.cv-ats-page .ats-content h1{
-    color:#142f4b;font-size:2.55em;font-weight:700;line-height:1.04;
+    color:#142f4b;font-size:2.32em;font-weight:700;line-height:1.04;
     letter-spacing:-.045em;margin-bottom:.16em;
 }
 #cv-page.cv-ats-page .ats-content .ats-headline{
-    color:#315877;font-size:1.12em;font-weight:700;margin-bottom:.22em;
+    color:#315877;font-size:1.06em;font-weight:700;margin-bottom:.20em;
 }
 #cv-page.cv-ats-page .ats-content .ats-contact{
     font-size:.94em;color:#394b5e;margin-bottom:.10em;
@@ -134,3 +134,5 @@
 .cv-ats-scope-hint{margin:0 0 10px;}
 .cv-ats-initiative-check{margin:4px 0 12px!important;font-size:12px;}
 .cv-ats-initiative-check[hidden]{display:none!important;}
+
+#cv-page.cv-ats-page .ats-content[data-scope="essential"] [data-ats-section="about"] .ats-paragraph+.ats-paragraph{margin-top:calc(var(--ats-entry-gap)*.34);}

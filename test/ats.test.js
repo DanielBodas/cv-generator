@@ -116,3 +116,17 @@ test('essential ATS keeps all positions and degrees, but removes secondary detai
     assert.equal(buildATS(data,{scope:'essential'}).filter(row=>row.compactEntry).length,4);
     assert.deepEqual(data,original);
 });
+
+test('one ATS headline and one combined summary heading in essential mode',()=>{
+    const source=structuredClone(sectionsData),original=structuredClone(source);
+    for(const scope of ['essential','complete']){
+        const out=buildATS(source,{scope,headline:'Senior Product Owner'});
+        assert.deepEqual(out.filter(row=>row.kind==='headline').map(row=>row.text),['Senior Product Owner']);
+        const skills=out.slice(out.findIndex(row=>row.kind==='section'&&row.sectionId==='methods-tools')+1);
+        assert.ok(skills.some(row=>row.text.includes('Digital Lead')&&row.text.includes('Product Owner')&&row.text.includes('Technical Lead')));
+        assert.equal(out.some(row=>row.kind==='section'&&row.sectionId==='executive-highlights'),scope==='complete');
+        assert.ok(out.some(row=>row.text.includes('Impact marker')));
+    }
+    assert.deepEqual(buildATS(source,{scope:'essential'}).filter(row=>row.kind==='headline').map(row=>row.text),['Digital Lead']);
+    assert.deepEqual(source,original);
+});

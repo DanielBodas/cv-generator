@@ -69,6 +69,12 @@ export function atsRoleDescription(item,mode='brief'){
     return text(item?.atsDescription)||suggestATSDescription(item?.description);
 }
 
+const professionalTitles=(data={})=>{
+    const profile=data.profile||{},header=data.header||{};
+    return unique([...rows(profile.roles),profile.headline,header.headline,...rows(header.roles)]);
+};
+export function suggestATSHeadline(data={}){return professionalTitles(data)[0]||'';}
+
 export function buildATS(data={},options={}){
     const detailMode=experienceDetailMode(options.experienceDetail),essential=options.scope==='essential';
     const records=[];
@@ -99,30 +105,32 @@ export function buildATS(data={},options={}){
     // Prefer profile contact values and fall back to the header when missing.
     // Do not display two copies of the same name/contact.
     add('name',text(profile.name)||text(header.name));
-    add('headline',unique([...rows(profile.roles),profile.headline,header.headline]).join(' | '));
+    const titles=professionalTitles(data),headline=text(options.headline)||titles[0]||'';
+    add('headline',headline);
+    // Keep alternative professional keywords without repeating multiple
+    // titles in the header. They belong with the skills, not the identity.
     const contactKeys=['email','phone','location','linkedin','github','website'];
     styled('contact',contactKeys.map(k=>{
         const value=text(profile[k])||text(header[k]);const url=['linkedin','github','website'].includes(k)?canonicalUrl(value):value;
         return [url,['linkedin','github','website'].includes(k)&&/^https?:\/\//i.test(url)?'link':'detail'];
     }));
     const profileExtras=unique([...extras(profile,['name','roles','headline','email','phone','location','linkedin','github','website']),...extras(header,['name','roles','headline','email','phone','location','linkedin','github','website'])]);
-    // Preserve unique legacy role text as well, without duplicating identity.
-    const extraRoles=rows(header.roles).map(text).filter(t=>t&&!unique([...rows(profile.roles),profile.headline,header.headline]).includes(t));
-    if(extraRoles.length)add('headline',extraRoles.join(' | '));
     for(const entry of profileExtras)add('paragraph',entry);
-    section('about',()=>{
-        add('paragraph',essential?suggestATSDescription(data.about?.description):data.about?.description);
-        extras(data.about,['description']).forEach(v=>add('paragraph',v));
-    });
-    section('executive-highlights',()=>{
+    const addHighlights=()=>{
         rows(data['executive-highlights']?.highlights).forEach(item=>{
             if(typeof item!=='object'||!item){add('paragraph',item);return;}
             styled('paragraph',[[item.label,'label'],[essential?suggestATSDescription(item.text):item.text,'detail']],': ');
             extras(item,['label','text']).forEach(v=>add('paragraph',v));
         });
         extras(data['executive-highlights'],['highlights']).forEach(v=>add('paragraph',v));
+    };
+    section('about',()=>{
+        add('paragraph',essential?suggestATSDescription(data.about?.description):data.about?.description);
+        extras(data.about,['description']).forEach(v=>add('paragraph',v));
+        if(essential)addHighlights();
     });
-    const roleSkills=[];
+    if(!essential)section('executive-highlights',addHighlights);
+    const roleSkills=titles.filter(title=>skillKey(title)!==skillKey(headline));
     section('experience',()=>{
         rows(data.experience?.experience).forEach((item,index)=>itemRecord(()=>{
             if(typeof item!=='object'||!item){add('paragraph',item);return;}

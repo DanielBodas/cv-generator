@@ -1,9 +1,9 @@
-import {buildATS,atsContentIds,isLanguageDecoration,experienceDetailMode,suggestATSDescription,atsScopeMode,atsRecentRoleLimit} from './ats-model.js';
+import {buildATS,atsContentIds,isLanguageDecoration,experienceDetailMode,suggestATSDescription,atsScopeMode,atsRecentRoleLimit,suggestATSHeadline} from './ats-model.js';
 
 const isActive=()=>window.CVConfig?.layout?.atsMode===true;
 const page=()=>document.getElementById('cv-page');
 let fitted=null;
-function settings(){const layout=window.CVConfig?.layout||{};return {scope:atsScopeMode(layout.atsScope),experienceDetail:experienceDetailMode(layout.atsExperienceDetail),showInitiatives:layout.atsShowInitiatives===true};}
+function settings(){const layout=window.CVConfig?.layout||{};return {scope:atsScopeMode(layout.atsScope),experienceDetail:experienceDetailMode(layout.atsExperienceDetail),showInitiatives:layout.atsShowInitiatives===true,headline:typeof layout.atsHeadline==='string'?layout.atsHeadline:''};}
 function fit(){
     const host=page(),content=host?.querySelector('.ats-content');
     if(!content||host.hidden||!host.clientHeight)return fitted;
@@ -84,7 +84,7 @@ async function render(){
     const host=page();
     host.className='page-a4 cv-ats-page';host.removeAttribute('data-layout');
     for(const property of ['grid-template-columns','grid-template-rows','grid-template-areas'])host.style.removeProperty(property);
-    const content=document.createElement('article');content.className='ats-content';
+    const content=document.createElement('article');content.className='ats-content';content.dataset.scope=settings().scope;
     const tags={name:'h1',headline:'p',contact:'p',section:'h2',entry:'h3',paragraph:'p','section-detail':'p',keywords:'p'};
     let section=document.createElement('header'),entry=null,sectionId='',metadata=null;
     section.className='ats-header';content.append(section);
@@ -130,4 +130,4 @@ async function render(){
     requestAnimationFrame(()=>window.adjustCVScale?.());
 }
 function contentIds(){return atsContentIds(window.CVSectionsData||{},settings());}
-window.CVATS={isActive,render,fit,contentIds,settings,recentRoleLimit:atsRecentRoleLimit,isLanguageDecoration,suggestDescription:suggestATSDescription,experienceDetail:()=>experienceDetailMode(window.CVConfig?.layout?.atsExperienceDetail),info:()=>fitted};
+window.CVATS={isActive,render,fit,contentIds,settings,suggestHeadline:()=>suggestATSHeadline(window.CVSectionsData),recentRoleLimit:atsRecentRoleLimit,isLanguageDecoration,suggestDescription:suggestATSDescription,experienceDetail:()=>experienceDetailMode(window.CVConfig?.layout?.atsExperienceDetail),info:()=>fitted};

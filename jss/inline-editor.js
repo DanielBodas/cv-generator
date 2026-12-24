@@ -449,7 +449,7 @@ window.setStructureZone = function(zone){
 function openStructureModal(fromDesign=false) {
     window.CVDocuments?.showCV();
     if(window.CVATS?.isActive()){
-        const order=['Perfil y contacto','Resumen profesional','Logros destacados','Experiencia','Competencias','Formación',...(window.CVATS.contentIds().includes('iniciatives')?['Iniciativas y premios']:[]),'Idiomas'];
+        const order=['Perfil y contacto',...(window.CVATS.settings().scope==='essential'?['Resumen y logros']:['Resumen profesional','Logros destacados']),'Experiencia','Competencias','Formación',...(window.CVATS.contentIds().includes('iniciatives')?['Iniciativas y premios']:[]),'Idiomas'];
         showModal(`<div class="modal-header"><h2>Estructura ATS</h2><button class="btn-close" onclick="closeModal()">×</button></div>
         <div class="modal-body"><p class="cv-control-hint">Orden de lectura de una sola columna. Los pesos, las zonas y las secciones ocultas solo afectan al diseño visual.</p>
         <div class="cv-ats-order">${order.map((label,i)=>`<div><span>${i+1}</span>${label}</div>`).join('')}</div>
@@ -602,6 +602,15 @@ function openDataEditorModal(sectionId,tab='data',openPath=null,previousScroll=0
     showModal(html,'btn-content',{back:fromATSDesign?()=>openATSDesign():()=>window.CVCloud.showContent(),backLabel:fromATSDesign?'Volver a Diseño':'Volver a Contenido'});
     const form=document.getElementById('section-data-fields-container'),data=window.CVSectionsData[sectionId];
     if(atsMode&&sectionId==='experience'){const hint=document.createElement('p');hint.className='cv-control-hint';hint.textContent=window.CVATS.settings().scope==='essential'?'En Esencial, los primeros puestos llevan resumen automático; escribe uno propio para destacar también un puesto anterior. Tu texto completo no cambia.':'Los resúmenes se usan en modo Breve y no cambian tu descripción completa. Si no escribes uno, se usa una frase del original.';form.append(hint);}
+    if(atsMode&&sectionId==='profile'){
+        const group=document.createElement('div');group.className='form-group-dynamic cv-ats-role-editor';
+        const label=document.createElement('label');label.className='field-label';label.textContent='Titular profesional ATS';label.htmlFor='cv-ats-headline';
+        const input=document.createElement('input');input.type='text';input.id='cv-ats-headline';input.className='dynamic-input';
+        input.placeholder=window.CVATS.suggestHeadline();input.value=window.CVATS.settings().headline;
+        const hint=document.createElement('small');hint.className='cv-control-hint';hint.textContent='Un solo titular. Si lo dejas vacío se usa el primero de tu perfil. No cambia el CV visual.';
+        input.onchange=()=>{if(input.value.trim())window.CVConfig.layout.atsHeadline=input.value.trim();else delete window.CVConfig.layout.atsHeadline;window.CVCloud.queueSave();window.refreshCV();};
+        group.append(label,input,hint);form.append(group);
+    }
     if(data)generatePremiumFormFields(data,form,[],sectionId,openPath,fromATSDesign);
     if(!atsMode)sectionPresentationControls(sectionId,document.getElementById('section-presentation-controls'));
     const scroll=document.querySelector('#general-settings-modal .cv-panel-scroll');
