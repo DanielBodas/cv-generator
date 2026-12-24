@@ -50,3 +50,5 @@ La presentación ATS mantiene una sola secuencia de lectura: cabecera centrada, 
 Por defecto, Diseño > ATS usa **Esencial**, una selección reversible de contenido: todos los puestos y títulos, descripción de los tres primeros puestos y de cualquier puesto con resumen propio, resumen y logros concisos, formación sin temas secundarios, competencias del perfil y de los puestos destacados e iniciativas opcionales. **Completo** recupera los detalles y las secciones ATS sin modificar los datos del perfil.
 
 ATS muestra un único titular profesional (editable en Contenido > Perfil, por defecto el primero del perfil); los demás títulos se utilizan como palabras clave en competencias. En Esencial, resumen y logros comparten un encabezado. La presentación original queda intacta.
+
+Al exportar, el selector inicia con el documento visible. Se puede preparar solo CV, solo carta o ambos (un PDF con CV y carta, en ese orden). Cada documento se renderiza por separado y el archivo combinado conserva dos páginas; seleccionar uno nunca añade el otro. Se requiere texto de carta para elegir Carta o Ambos. No hay descargas automáticas al abrir el diálogo.
