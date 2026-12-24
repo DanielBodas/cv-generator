@@ -58,3 +58,5 @@ En Diseño → Plantilla → Estilo visual se puede activar el modo Infográfico
 Las iniciativas admiten contadores visuales con un sufijo explícito en el título, por ejemplo `Workshop facilitator · 3 workshops`. El texto completo se conserva en los formatos Clásico y ATS, y el contador se muestra separado en Infográfico.
 
 En la distribución Cabecera superior, el estilo Infográfico usa una composición editorial: perfil en una banda de color, métricas a todo el ancho y dos zonas claras. En modo compacto de Experiencia se pueden configurar los puestos con descripción y mostrar u ocultar sus etiquetas, manteniendo siempre los puestos anteriores y sus fechas.
+
+Las tarjetas de impacto alinean cifras, unidades y gráficos en un mismo espacio visual. Las iniciativas usan una estructura común de icono o contador, título y metadatos. Los idiomas tienen columnas alineadas para nombre, nivel y escala CEFR; los nativos y niveles sin CEFR se muestran sin puntuación artificial.
