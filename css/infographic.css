@@ -39,3 +39,12 @@
 #cv-page[data-visual-style="infographic"] [data-tone="dark"] .info-career-caption,#cv-page[data-visual-style="infographic"] [data-tone="dark"] .info-career-caption b{color:var(--sidebar-text);}
 #cv-page[data-visual-style="infographic"] [data-tone="dark"] .initiative-symbol{background:#ffffff16;color:var(--sidebar-text);}
 .cv-visual-styles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin:0 0 13px;}
+
+/* Small real-count badges on initiatives; keep identity and achievement distinct. */
+#cv-page[data-visual-style="infographic"] .info-initiative-metric{display:flex;align-items:center;gap:4px;flex:0 1 auto;min-width:0;max-width:43%;padding-left:6px;border-left:1px solid #d5e1e8;color:var(--primary);}
+#cv-page[data-visual-style="infographic"] .info-initiative-count{display:grid;place-items:center;min-width:21px;height:21px;padding:0 4px;flex:none;border-radius:20px;background:#dcebf0;color:var(--primary);font-size:13px;font-weight:840;line-height:1;}
+#cv-page[data-visual-style="infographic"] .info-initiative-unit{font-size:7.5px;font-weight:700;line-height:1.15;overflow-wrap:anywhere;}
+#cv-page[data-visual-style="infographic"] [data-tone="dark"] .info-initiative-metric{color:var(--sidebar-text);border-color:#ffffff30;}
+#cv-page[data-visual-style="infographic"] [data-tone="dark"] .info-initiative-count{color:var(--sidebar-text);background:#ffffff20;}
+#cv-page[data-visual-style="infographic"] .area-sidebar .iniciatives-card:has(.info-initiative-metric){flex-wrap:wrap;}
+#cv-page[data-visual-style="infographic"] .area-sidebar .info-initiative-metric{max-width:100%;margin-left:29px;padding-left:0;border-left:0;}

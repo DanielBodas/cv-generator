@@ -17,6 +17,16 @@ export function parseMetricLabel(label){
     if(secondary.some(x=>!x))return null;
     return {primary,secondary};
 }
+// A metric suffix is optional and remains plain text in classic and ATS layouts.
+export function parseInitiativeMetric(title){
+    const value=String(title||'').trim();
+    const parts=value.split(/\s*[·•]\s*/);
+    if(parts.length<2)return null;
+    const metric=parseMetricLabel(parts.at(-1));
+    if(!metric||metric.primary.kind!=='count'||metric.secondary.length)return null;
+    const name=parts.slice(0,-1).join(' · ');
+    return name?{name,metric:metric.primary}:null;
+}
 export function comparableBubbleSize(value,max){return max>0&&value>=0?Math.sqrt(value/max):0;}
 const months=['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'];
 function dateMonth(value,now){
@@ -42,7 +52,7 @@ export function cefrLevel(code){return ['A1','A2','B1','B2','C1','C2'].indexOf(S
 function el(tag,cls,text){const node=document.createElement(tag);if(cls)node.className=cls;if(text!==undefined)node.textContent=text;return node;}
 const paths={impact:'M12 2v3m0 14v3M2 12h3m14 0h3M12 12l5-5M12 12v-4',briefcase:'M3 7h18v13H3zM8 7V4h8v3M3 12h18M10 12v2h4v-2',strategy:'M3 17l6-6 4 4 8-8M15 7h6v6',data:'M3 6c0-4 18-4 18 0v12c0 4-18 4-18 0zM3 6c0 4 18 4 18 0M3 12c0 4 18 4 18 0',cloud:'M7 18h11a4 4 0 0 0 .3-8A6 6 0 0 0 7 8a5 5 0 0 0 0 10z',people:'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M22 21v-2a4 4 0 0 0-3-4M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8M17 3a4 4 0 0 1 0 8',ai:'M12 2l2.8 7.2L22 12l-7.2 2.8L12 22l-2.8-7.2L2 12l7.2-2.8z',code:'M8 6l-6 6 6 6m8-12 6 6-6 6M14 4l-4 16',education:'M2 9l10-5 10 5-10 5zM6 11v6l6 3 6-3v-6',language:'M2 4h20v13H9l-5 4v-4H2zM7 9h10M7 13h7',profile:'M3 5h18v14H3zM7 9h4M7 13h10M7 16h10',initiative:'M12 2l3 6 7 1-5 5 1 8-6-4-6 4 1-8-5-5 7-1z'};
 function icon(kind){const svg=document.createElementNS(NS,'svg');svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('aria-hidden','true');svg.classList.add('info-icon');const p=document.createElementNS(NS,'path');p.setAttribute('d',paths[kind]||paths.impact);svg.append(p);return svg;}
-function kindFor(text){const s=String(text).toLowerCase();if(/community|team|people|adoption/.test(s))return 'people';if(/cloud|kubernetes|platform|delivery/.test(s))return 'cloud';if(/agents?|\bai\b|llm/.test(s))return 'ai';if(/data|analytics|intelligence/.test(s))return 'data';if(/web|api|code|product development/.test(s))return 'code';return 'strategy';}
+function kindFor(text){const s=String(text).toLowerCase();if(/community|team|people|adoption|facilitat/.test(s))return 'people';if(/cloud|kubernetes|platform|delivery/.test(s))return 'cloud';if(/agents?|\bai\b|llm/.test(s))return 'ai';if(/data|analytics|intelligence/.test(s))return 'data';if(/web|api|code|product development/.test(s))return 'code';return 'strategy';}
 function ring(metric){const wrap=el('span','metric-ring');const svg=document.createElementNS(NS,'svg');svg.setAttribute('viewBox','0 0 56 56');svg.setAttribute('aria-hidden','true');for(const className of ['ring-track','ring-fill']){const c=document.createElementNS(NS,'circle');c.setAttribute('cx','28');c.setAttribute('cy','28');c.setAttribute('r','23');c.setAttribute('pathLength','100');c.setAttribute('class',className);if(className==='ring-fill')c.setAttribute('stroke-dasharray',`${metric.value} ${100-metric.value}`);svg.append(c);}wrap.append(svg,el('b','ring-value',metric.display));return wrap;}
 function dots(metric,max){const wrap=el('span','metric-dots');wrap.setAttribute('aria-hidden','true');if(max!==undefined&&max>0){const bubble=el('i','metric-bubble');bubble.style.width=bubble.style.height=(48*comparableBubbleSize(metric.value,max))+'px';wrap.append(bubble);return wrap;}
     if(metric.value>=1&&metric.value<=60&&Number.isInteger(metric.value)){wrap.classList.toggle('metric-dots-small',metric.value>12);wrap.style.gridTemplateColumns=`repeat(${Math.min(metric.value,metric.value>12?8:4)}, 1fr)`;for(let i=0;i<metric.value;i++)wrap.append(el('i'));}else wrap.append(icon('impact'));return wrap;}
@@ -67,7 +77,15 @@ export function decorateInfographic(id,section,data,cfg){
         else section.querySelector('.experience-journey')?.remove();
     }
     if(id==='methods-tools')section.querySelectorAll('.sidebar-skill-title').forEach(title=>title.prepend(icon(kindFor(title.textContent))));
-    if(id==='iniciatives')section.querySelectorAll('.iniciatives-card').forEach(card=>{const title=card.querySelector('.iniciatives-role');if(title){const visual=el('span','initiative-symbol');visual.append(icon(kindFor(title.textContent)));card.prepend(visual);}});
+    if(id==='iniciatives')section.querySelectorAll('.iniciatives-card').forEach(card=>{
+        const title=card.querySelector('.iniciatives-role');if(!title)return;
+        const visual=el('span','initiative-symbol');visual.append(icon(kindFor(title.textContent)));card.prepend(visual);
+        const parsed=parseInitiativeMetric(title.textContent);if(!parsed)return;
+        title.textContent=parsed.name;
+        const count=el('span','info-initiative-metric');
+        count.append(el('b','info-initiative-count',parsed.metric.display),el('span','info-initiative-unit',parsed.metric.unit));
+        card.append(count);
+    });
     if(id==='languages')section.querySelectorAll('.lang-pill').forEach(pill=>{const badge=pill.querySelector('.lang-level-badge'),level=cefrLevel(badge?.textContent);if(!level)return;const scale=el('span','info-cefr');scale.title='CEFR '+badge.textContent;scale.setAttribute('aria-hidden','true');for(let i=1;i<=6;i++)scale.append(el('i',i<=level?'filled':''));pill.append(scale);});
 }
 if(typeof window!=='undefined')window.CVInfographic={enabled:infographicEnabled,decorate:decorateInfographic};
