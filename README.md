@@ -71,6 +71,6 @@ Las correcciones ATS de puesto, empresa y ubicación acompañan al mismo registr
 ### Ajuste del documento en móvil
 La barra abierta ocupa el margen disponible sin tapar la hoja; al cerrarla se aprovecha el espacio adicional solo si el botón no cubre contenido. La cabecera infográfica mide sus bloques reales y ajusta la altura de la fila antes de repartir el resto del A4. El aviso distingue contenido recortado de un simple excedente de padding y se recalcula al cargar fuentes o regresar a la app.
 
-La franja editorial de impacto reúne el gráfico, cifra y texto en una columna visual compacta. El límite de elementos de Educación siempre muestra el número real de titulaciones adicionales en el CV, sin eliminarlas del perfil ni del ATS.
+El impacto editorial reúne cada cifra y un gráfico pequeño en una medalla de evidencia junto a su explicación, en tres módulos abiertos sin grandes fondos. Los iconos de competencias distinguen la sección de sus categorías. El límite de elementos de Educación siempre muestra el número real de titulaciones adicionales en el CV, sin eliminarlas del perfil ni del ATS.
 
 La columna editorial de competencias, iniciativas e idiomas utiliza categorías sin tarjetas repetidas, etiquetas legibles y escalas alineadas. El ajuste mide la altura real de la columna y aumenta de forma acotada la tipografía y los espacios de lectura cuando hay hueco, sin añadir contenido, modificar datos ni afectar a ATS.

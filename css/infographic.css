@@ -101,21 +101,33 @@
 #cv-page[data-visual-style="infographic"] .info-cefr-na{font-size:9px;color:var(--text-muted);font-weight:600;justify-content:center!important;}
 
 
-/* Compact KPI strip. The pictogram occupies a narrow leading column and
-   the value, label and explanation share the remaining space. No distant
-   corner icon or reserved empty description rows. */
-#cv-page[data-visual-style="infographic"][data-layout="header"] .area-top .highlights-grid{gap:0;background:#edf4f7;border:1px solid #d5e4eb;border-radius:7px;overflow:hidden;}
-#cv-page[data-visual-style="infographic"][data-layout="header"] .area-top .info-metric-card{display:grid;grid-template-columns:39px minmax(0,1fr);grid-template-rows:auto auto;align-content:start;align-items:center;min-height:0;padding:7px 8px;background:transparent;border:0;border-right:1px solid #cedee6;border-radius:0;gap:2px 6px;}
-#cv-page[data-visual-style="infographic"][data-layout="header"] .area-top .info-metric-card:last-child{border-right:0;}
-#cv-page[data-visual-style="infographic"][data-layout="header"] .area-top .metric-head{display:contents;}
-#cv-page[data-visual-style="infographic"][data-layout="header"] .area-top .metric-copy{grid-column:2;grid-row:1;display:flex;align-items:baseline;flex-wrap:wrap;gap:1px 5px;}
-#cv-page[data-visual-style="infographic"][data-layout="header"] .area-top .metric-value{font-size:23px;line-height:1;}
-#cv-page[data-visual-style="infographic"][data-layout="header"] .area-top .metric-unit{font-size:9px;font-weight:780;line-height:1.12;}
-#cv-page[data-visual-style="infographic"][data-layout="header"] .area-top .metric-secondary{font-size:8px;line-height:1.15;margin:0;}
-#cv-page[data-visual-style="infographic"][data-layout="header"] .area-top :is(.metric-ring,.metric-dots){grid-column:1;grid-row:1/3;align-self:center;justify-self:center;}
-#cv-page[data-visual-style="infographic"][data-layout="header"] .area-top .metric-ring{width:36px;height:36px;}
-#cv-page[data-visual-style="infographic"][data-layout="header"] .area-top .metric-dots{width:60px;height:48px;transform:scale(.62);transform-origin:center; margin:-9px -11px;}
-#cv-page[data-visual-style="infographic"][data-layout="header"] .area-top .info-metric-card .card-text{grid-column:2;grid-row:2;font-size:9.1px;line-height:1.25;margin:0;}
+/* Editorial impact tiles: the numeric evidence sits in a small coloured
+   medallion. The explanatory column is independent, with no large empty card
+   or detached chart. All tiles follow the same hierarchy. */
+#cv-page[data-visual-style="infographic"][data-layout="header"] .area-top .highlights-grid {
+    gap:10px;background:transparent;border:0;border-radius:0;overflow:visible;
+}
+#cv-page[data-visual-style="infographic"][data-layout="header"] .area-top .metric-editorial {
+    display:grid;grid-template-columns:74px minmax(0,1fr);grid-template-rows:minmax(0,1fr);align-content:stretch;align-items:stretch;
+    min-height:52px;padding:0 10px 0 0;background:transparent;border:0;border-right:1px solid #d5e0e7;border-radius:0;gap:8px;
+}
+#cv-page[data-visual-style="infographic"][data-layout="header"] .area-top .metric-editorial:last-child {border-right:0;padding-right:0;}
+#cv-page[data-visual-style="infographic"][data-layout="header"] .area-top .metric-stat {
+    display:flex;flex-direction:column;justify-content:center;align-items:center;gap:4px;
+    background:#e9f2f5;border-radius:5px;border-left:3px solid var(--accent);padding:5px 3px;
+}
+#cv-page[data-visual-style="infographic"][data-layout="header"] .area-top .metric-stat .metric-value {
+    font-size:23px;line-height:1;color:var(--primary);letter-spacing:-.8px;max-width:100%;overflow-wrap:anywhere;
+}
+#cv-page[data-visual-style="infographic"][data-layout="header"] .area-top .metric-detail {display:flex;flex-direction:column;justify-content:center;gap:3px;min-width:0;}
+#cv-page[data-visual-style="infographic"][data-layout="header"] .area-top .metric-detail-title {display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 4px;}
+#cv-page[data-visual-style="infographic"][data-layout="header"] .area-top .metric-detail .metric-unit {font-size:10px;font-weight:800;line-height:1.13;}
+#cv-page[data-visual-style="infographic"][data-layout="header"] .area-top .metric-detail .metric-secondary {font-size:8px;line-height:1.15;margin:0;}
+#cv-page[data-visual-style="infographic"][data-layout="header"] .area-top .metric-detail .card-text {font-size:9.1px;line-height:1.3;margin:0;}
+#cv-page[data-visual-style="infographic"] .metric-mini-progress {width:47px;height:5px;border-radius:2px;background:#d0dfe5;overflow:hidden;}
+#cv-page[data-visual-style="infographic"] .metric-mini-progress i {display:block;height:100%;background:var(--accent);border-radius:2px;}
+#cv-page[data-visual-style="infographic"] .metric-mini-count {min-height:8px;display:grid;align-content:center;justify-content:center;}
+#cv-page[data-visual-style="infographic"] .metric-mini-count i {width:var(--mini-unit-size,6px);height:var(--mini-unit-size,6px);border-radius:50%;background:var(--accent);}
 #cv-page[data-visual-style="infographic"] .info-cefr-native i.filled{background:var(--primary);}
 /* Give the experience and credentials the space released by the compact KPI strip. */
 #cv-page[data-visual-style="infographic"][data-layout="header"] .exp-item.info-recent:not(.is-minimized){padding:10px 11px 11px 12px;}
