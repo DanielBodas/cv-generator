@@ -1,4 +1,4 @@
-import {buildATS,atsOrder} from './ats-model.js';
+import {buildATS,atsOrder,experienceDetailMode,suggestATSDescription} from './ats-model.js';
 
 const isActive=()=>window.CVConfig?.layout?.atsMode===true;
 const page=()=>document.getElementById('cv-page');
@@ -48,7 +48,7 @@ async function render(){
     const tags={name:'h1',headline:'p',contact:'p',section:'h2',entry:'h3',paragraph:'p','section-detail':'p',keywords:'p'};
     let section=document.createElement('header'),entry=null,sectionId='';
     section.className='ats-header';content.append(section);
-    for(const record of buildATS(window.CVSectionsData)){
+    for(const record of buildATS(window.CVSectionsData,{experienceDetail:experienceDetailMode(window.CVConfig?.layout?.atsExperienceDetail)})){
         if(record.kind==='section'){
             section=document.createElement('section');section.className='ats-section';
             content.append(section);entry=null;sectionId=record.sectionId||'';
@@ -92,4 +92,4 @@ async function render(){
     requestAnimationFrame(()=>window.adjustCVScale?.());
 }
 function contentIds(){return [...atsOrder,...Object.keys(window.CVSectionsData||{}).filter(id=>!atsOrder.includes(id))].filter(id=>Object.hasOwn(window.CVSectionsData||{},id));}
-window.CVATS={isActive,render,fit,contentIds,info:()=>fitted};
+window.CVATS={isActive,render,fit,contentIds,suggestDescription:suggestATSDescription,experienceDetail:()=>experienceDetailMode(window.CVConfig?.layout?.atsExperienceDetail),info:()=>fitted};

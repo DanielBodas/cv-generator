@@ -65,3 +65,20 @@ test('normalizes ligatures, invisible controls, web addresses, dates and languag
     assert.doesNotMatch(out,/Skills:/);
     assert.equal(cleanATSText('café, C++, C#; 40+'),'café, C++, C#; 40+');
 });
+test('experience descriptions have independent brief, complete and title-only modes',()=>{
+    const experience={role:'Product Owner',company:'Example Co',dates:'Apr 2024 - Present',description:'Led digital product delivery. Coordinated 40 engineers. Full description stays available.',tags:'Product ownership; Agile',atsDescription:'Led product delivery with 40 engineers.'};
+    const data={experience:{experience:[experience,{role:'Other role',description:'Other detail. Longer explanation.',atsOmitDescription:true}]}};
+    const before=structuredClone(data);
+    assert.match(atsText(data),/Led product delivery with 40 engineers\./);
+    assert.doesNotMatch(atsText(data),/Full description|Other detail|Ats Description|Ats Omit Description/);
+    const complete=atsText(data,{experienceDetail:'full'});
+    assert.match(complete,/Full description stays available/);
+    assert.doesNotMatch(complete,/Led product delivery with 40 engineers|Other detail/);
+    const none=atsText(data,{experienceDetail:'none'});
+    for(const word of ['Product Owner','Example Co','Apr 2024 - Present','Product ownership','Other role'])assert.ok(none.includes(word),word);
+    assert.doesNotMatch(none,/Led digital|Led product delivery|Other detail/);
+    assert.deepEqual(data,before);
+    delete experience.atsDescription;
+    assert.match(atsText(data),/Led digital product delivery\. Coordinated 40 engineers\./);
+    assert.doesNotMatch(atsText(data),/Full description stays/);
+});

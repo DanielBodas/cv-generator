@@ -84,7 +84,7 @@
     function ready() {const label=document.getElementById('cv-dev-label');if(label)label.hidden=environment!=='preview';document.body.classList.remove('cv-locked');document.getElementById('cv-access-layer')?.setAttribute('aria-hidden','true');setTimeout(checkFit,100);}
     function checkFit() {
         const button=document.getElementById('cv-overflow');if(!button)return;
-        if(!window.CVDocuments?.isLetter()&&window.CVATS?.isActive()){button.hidden=!window.CVATS.info()?.small;return false;}
+        if(!window.CVDocuments?.isLetter()&&window.CVATS?.isActive()){button.hidden=true;return false;}
         const overflow=window.CVDocuments?.isLetter()?window.CVDocuments.overflow():[...document.querySelectorAll('#cv-page .area-container')].some(el=>el.scrollHeight>el.clientHeight+3||el.scrollWidth>el.clientWidth+3) || [...document.querySelectorAll('#cv-page .cv-section')].some(el=>getComputedStyle(el).position!=='absolute' && window.cvSectionContentHeight?.(el)>el.clientHeight+2);
         button.hidden=!overflow;return overflow;
     }

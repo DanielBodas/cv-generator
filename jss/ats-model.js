@@ -1,5 +1,6 @@
 /* Canonical, sequential ATS content. The visual fitting configuration never
-   limits this view: every stored professional entry is represented as text. */
+   limits this view: every stored professional entry is represented as text.
+   The ATS-specific experience option is deliberately independent. */
 // Strip invisible PDF/parser artifacts without altering the stored draft.
 export const cleanATSText=value=>String(value??'').normalize('NFC')
     .replace(/[\uFB00-\uFB06]/g,c=>c.normalize('NFKC'))
@@ -33,7 +34,30 @@ const skillKey=value=>text(value).toLocaleLowerCase('en').replace(/\s+/g,' ');
 export const atsOrder=['profile','header','about','experience','education','methods-tools','executive-highlights','iniciatives','languages','references'];
 export const atsNames={profile:'Professional Profile',header:'Contact Information',about:'Professional Summary',experience:'Professional Experience',education:'Education and Training','methods-tools':'Skills','executive-highlights':'Key Achievements',iniciatives:'Initiatives and Awards',languages:'Languages',references:'References'};
 
-export function buildATS(data={}){
+// The brief option uses a verbatim extract, never invented responsibilities.
+export const atsExperienceModes=['brief','full','none'];
+export const experienceDetailMode=value=>atsExperienceModes.includes(value)?value:'brief';
+export function suggestATSDescription(value){
+    const original=text(value).replace(/\s+/g,' ');if(!original)return '';
+    const sentences=typeof Intl.Segmenter==='function'
+        ?[...new Intl.Segmenter('en',{granularity:'sentence'}).segment(original)].map(s=>s.segment.trim()).filter(Boolean)
+        :original.split(/(?<=[.!?])\s+(?=[A-ZÀ-Ü])/);
+    let first=sentences[0]||original;
+    // Prefer a complete sentence; if it is very long, a self-contained
+    // opening clause delimited by a semicolon is a safe extract.
+    if(first.length>230){const clause=first.split(';')[0].trim();if(clause.length>=50&&clause.length<=230)first=clause+'.';}
+    const evidence=sentences.slice(1).find(s=>/\b\d+(?:[.,]\d+)?%?\s*\+?\s*(?:engineers|people|users|clients|teams|programs|projects|hours|months|days|years|%|clientes|personas|equipos|proyectos)\b/i.test(s));
+    if(evidence&&first.length+evidence.length+1<=230)return first+' '+evidence;
+    return first;
+}
+export function atsRoleDescription(item,mode='brief'){
+    if(item?.atsOmitDescription===true||experienceDetailMode(mode)==='none')return '';
+    if(experienceDetailMode(mode)==='full')return text(item?.description);
+    return text(item?.atsDescription)||suggestATSDescription(item?.description);
+}
+
+export function buildATS(data={},options={}){
+    const detailMode=experienceDetailMode(options.experienceDetail);
     const records=[];
     const add=(kind,value,parts)=>{const t=text(value);if(t)records.push({kind,text:t,...(parts?.length?{parts}: {})});};
     // Keep literal reading order and separators, while exposing semantic runs
@@ -81,9 +105,9 @@ export function buildATS(data={}){
         rows(data.experience?.experience).forEach(item=>itemRecord(()=>{
             if(typeof item!=='object'||!item){add('paragraph',item);return;}
             styled('entry',[[item.role,'title'],[item.company,'organization'],[normalizeDates(item.dates),'date']]);
-            add('paragraph',item.description);
+            add('paragraph',atsRoleDescription(item,detailMode));
             roleSkills.push(...skillValues(item.tags));
-            extras(item,['role','company','dates','description','tags']).forEach(v=>add('paragraph',v));
+            extras(item,['role','company','dates','description','tags','atsDescription','atsOmitDescription']).forEach(v=>add('paragraph',v));
         }));
         sectionExtras(data.experience,['experience']);
     });
@@ -141,4 +165,4 @@ export function buildATS(data={}){
     }
     return records;
 }
-export function atsText(data){return buildATS(data).map(row=>row.text).join('\n');}
+export function atsText(data,options){return buildATS(data,options).map(row=>row.text).join('\n');}
