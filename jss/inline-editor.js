@@ -432,7 +432,7 @@ window.setStructureZone = function(zone){
 function openStructureModal(fromDesign=false) {
     window.CVDocuments?.showCV();
     if(window.CVATS?.isActive()){
-        const order=['Perfil y contacto','Resumen profesional','Experiencia','Formación','Competencias','Logros destacados','Iniciativas y premios','Idiomas','Referencias'];
+        const order=['Perfil y contacto','Resumen profesional','Experiencia','Formación','Competencias','Logros destacados','Iniciativas y premios','Idiomas'];
         showModal(`<div class="modal-header"><h2>Estructura ATS</h2><button class="btn-close" onclick="closeModal()">×</button></div>
         <div class="modal-body"><p class="cv-control-hint">Orden de lectura de una sola columna. Los pesos, las zonas y las secciones ocultas solo afectan al diseño visual.</p>
         <div class="cv-ats-order">${order.map((label,i)=>`<div><span>${i+1}</span>${label}</div>`).join('')}</div>
@@ -620,6 +620,7 @@ function generatePremiumFormFields(obj,parent,pathKeys,sectionId,openPath=null,f
     const atsRole=sectionId==='experience'&&pathKeys[0]==='experience'&&pathKeys.length===2;
     for(const [key,val] of Object.entries(obj)){
         if(atsRole&&['atsDescription','atsOmitDescription'].includes(key))continue;
+        if(sectionId==='languages'&&window.CVATS?.isActive()&&window.CVATS.isLanguageDecoration(key))continue;
         if(fromATSDesign&&sectionId==='experience'&&pathKeys.length===0&&key!=='experience')continue;
         const path=[...pathKeys,key],labelText=fieldLabel(key);
         const group=document.createElement('div');group.className='form-group-dynamic';

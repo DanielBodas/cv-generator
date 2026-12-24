@@ -30,9 +30,19 @@ const canonicalUrl=value=>{
 const normalizeDates=value=>text(value).replace(/\s*-\s*(?=(?:[A-Za-z]{3,9}\s+\d{4}|Present\b|Current\b|\d{4}\b))/gi,' - ');
 const skillValues=value=>Array.isArray(value)?value.flatMap(skillValues):text(value).split(/[,;]\s*/).map(v=>v.trim()).filter(Boolean);
 const skillKey=value=>text(value).toLocaleLowerCase('en').replace(/\s+/g,' ');
+// Language flags are presentation metadata, not language proficiency. Strip
+// regional indicator flags, flag glyphs and subdivision tag sequences from
+// names/levels as well as avoiding visual metadata fields entirely.
+const languageText=value=>text(value)
+    .replace(/[\p{Regional_Indicator}\u{1F3F3}\u{1F3F4}\uFE0E\uFE0F\u{E0020}-\u{E007F}]/gu,'')
+    .replace(/\s+/g,' ').trim();
+export const isLanguageDecoration=key=>/flag|emoji|icon|image|badge|color|photo/i.test(key);
+const languageExtras=(obj,known)=>Object.entries(obj||{}).filter(([key,v])=>!known.includes(key)&&!isLanguageDecoration(key)&&languageText(v)).map(([key,v])=>fieldLabel(key)+': '+languageText(v));
 
-export const atsOrder=['profile','header','about','experience','education','methods-tools','executive-highlights','iniciatives','languages','references'];
-export const atsNames={profile:'Professional Profile',header:'Contact Information',about:'Professional Summary',experience:'Professional Experience',education:'Education and Training','methods-tools':'Skills','executive-highlights':'Key Achievements',iniciatives:'Initiatives and Awards',languages:'Languages',references:'References'};
+export const atsOrder=['profile','header','about','experience','education','methods-tools','executive-highlights','iniciatives','languages'];
+export const atsExcludedSections=new Set(['references']);
+export function atsContentIds(data={}){return [...new Set([...atsOrder,...Object.keys(data)])].filter(id=>Object.hasOwn(data,id)&&!atsExcludedSections.has(id));}
+export const atsNames={profile:'Professional Profile',header:'Contact Information',about:'Professional Summary',experience:'Professional Experience',education:'Education and Training','methods-tools':'Skills','executive-highlights':'Key Achievements',iniciatives:'Initiatives and Awards' ,languages:'Languages'};
 
 // The brief option uses a verbatim extract, never invented responsibilities.
 export const atsExperienceModes=['brief','full','none'];
@@ -151,16 +161,14 @@ export function buildATS(data={},options={}){
         sectionExtras(data.iniciatives,['initiatives']);
     });
     section('languages',()=>{
-        const languages=rows(data.languages?.languages).map(item=>typeof item==='object'&&item?join([item.name,text(item.code)||text(item.pct===undefined?'':item.pct+'%'),...extras(item,['name','code','pct'])],' - '):text(item));
+        const languages=rows(data.languages?.languages).map(item=>typeof item==='object'&&item
+            ?join([languageText(item.name),languageText(item.code)||languageText(item.level)||languageText(item.pct===undefined?'':item.pct+'%'),...languageExtras(item,['name','code','level','pct'])],' - ')
+            :languageText(item));
         add('paragraph',languages.filter(Boolean).join('; '));
-        extras(data.languages,['languages']).forEach(v=>add('paragraph',v));
-    });
-    section('references',()=>{
-        add('paragraph',data.references?.text);
-        extras(data.references,['text']).forEach(v=>add('paragraph',v));
+        languageExtras(data.languages,['languages']).forEach(v=>add('paragraph',v));
     });
     // Future section keys are never silently dropped from the export.
-    for(const [id,value] of Object.entries(data))if(!atsOrder.includes(id)){
+    for(const [id,value] of Object.entries(data))if(!atsOrder.includes(id)&&!atsExcludedSections.has(id)){
         const content=text(value);if(content){add('section',fieldLabel(id));add('paragraph',content);}
     }
     return records;

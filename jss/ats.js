@@ -1,4 +1,4 @@
-import {buildATS,atsOrder,experienceDetailMode,suggestATSDescription} from './ats-model.js';
+import {buildATS,atsContentIds,isLanguageDecoration,experienceDetailMode,suggestATSDescription} from './ats-model.js';
 
 const isActive=()=>window.CVConfig?.layout?.atsMode===true;
 const page=()=>document.getElementById('cv-page');
@@ -91,5 +91,5 @@ async function render(){
     fit();
     requestAnimationFrame(()=>window.adjustCVScale?.());
 }
-function contentIds(){return [...atsOrder,...Object.keys(window.CVSectionsData||{}).filter(id=>!atsOrder.includes(id))].filter(id=>Object.hasOwn(window.CVSectionsData||{},id));}
-window.CVATS={isActive,render,fit,contentIds,suggestDescription:suggestATSDescription,experienceDetail:()=>experienceDetailMode(window.CVConfig?.layout?.atsExperienceDetail),info:()=>fitted};
+function contentIds(){return atsContentIds(window.CVSectionsData||{});}
+window.CVATS={isActive,render,fit,contentIds,isLanguageDecoration,suggestDescription:suggestATSDescription,experienceDetail:()=>experienceDetailMode(window.CVConfig?.layout?.atsExperienceDetail),info:()=>fitted};

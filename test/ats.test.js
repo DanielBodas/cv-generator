@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {buildATS,atsText,cleanATSText} from '../jss/ats-model.js';
+import {buildATS,atsText,cleanATSText,atsContentIds} from '../jss/ats-model.js';
 const sectionsData={
  profile:{name:'Example Person',roles:['Digital Lead','Product Owner'],email:'person@example.test',phone:'+00 12345',location:'Example City',linkedin:'linkedin.example/person',github:'github.example/person',photo:'private-photo.svg',website:'example.test'},
  header:{name:'Example Person',headline:'Technical Lead',email:'person@example.test',phone:'+00 12345',location:'Example City'},
@@ -20,8 +20,9 @@ test('ATS preserves every entry in reading order, independent of visual caps',()
     assert.equal(records[0].text,'Example Person');
     assert.equal(full.match(/person@example.test/g).length,1);
     assert.ok(!full.includes('private-photo.svg'));
+    assert.ok(!full.includes('References marker'));
     for(let i=0;i<6;i++)for(const marker of ['Role '+i,'Company '+i,'Period '+i,'Detail '+i,'Skill '+i,'Another '+i,'Extra '+i])assert.ok(full.includes(marker),marker);
-    for(const marker of ['Digital Lead','Product Owner','Technical Lead','Summary marker','Degree marker','Last degree','Study marker','Tool marker','Second tool','Impact marker','Impact detail','Initiative marker','Organization marker','Spanish - Native','English - C1','French - A1','References marker','linkedin.example/person','github.example/person','example.test'])assert.ok(full.includes(marker),marker);
+    for(const marker of ['Digital Lead','Product Owner','Technical Lead','Summary marker','Degree marker','Last degree','Study marker','Tool marker','Second tool','Impact marker','Impact detail','Initiative marker','Organization marker','Spanish - Native','English - C1','French - A1','linkedin.example/person','github.example/person','example.test'])assert.ok(full.includes(marker),marker);
     assert.ok(full.indexOf('Professional Experience')<full.indexOf('Education and Training'));
     assert.ok(full.indexOf('Role 0')<full.indexOf('Role 5'));
 });
@@ -81,4 +82,18 @@ test('experience descriptions have independent brief, complete and title-only mo
     delete experience.atsDescription;
     assert.match(atsText(data),/Led digital product delivery\. Coordinated 40 engineers\./);
     assert.doesNotMatch(atsText(data),/Full description stays/);
+});
+
+test('ATS drops decorative language flags and references without changing visual data',()=>{
+    const source={languages:{flagTheme:'flags.svg',languages:[
+        {name:'🇪🇸 Spanish',code:'Native',flag:'🇪🇸',flagUrl:'es.svg',pct:100},
+        {name:'English 🇬🇧',code:'C1',countryFlag:'🇬🇧',pct:90},
+        {name:'🇫🇷 French',level:'A1',emoji:'🇫🇷',pct:10,certificate:'DELF'}
+    ]},references:{text:'References available upon request'},future:{achievement:'Independent future field'}};
+    const original=structuredClone(source),out=atsText(source);
+    assert.match(out,/Spanish - Native; English - C1; French - A1 - Certificate: DELF/);
+    assert.doesNotMatch(out,/\p{Regional_Indicator}|flag|emoji|\.svg|References|upon request/iu);
+    assert.deepEqual(atsContentIds(source),['languages','future']);
+    assert.ok(out.includes('Independent future field'));
+    assert.deepEqual(source,original);
 });
