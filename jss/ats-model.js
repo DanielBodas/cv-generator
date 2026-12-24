@@ -32,6 +32,36 @@ const normalizeDates=value=>text(value).replace(/\s*-\s*(?=(?:[A-Za-z]{3,9}\s+\d
 // specialization for the employer. Keep title, employer, dates and context
 // distinct. Month/year is deterministic and never invents an unknown month.
 export function atsJobKey(item){return JSON.stringify([String(item?.role||''),String(item?.company||''),String(item?.dates||'')]);}
+// Source identifiers are editable. Move a curated ATS override together with
+// the exact source edit, without writing new metadata into the visual CV.
+export function editATSJobIdentity(layout,item,field,value,roles=[]){
+    if(!['role','company','dates'].includes(field))return false;
+    const before=atsJobKey(item),after=atsJobKey({...item,[field]:value});
+    const overrides=Array.isArray(layout?.atsJobFields)?layout.atsJobFields:[];
+    if(before!==after){
+        // Never overwrite another job's customization or ambiguously attach it.
+        const hasOld=overrides.some(x=>x?.key===before),hasNew=overrides.some(x=>x?.key===after);
+        if((hasOld||hasNew)&&roles.some(role=>role!==item&&atsJobKey(role)===after))return false;
+        if(hasOld&&hasNew)return false;
+        if(hasOld){
+            // Preserve a previous key if another identical source entry still
+            // uses it; in all other cases migrate rather than duplicate.
+            const shared=roles.some(role=>role!==item&&atsJobKey(role)===before);
+            layout.atsJobFields=overrides.flatMap(x=>x?.key===before
+                ?(shared?[x,{...x,key:after}]:[{...x,key:after}]):[x]);
+        }
+    }
+    item[field]=value;
+    return true;
+}
+export function setATSJobOverride(layout,item,field,value){
+    if(!['title','employer','location','context'].includes(field))return false;
+    const key=atsJobKey(item),list=Array.isArray(layout.atsJobFields)?layout.atsJobFields:[];
+    const previous=list.find(x=>x?.key===key)||{key};
+    layout.atsJobFields=[...list.filter(x=>x?.key!==key),{...previous,[field]:String(value??'').trim()}];
+    return true;
+}
+
 const monthNames=['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'];
 function monthYear(value){
     const v=text(value).trim();if(/^(present|current|now|presente|actualidad|actual)$/i.test(v))return 'Present';

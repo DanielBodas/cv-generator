@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {buildATS,atsText,cleanATSText,atsContentIds,atsJobKey,atsJobFields,normalizeATSJobDates} from '../jss/ats-model.js';
+import {buildATS,atsText,cleanATSText,atsContentIds,atsJobKey,atsJobFields,normalizeATSJobDates,editATSJobIdentity,setATSJobOverride} from '../jss/ats-model.js';
 const sectionsData={
  profile:{name:'Example Person',roles:['Digital Lead','Product Owner'],email:'person@example.test',phone:'+00 12345',location:'Example City',linkedin:'linkedin.example/person',github:'github.example/person',photo:'private-photo.svg',website:'example.test'},
  header:{name:'Example Person',headline:'Technical Lead',email:'person@example.test',phone:'+00 12345',location:'Example City'},
@@ -154,4 +154,28 @@ test('parser-safe roles isolate employer and dates, preserving specialization as
     assert.equal(normalizeATSJobDates('Sept 2017 – Dec 2020'),'09/2017 - 12/2020');
     assert.equal(normalizeATSJobDates('2024 – Present'),'2024 - Present');
     assert.equal(normalizeATSJobDates('2024-04 – 2025-03'),'04/2024 - 03/2025');
+});
+
+test('curated ATS employment fields survive title, employer and date edits, reload and export',()=>{
+    const item={role:'Product Owner – Digital Twin',company:'Example DS',dates:'Apr 2024 – Present'};
+    const other={role:'Other role',company:'Other Co',dates:'Jan 2022 – Apr 2024'};
+    const draft={masterConfig:{layout:{atsJobFields:[{key:atsJobKey(item),title:'Technical Product Owner',employer:'Example Defence and Space',location:'Example City, Spain'}]}},
+        sectionsData:{experience:{experience:[item,other]}}};
+    const layout=draft.masterConfig.layout,roles=draft.sectionsData.experience.experience;
+    assert.equal(editATSJobIdentity(layout,item,'dates','Mar 2024 – Present',roles),true);
+    assert.equal(editATSJobIdentity(layout,item,'role','Product Owner – Aircraft Mock-Up',roles),true);
+    assert.equal(editATSJobIdentity(layout,item,'company','Example DS Ltd',roles),true);
+    assert.equal(setATSJobOverride(layout,item,'context','Aircraft digital twin'),true);
+    assert.equal(layout.atsJobFields.length,1);
+    const reloaded=JSON.parse(JSON.stringify(draft)),job=atsJobFields(reloaded.sectionsData.experience.experience[0],reloaded.masterConfig.layout.atsJobFields);
+    assert.deepEqual(job,{title:'Technical Product Owner',employer:'Example Defence and Space',location:'Example City, Spain',dates:'03/2024 - Present',context:'Aircraft digital twin'});
+    const exported=atsText(reloaded.sectionsData,{scope:'essential',jobs:reloaded.masterConfig.layout.atsJobFields});
+    assert.match(exported,/Technical Product Owner\nExample Defence and Space\nExample City, Spain\n03\/2024 - Present\nFocus: Aircraft digital twin/);
+    assert.equal(reloaded.sectionsData.experience.experience[0].role,'Product Owner – Aircraft Mock-Up');
+});
+test('editing one role cannot steal a different role ATS override',()=>{
+    const first={role:'Lead',company:'Demo',dates:'2024'},second={role:'Lead',company:'Demo',dates:'2025'};
+    const layout={atsJobFields:[{key:atsJobKey(first),location:'City A'},{key:atsJobKey(second),location:'City B'}]};
+    assert.equal(editATSJobIdentity(layout,first,'dates','2025',[first,second]),false);
+    assert.equal(first.dates,'2024');assert.equal(atsJobFields(second,layout.atsJobFields).location,'City B');
 });

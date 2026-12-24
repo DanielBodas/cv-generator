@@ -685,7 +685,24 @@ function generatePremiumFormFields(obj,parent,pathKeys,sectionId,openPath=null,f
             else input.type=typeof val==='number'?'number':typeof val==='boolean'?'checkbox':key==='email'?'email':key==='phone'?'tel':'text';
             if(typeof val==='boolean')input.checked=val;else input.value=val;
             input.className='dynamic-input';
-            input.onchange=()=>{const value=typeof val==='number'?Number(input.value):typeof val==='boolean'?input.checked:input.value;if(typeof value==='number'&&!Number.isFinite(value))return;updateNestedValue(window.CVSectionsData[sectionId],path,value);const card=input.closest('.array-item');if(card){const head=card.querySelector(':scope > .array-item-header .array-item-title');if(head)head.textContent=extractItemHeaderTitle(obj,head.textContent);if(atsRole&&key==='description')card.querySelector('.cv-ats-role-editor')?.dispatchEvent(new Event('cv-ats-source-changed'));}save();};
+            input.onchange=()=>{
+                const value=typeof val==='number'?Number(input.value):typeof val==='boolean'?input.checked:input.value;
+                if(typeof value==='number'&&!Number.isFinite(value))return;
+                const identity=atsRole&&['role','company','dates'].includes(key);
+                if(identity&&window.CVATS?.editJobIdentity){
+                    if(!window.CVATS.editJobIdentity(obj,key,value)){
+                        input.setCustomValidity('Otro puesto usa esos mismos datos ATS. Modifica el puesto o periodo antes de volver a intentarlo.');
+                        input.reportValidity();input.value=obj[key];input.setCustomValidity('');return;
+                    }
+                }else updateNestedValue(window.CVSectionsData[sectionId],path,value);
+                const card=input.closest('.array-item');
+                if(card){
+                    const head=card.querySelector(':scope > .array-item-header .array-item-title');
+                    if(head)head.textContent=extractItemHeaderTitle(obj,head.textContent);
+                    if(atsRole&&(identity||key==='description'))card.querySelector('.cv-ats-role-editor')?.dispatchEvent(new Event('cv-ats-source-changed'));
+                }
+                save();
+            };
             group.append(label,input);parent.append(group);
         }else if(Array.isArray(val)){
             const label=document.createElement('div');label.className='cv-editor-section-label';label.textContent=labelText;
@@ -728,15 +745,25 @@ function generatePremiumFormFields(obj,parent,pathKeys,sectionId,openPath=null,f
 }
 function atsRoleEditor(item,index,save){
     const root=document.createElement('div');root.className='cv-ats-role-editor';
-    const job=window.CVATS.jobFields(item),key=window.CVATS.jobKey(item),fields=document.createElement('div');fields.className='cv-ats-job-fields';
-    const current=(window.CVATS.settings().jobs||[]).find(x=>x.key===key)||{};
+    const fields=document.createElement('div');fields.className='cv-ats-job-fields';
+    const jobInputs={};
     for(const [fieldName,labelText] of [['title','Puesto ATS'],['employer','Empresa ATS'],['location','Ubicación (opcional)'],['context','Especialización / contexto']]){
         const wrap=document.createElement('label');wrap.className='field-label';wrap.textContent=labelText;
-        const input=document.createElement('input');input.className='dynamic-input';input.type='text';input.maxLength=180;input.value=typeof current[fieldName]==='string'?current[fieldName]:job[fieldName]||'';
-        input.onchange=()=>{const layout=window.CVConfig.layout;const list=Array.isArray(layout.atsJobFields)?layout.atsJobFields:[];const previous=list.find(x=>x.key===key)||{key};layout.atsJobFields=[...list.filter(x=>x.key!==key),{...previous,[fieldName]:input.value.trim()}];save();};
+        const input=document.createElement('input');input.className='dynamic-input';input.type='text';input.maxLength=180;jobInputs[fieldName]=input;
+        // Look up the current identity at save time, even if the source fields
+        // were just edited while this same modal stayed open.
+        input.onchange=()=>{window.CVATS.setJobOverride(item,fieldName,input.value);save();};
         wrap.append(input);fields.append(wrap);
     }
-    const dates=document.createElement('small');dates.className='cv-control-hint';dates.textContent='Fechas ATS: '+(job.dates||'sin periodo');fields.append(dates);root.append(fields);
+    const dates=document.createElement('small');dates.className='cv-control-hint';fields.append(dates);root.append(fields);
+    const refreshIdentity=()=>{
+        const job=window.CVATS.jobFields(item),key=window.CVATS.jobKey(item);
+        const current=(window.CVATS.settings().jobs||[]).find(x=>x.key===key)||{};
+        for(const [fieldName,input] of Object.entries(jobInputs))input.value=typeof current[fieldName]==='string'?current[fieldName]:job[fieldName]||'';
+        dates.textContent='Fechas ATS: '+(job.dates||'sin periodo');
+    };
+    refreshIdentity();
+    root.addEventListener('cv-ats-source-changed',refreshIdentity);
 
     const label=document.createElement('label');label.className='field-label';label.textContent='Descripción breve ATS';
     const field=document.createElement('textarea');field.className='dynamic-input';field.rows=3;field.id='cv-ats-description-'+index;label.htmlFor=field.id;

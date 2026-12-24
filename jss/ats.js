@@ -1,4 +1,4 @@
-import {buildATS,atsContentIds,isLanguageDecoration,experienceDetailMode,suggestATSDescription,atsScopeMode,atsRecentRoleLimit,suggestATSHeadline,atsJobKey,atsJobFields} from './ats-model.js';
+import {buildATS,atsContentIds,isLanguageDecoration,experienceDetailMode,suggestATSDescription,atsScopeMode,atsRecentRoleLimit,suggestATSHeadline,atsJobKey,atsJobFields,editATSJobIdentity,setATSJobOverride} from './ats-model.js';
 
 const isActive=()=>window.CVConfig?.layout?.atsMode===true;
 const page=()=>document.getElementById('cv-page');
@@ -130,4 +130,4 @@ async function render(){
     requestAnimationFrame(()=>window.adjustCVScale?.());
 }
 function contentIds(){return atsContentIds(window.CVSectionsData||{},settings());}
-window.CVATS={isActive,render,fit,contentIds,settings,jobKey:atsJobKey,jobFields:item=>atsJobFields(item,settings().jobs),suggestHeadline:()=>suggestATSHeadline(window.CVSectionsData),recentRoleLimit:atsRecentRoleLimit,isLanguageDecoration,suggestDescription:suggestATSDescription,experienceDetail:()=>experienceDetailMode(window.CVConfig?.layout?.atsExperienceDetail),info:()=>fitted};
+window.CVATS={isActive,render,fit,contentIds,settings,jobKey:atsJobKey,jobFields:item=>atsJobFields(item,settings().jobs),editJobIdentity:(item,field,value)=>editATSJobIdentity(window.CVConfig.layout,item,field,value,window.CVSectionsData?.experience?.experience||[]),setJobOverride:(item,field,value)=>setATSJobOverride(window.CVConfig.layout,item,field,value),suggestHeadline:()=>suggestATSHeadline(window.CVSectionsData),recentRoleLimit:atsRecentRoleLimit,isLanguageDecoration,suggestDescription:suggestATSDescription,experienceDetail:()=>experienceDetailMode(window.CVConfig?.layout?.atsExperienceDetail),info:()=>fitted};
