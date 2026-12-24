@@ -114,6 +114,9 @@ async function renderAllCV() {
     const renderPromises = activeShells.map(({ cfg, el }) => populateSection(cfg, el, areaWeights));
     await Promise.all(renderPromises);
     await document.fonts.ready;
+    await Promise.race([Promise.all([...page.querySelectorAll('img')].map(img=>img.decode?.().catch(()=>{}))),new Promise(resolve=>setTimeout(resolve,400))]);
+    // Let late font/image geometry settle before measuring the paper, especially on mobile.
+    await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
     fitDocumentSections();
 
     if (document.getElementById('loading-screen')) {
@@ -321,7 +324,8 @@ function applyTheme(theme, layout) {
     if (theme.textColor) r.style.setProperty('--text', theme.textColor);
     if (theme.backgroundColor) r.style.setProperty('--main-bg', theme.backgroundColor);
     if (theme.fontFamily) r.style.setProperty('--font', theme.fontFamily);
-    if (layout && layout.sectionGap) r.style.setProperty('--section-gap', layout.sectionGap);
+    const sectionGap=layout?.visualStyle==='infographic'&&!layout.atsMode?layout.infographicSectionGap||layout.sectionGap:layout?.sectionGap;
+    if(sectionGap)r.style.setProperty('--section-gap',sectionGap);
 }
 
 function setupGrid(plan) {
@@ -409,6 +413,7 @@ function fitDocumentSections() {
     if(window.CVATS?.isActive()){window.CVATS.fit();return;}
     const config = window.CVConfig;
     if (!config) return;
+    const editorial=config.layout.visualStyle==='infographic'&&document.getElementById('cv-page')?.dataset.layout==='header';
     document.querySelectorAll('#cv-page .area-container').forEach(area => {
         area.style.rowGap = '0px';
         const sections = [...area.querySelectorAll(':scope > .cv-section')].filter(el => getComputedStyle(el).position !== 'absolute');
@@ -422,7 +427,7 @@ function fitDocumentSections() {
             const natural = Math.ceil(Math.max(el.offsetHeight, window.cvSectionContentHeight(el)));
             const weight = typeof cfg?.weight === 'number' && cfg.weight > 0 ? cfg.weight : 1;
             return {el, natural, weight, fixed: !cfg?.weight || !el.__fitContent,
-                expandable: Boolean(cfg?.weight && el.__fitContent)};
+                expandable: Boolean(cfg?.weight && el.__fitContent && !editorial)};
         });
         const style = getComputedStyle(area);
         const vertical = (parseFloat(style.paddingTop)||0) + (parseFloat(style.paddingBottom)||0);
@@ -430,7 +435,8 @@ function fitDocumentSections() {
             const css = getComputedStyle(el);
             return total + (parseFloat(css.marginTop)||0) + (parseFloat(css.marginBottom)||0);
         }, 0);
-        const available = Math.max(0, area.clientHeight - vertical - margins - 2);
+        const safety = config.layout.visualStyle==='infographic'?8:2;
+        const available = Math.max(0, area.clientHeight - vertical - margins - safety);
         const fixed = entries.filter(e => e.fixed);
         const flexible = entries.filter(e => !e.fixed);
         const budget = Math.max(0, available - fixed.reduce((sum,e) => sum+e.natural,0));

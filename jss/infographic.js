@@ -70,9 +70,21 @@ function decorateCareer(section,data,cfg){
     track.setAttribute('role','img');track.setAttribute('aria-label',timeline.ranges.map(r=>r.role+' '+r.dates).join('; '));chart.append(track);const existing=section.querySelector('.experience-journey');if(existing)existing.replaceWith(chart);else section.querySelector('.experience-list')?.before(chart);
 }
 export function decorateInfographic(id,section,data,cfg){
-    const heading=section.querySelector(':scope > h2'),headIcon={about:'profile','executive-highlights':'impact',experience:'briefcase','methods-tools':'strategy',iniciatives:'initiative',education:'education',languages:'language'}[id];if(heading&&headIcon)heading.prepend(icon(headIcon));
+    const heading=section.querySelector(':scope > h2'),headIcon={about:'profile','executive-highlights':'impact',experience:'briefcase','methods-tools':'strategy',iniciatives:'initiative',education:'education',languages:'language'}[id];if(heading&&headIcon){if(id==='methods-tools'&&section.closest('#cv-page')?.dataset.layout==='header')heading.textContent='Core Competencies';heading.prepend(icon(headIcon));}
     if(id==='executive-highlights')decorateHighlights(section,data);
     if(id==='experience'){
+        // For the editorial composition earlier history is deliberately condensed,
+        // never clipped: all titles, employers and dates remain visible.
+        if(section.closest('#cv-page')?.dataset.layout==='header'&&cfg.mode==='compact'){
+            const entries=[...section.querySelectorAll('.exp-item')];
+            const configured=Number(cfg.infographicDetailCount);
+            const count=cfg.infographicDetailCount==null||!Number.isFinite(configured)?3:Math.max(0,Math.min(99,Math.round(configured)));
+            section.classList.toggle('info-hide-role-tags',cfg.infographicShowRoleTags!==true);
+            entries.forEach((row,index)=>{
+                if(index>=count)row.classList.add('info-earlier');
+                else row.classList.add('info-recent');
+            });
+        }
         if(cfg.infographicTimeline!==false)decorateCareer(section,data,cfg);
         else section.querySelector('.experience-journey')?.remove();
     }

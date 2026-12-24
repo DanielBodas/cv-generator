@@ -283,7 +283,7 @@ function openGeneralSettingsModal(tab='layout') {
             <strong>${d.name}</strong><small>${d.description}</small></button>`;
     }).join('');
     const dimension=(id,label,value,min,max)=>`<label>${label}<input type="number" id="cv-dim-${id}" min="${min}" max="${max}" step="1" value="${value}" aria-label="${label}"><input type="range" min="${min}" max="${max}" step="1" value="${value}" id="cv-range-${id}" aria-label="${label}"></label>`;
-    const dimensions=(plan.areaNames.includes('sidebar')?dimension('width','Ancho lateral (px)',plan.width,160,320):'')+(plan.variant.id==='header'?dimension('topHeight','Altura cabecera (px)',plan.topHeight,115,230):'');
+    const dimensions=(plan.areaNames.includes('sidebar')?dimension('width','Ancho lateral (px)',plan.width,160,320):'')+(plan.variant.id==='header'?dimension('topHeight','Altura cabecera (px)',plan.topHeight,115,340):'');
     const html = `
         <div class="modal-header">
             <h2>${letterMode?'Estilo de la carta':'Diseño del CV'}</h2>
@@ -301,7 +301,7 @@ function openGeneralSettingsModal(tab='layout') {
         <div class="modal-body" data-panel-page="size" ${tab==='size'?'':'hidden'}>
             <div class="cv-editor-section-label">Tamaño de las zonas</div>
             <div class="cv-layout-dimensions">${dimensions || '<p class="cv-control-hint">Este diseño utiliza todo el ancho disponible.</p>'}
-                ${dimension('gap','Separación entre secciones',parseFloat(config.layout.sectionGap)||18,4,24)}
+                ${dimension('gap','Separación entre secciones',parseFloat(window.CVInfographic?.enabled(config.layout)?config.layout.infographicSectionGap||config.layout.sectionGap:config.layout.sectionGap)||18,4,24)}
             </div>
             <p class="cv-control-hint">Las medidas no cambian el tamaño del PDF; ajustan cómo se reparte el espacio.</p>
         </div>
@@ -380,7 +380,7 @@ function openGeneralSettingsModal(tab='layout') {
         if(!input||!range)continue;
         range.oninput=()=>{input.value=range.value;};
         const apply=source=>{
-            if(key==='gap'){const gap=Math.min(24,Math.max(4,Math.round(Number(source.value)||12)));config.layout.sectionGap=gap+'px';input.value=range.value=gap;}
+            if(key==='gap'){const gap=Math.min(24,Math.max(4,Math.round(Number(source.value)||12)));config.layout[window.CVInfographic?.enabled(config.layout)?'infographicSectionGap':'sectionGap']=gap+'px';input.value=range.value=gap;}
             else {window.CVLayouts.setDimension(config,key,source.value);const resolved=window.CVLayouts.resolveLayout(config);input.value=range.value=resolved[key];}
             saveConfig();
         };
@@ -393,7 +393,7 @@ function updateLayoutFitFeedback(){
     const label=document.getElementById('cv-layout-fit');if(!label)return;
     const page=document.getElementById('cv-page');
     const summarized=page.querySelectorAll('.is-minimized,.is-micro,.overflow-indicator').length;
-    const overflow=[...page.querySelectorAll('.cv-section')].some(el=>window.cvSectionContentHeight(el)>el.clientHeight+2);
+    const overflow=[...page.querySelectorAll('.area-container')].some(el=>el.scrollHeight>el.clientHeight+3||el.scrollWidth>el.clientWidth+3)||[...page.querySelectorAll('.cv-section')].some(el=>window.cvSectionContentHeight(el)>el.clientHeight+2);
     label.hidden=!summarized&&!overflow;
     label.textContent=overflow?'Hay secciones que necesitan más espacio. Ajusta la distribución antes de exportar.':
         summarized?('Se han resumido '+summarized+(summarized===1?' elemento':' elementos')+' para encajar. No se eliminan datos.'):'';
@@ -585,6 +585,18 @@ function sectionPresentationControls(sectionId,root) {
         const field=window.CVInfographic?.enabled(window.CVConfig.layout)?'infographicTimeline':'showJourney';
         const check=document.createElement('input');check.type='checkbox';check.checked=sec[field]!==false;check.onchange=()=>{sec[field]=check.checked;saveConfig();};
         timeline.append(check,document.createTextNode('Mostrar línea temporal'));placement.append(timeline);
+        if(window.CVInfographic?.enabled(window.CVConfig.layout)&&window.CVLayouts.resolveLayout(window.CVConfig).variant.id==='header'){
+            const detail=document.createElement('label');detail.className='cv-struct-location';
+            const title=document.createElement('span');title.textContent='Puestos con descripción (modo compacto)';
+            const count=document.createElement('input');count.type='number';count.inputMode='numeric';count.min=0;count.max=99;count.value=sec.infographicDetailCount??3;count.className='dynamic-input';
+            count.onchange=()=>{sec.infographicDetailCount=Math.max(0,Math.min(99,Math.round(Number(count.value)||0)));count.value=sec.infographicDetailCount;saveConfig();};
+            detail.append(title,count);placement.append(detail);
+            const tags=document.createElement('label');tags.className='cv-editor-check';
+            const showTags=document.createElement('input');showTags.type='checkbox';showTags.checked=sec.infographicShowRoleTags===true;
+            showTags.onchange=()=>{sec.infographicShowRoleTags=showTags.checked;saveConfig();};
+            tags.append(showTags,document.createTextNode('Mostrar etiquetas de cada puesto (modo compacto)'));placement.append(tags);
+        }
+
     }
     root.append(placement);
 }

@@ -15,12 +15,14 @@ export const designs = Object.freeze([
 ]);
 const byId=id=>designs.find(d=>d.id===id)||designs[0];
 const int=(v,lo,hi,fallback)=>Number.isFinite(Number(v))&&v!=null?Math.max(lo,Math.min(hi,Math.round(Number(v)))):fallback;
+const infographicLayout=config=>config.layout.visualStyle==='infographic'&&config.layout.atsMode!==true;
+const selectedVariant=config=>byId((infographicLayout(config)&&config.layout.infographicVariant)||config.layout.variant);
 const originalWidth=config=>int(parseInt(config.layout.columns,10),160,320,200);
 export function resolveLayout(config) {
-    const variant=byId(config.layout.variant);
-    const settings=config.layout.designs?.[variant.id]||{};
+    const variant=selectedVariant(config);
+    const settings=(infographicLayout(config)&&config.layout.infographicDesigns?.[variant.id])||config.layout.designs?.[variant.id]||{};
     const width=int(settings.width,160,320,originalWidth(config));
-    const topHeight=int(settings.topHeight,115,230,130);
+    const topHeight=int(settings.topHeight,115,340,130);
     const legacyAreas=(config.layout.gridAreas||[]).flatMap(row=>String(row).trim().split(/\s+/)).filter(z=>z==='sidebar'||z==='main'||z==='top'||/^[a-z][a-z0-9_-]{0,20}$/.test(z));
     let areaNames=variant.areas, gridAreas, columns, rows;
     if(variant.id==='original'){
@@ -49,21 +51,25 @@ export function resolveLayout(config) {
     const order=[...new Set([...(Array.isArray(settings.order)?settings.order:[]),...defaultOrder,...config.sections.map(s=>s.id)])];
     const ordered=[...config.sections].sort((a,b)=>order.indexOf(a.id)-order.indexOf(b.id));
     return {variant,settings,width,topHeight,gridAreas,columns,rows,areaNames,
-        areas:areaNames.map(id=>({id,...(zones[id]||{label:id,tone:'light'})})),
+        areas:areaNames.map(id=>({id,...(zones[id]||{label:id,tone:'light'}),...(config.layout.visualStyle==='infographic'&&variant.id==='header'?{tone:'light'}:{})})),
         sections:ordered.map(section=>({section,area:placement(section)}))};
 }
 function options(config){
-    const id=byId(config.layout.variant).id;
+    const id=selectedVariant(config).id;
+    if(infographicLayout(config)){
+        config.layout.infographicDesigns ||= {};
+        return config.layout.infographicDesigns[id] ||= JSON.parse(JSON.stringify(config.layout.designs?.[id]||{}));
+    }
     config.layout.designs ||= {};
     return config.layout.designs[id] ||= {};
 }
 export function selectDesign(config,id){
     if(!designs.some(d=>d.id===id))return false;
-    config.layout.variant=id;return true;
+    if(infographicLayout(config))config.layout.infographicVariant=id;else config.layout.variant=id;return true;
 }
 export function setDimension(config,key,value){
     if(key!=='width'&&key!=='topHeight')return;
-    options(config)[key]=key==='width'?int(value,160,320,200):int(value,115,230,130);
+    options(config)[key]=key==='width'?int(value,160,320,200):int(value,115,340,130);
 }
 export function moveSection(config,id,area){
     const plan=resolveLayout(config);
