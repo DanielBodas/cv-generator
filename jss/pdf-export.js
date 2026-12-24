@@ -30,17 +30,17 @@
         button.tabIndex=disabled?-1:0;
     }
     function select(kind){
-        if(!current)return;
-        if(kind!=='cv'&&!hasLetter()&&kind!==current.document)return;
+        if(!current||!['cv','letter','both'].includes(kind))return;
         ++generation;clearTimeout(timer);pending=null;release(30000);
         selected=kind;failed=false;preferDownload=false;
         for(const button of dialog().querySelectorAll('[data-pdf-document]')){
             button.setAttribute('aria-pressed',String(button.dataset.pdfDocument===kind));
-            button.disabled=button.dataset.pdfDocument!=='cv'&&!hasLetter();
+            // A missing letter blocks only export, never changing the choice.
+            button.disabled=false;
         }
         if(!available()){
-            status('La carta está vacía. Puedes seleccionar el CV o editar la carta primero.');
-            primary('Guardar PDF',true);return;
+            status('La carta de este perfil aún no tiene contenido. Puedes completarla o elegir solo el CV.');
+            primary('Editar carta',false);return;
         }
         status(kind==='both'?'CV y carta se guardarán juntos en un único PDF.':'');
         primary('Preparando PDF…',true,true);
@@ -87,6 +87,9 @@
             }
         });
         saveButton().onclick=async event=>{
+            if(current&&!available()){
+                event.preventDefault();dialog().close();window.CVDocuments?.showLetterPanel('letter');return;
+            }
             if(failed){event.preventDefault();select(selected);return;}
             if(!file||!current||saveButton().getAttribute('aria-disabled')==='true'){
                 event.preventDefault();return;
