@@ -39,10 +39,10 @@ const languageText=value=>text(value)
 export const isLanguageDecoration=key=>/flag|emoji|icon|image|badge|color|photo/i.test(key);
 const languageExtras=(obj,known)=>Object.entries(obj||{}).filter(([key,v])=>!known.includes(key)&&!isLanguageDecoration(key)&&languageText(v)).map(([key,v])=>fieldLabel(key)+': '+languageText(v));
 
-export const atsOrder=['profile','header','about','experience','education','methods-tools','executive-highlights','iniciatives','languages'];
+export const atsOrder=['profile','header','about','executive-highlights','experience','methods-tools','education','iniciatives','languages'];
 export const atsExcludedSections=new Set(['references']);
 export function atsContentIds(data={}){return [...new Set([...atsOrder,...Object.keys(data)])].filter(id=>Object.hasOwn(data,id)&&!atsExcludedSections.has(id));}
-export const atsNames={profile:'Professional Profile',header:'Contact Information',about:'Professional Summary',experience:'Professional Experience',education:'Education and Training','methods-tools':'Skills','executive-highlights':'Key Achievements',iniciatives:'Initiatives and Awards' ,languages:'Languages'};
+export const atsNames={profile:'Professional Profile',header:'Contact Information',about:'Professional Summary',experience:'Professional Experience',education:'Education and Training','methods-tools':'Skills','executive-highlights':'Key Achievements',iniciatives:'Initiatives and Awards',languages:'Languages'};
 
 // The brief option uses a verbatim extract, never invented responsibilities.
 export const atsExperienceModes=['brief','full','none'];
@@ -110,26 +110,24 @@ export function buildATS(data={},options={}){
         add('paragraph',data.about?.description);
         extras(data.about,['description']).forEach(v=>add('paragraph',v));
     });
+    section('executive-highlights',()=>{
+        rows(data['executive-highlights']?.highlights).forEach(item=>{
+            if(typeof item!=='object'||!item){add('paragraph',item);return;}
+            styled('paragraph',[[item.label,'label'],[item.text,'detail']],': ');
+            extras(item,['label','text']).forEach(v=>add('paragraph',v));
+        });
+        extras(data['executive-highlights'],['highlights']).forEach(v=>add('paragraph',v));
+    });
     const roleSkills=[];
     section('experience',()=>{
         rows(data.experience?.experience).forEach(item=>itemRecord(()=>{
             if(typeof item!=='object'||!item){add('paragraph',item);return;}
-            styled('entry',[[item.role,'title'],[item.company,'organization'],[normalizeDates(item.dates),'date']]);
+            styled('entry',[[item.role,'title'],[normalizeDates(item.dates),'date'],[item.company,'organization']]);
             add('paragraph',atsRoleDescription(item,detailMode));
             roleSkills.push(...skillValues(item.tags));
             extras(item,['role','company','dates','description','tags','atsDescription','atsOmitDescription']).forEach(v=>add('paragraph',v));
         }));
         sectionExtras(data.experience,['experience']);
-    });
-    section('education',()=>{
-        rows(data.education?.education).forEach(item=>itemRecord(()=>{
-            if(typeof item!=='object'||!item){add('paragraph',item);return;}
-            styled('entry',[[item.degree,'title'],[item.school,'organization'],[item.year,'date']]);
-            add('paragraph',item.description);
-            if(text(item.tags))add('keywords','Topics: '+text(item.tags));
-            extras(item,['degree','school','year','description','tags']).forEach(v=>add('paragraph',v));
-        }));
-        sectionExtras(data.education,['education']);
     });
     section('methods-tools',()=>{
         const seen=new Set();
@@ -144,13 +142,15 @@ export function buildATS(data={},options={}){
         if(additional.length)styled('paragraph',[['Role-related competencies','label'],[additional.join('; '),'detail']],': ');
         extras(data['methods-tools'],['skills']).forEach(v=>add('paragraph',v));
     });
-    section('executive-highlights',()=>{
-        rows(data['executive-highlights']?.highlights).forEach(item=>{
+    section('education',()=>{
+        rows(data.education?.education).forEach(item=>itemRecord(()=>{
             if(typeof item!=='object'||!item){add('paragraph',item);return;}
-            styled('paragraph',[[item.label,'label'],[item.text,'detail']],': ');
-            extras(item,['label','text']).forEach(v=>add('paragraph',v));
-        });
-        extras(data['executive-highlights'],['highlights']).forEach(v=>add('paragraph',v));
+            styled('entry',[[item.degree,'title'],[item.year,'date'],[item.school,'organization']]);
+            add('paragraph',item.description);
+            if(text(item.tags))add('keywords','Topics: '+text(item.tags));
+            extras(item,['degree','school','year','description','tags']).forEach(v=>add('paragraph',v));
+        }));
+        sectionExtras(data.education,['education']);
     });
     section('iniciatives',()=>{
         rows(data.iniciatives?.initiatives).forEach(item=>itemRecord(()=>{

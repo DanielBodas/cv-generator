@@ -11,7 +11,7 @@ export function captureATSPage(){
     const scale=content.getBoundingClientRect().width/content.offsetWidth;
     const ctx=document.createElement('canvas').getContext('2d');
     const walker=document.createTreeWalker(content,NodeFilter.SHOW_TEXT);
-    const runs=[],rules=[];
+    const runs=[],rules=[],fills=[];
     const relative=r=>({x:r.left-sheet.left,y:r.top-sheet.top,width:r.width,height:r.height});
     const range=document.createRange();
     for(let node=walker.nextNode();node;node=walker.nextNode()){
@@ -22,7 +22,7 @@ export function captureATSPage(){
         const ascent=(ctx.measureText('Hg').fontBoundingBoxAscent||fontSize*.9)*scale;
         let row=null;
         const finish=()=>{
-            if(row?.text.trim()){
+            if(row?.text&&row.width>0){
                 const transformed=style.textTransform==='uppercase'?row.text.toUpperCase():row.text;
                 runs.push({...row,text:transformed,size:fontSize*scale,bold,color:style.color,ascent,link:el.closest('a[href]')?.href||null});
             }
@@ -43,11 +43,13 @@ export function captureATSPage(){
     }
     for(const element of content.querySelectorAll('.ats-header,h2')){
         const style=getComputedStyle(element),width=parseFloat(style.borderBottomWidth)*scale;
-        if(!width)continue;
         const r=relative(element.getBoundingClientRect());
-        rules.push({x:r.x,y:r.y+r.height-width/2,width:r.width,thickness:width,color:style.borderBottomColor});
+        if(style.backgroundColor!=='rgba(0, 0, 0, 0)'&&style.backgroundColor!=='transparent')fills.push({...r,color:style.backgroundColor});
+        const left=parseFloat(style.borderLeftWidth)*scale;
+        if(left)fills.push({x:r.x,y:r.y,width:left,height:r.height,color:style.borderLeftColor});
+        if(width)rules.push({x:r.x,y:r.y+r.height-width/2,width:r.width,thickness:width,color:style.borderBottomColor});
     }
-    return {width:sheet.width,height:sheet.height,runs,rules};
+    return {width:sheet.width,height:sheet.height,runs,rules,fills};
 }
 const color=value=>{
     const numbers=String(value).match(/[\d.]+/g)?.slice(0,3).map(Number)||[30,40,55];
@@ -66,7 +68,9 @@ export async function makeATSNativePdf(snapshot){
     const width=595.28,height=841.89,page=doc.addPage([width,height]);
     const sx=width/snapshot.width,sy=height/snapshot.height;
     doc.setTitle('Curriculum Vitae');doc.setCreator('CV Studio');
-    for(const r of snapshot.rules){
+    // Paint only the same subtle section bands and rules as the preview.
+    for(const r of snapshot.fills||[])page.drawRectangle({x:r.x*sx,y:height-(r.y+r.height)*sy,width:r.width*sx,height:r.height*sy,color:color(r.color)});
+    for(const r of snapshot.rules||[]){
         page.drawLine({start:{x:r.x*sx,y:height-r.y*sy},end:{x:(r.x+r.width)*sx,y:height-r.y*sy},thickness:r.thickness*sy,color:color(r.color)});
     }
     for(const run of snapshot.runs){

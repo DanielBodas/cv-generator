@@ -432,7 +432,7 @@ window.setStructureZone = function(zone){
 function openStructureModal(fromDesign=false) {
     window.CVDocuments?.showCV();
     if(window.CVATS?.isActive()){
-        const order=['Perfil y contacto','Resumen profesional','Experiencia','Formación','Competencias','Logros destacados','Iniciativas y premios','Idiomas'];
+        const order=['Perfil y contacto','Resumen profesional','Logros destacados','Experiencia','Competencias','Formación','Iniciativas y premios','Idiomas'];
         showModal(`<div class="modal-header"><h2>Estructura ATS</h2><button class="btn-close" onclick="closeModal()">×</button></div>
         <div class="modal-body"><p class="cv-control-hint">Orden de lectura de una sola columna. Los pesos, las zonas y las secciones ocultas solo afectan al diseño visual.</p>
         <div class="cv-ats-order">${order.map((label,i)=>`<div><span>${i+1}</span>${label}</div>`).join('')}</div>

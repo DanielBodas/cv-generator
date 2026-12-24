@@ -23,7 +23,9 @@ test('ATS preserves every entry in reading order, independent of visual caps',()
     assert.ok(!full.includes('References marker'));
     for(let i=0;i<6;i++)for(const marker of ['Role '+i,'Company '+i,'Period '+i,'Detail '+i,'Skill '+i,'Another '+i,'Extra '+i])assert.ok(full.includes(marker),marker);
     for(const marker of ['Digital Lead','Product Owner','Technical Lead','Summary marker','Degree marker','Last degree','Study marker','Tool marker','Second tool','Impact marker','Impact detail','Initiative marker','Organization marker','Spanish - Native','English - C1','French - A1','linkedin.example/person','github.example/person','example.test'])assert.ok(full.includes(marker),marker);
-    assert.ok(full.indexOf('Professional Experience')<full.indexOf('Education and Training'));
+    assert.ok(full.indexOf('Key Achievements')<full.indexOf('Professional Experience'));
+    assert.ok(full.indexOf('Professional Experience')<full.indexOf('Skills'));
+    assert.ok(full.indexOf('Skills')<full.indexOf('Education and Training'));
     assert.ok(full.indexOf('Role 0')<full.indexOf('Role 5'));
 });
 test('alternate header can supply missing contact information; empty sections are not invented',()=>{
@@ -40,7 +42,7 @@ test('editorial metadata preserves the exact text of every structured record',()
         assert.equal(record.parts.map(part=>part.text).join(''),record.text);
     }
     const role=records.find(row=>row.kind==='entry'&&row.text.includes('Role 0'));
-    assert.deepEqual(role.parts.filter(part=>part.style!=='separator').map(part=>part.style),['title','organization','date']);
+    assert.deepEqual(role.parts.filter(part=>part.style!=='separator').map(part=>part.style),['title','date','organization']);
     assert.ok(records.some(row=>row.kind==='section'&&row.sectionId==='education'));
     assert.ok(records.some(row=>row.parts?.[0].style==='label'));
 });
