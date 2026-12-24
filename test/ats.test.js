@@ -99,3 +99,20 @@ test('ATS drops decorative language flags and references without changing visual
     assert.ok(out.includes('Independent future field'));
     assert.deepEqual(source,original);
 });
+
+test('essential ATS keeps all positions and degrees, but removes secondary detail without mutating the draft',()=>{
+    const data=structuredClone(sectionsData);
+    data.about.description='First summary sentence. SECOND SUMMARY DETAIL.';
+    data.experience.experience[4].atsDescription='CUSTOM OLD ROLE';
+    data.iniciatives.initiatives[0].role='SECONDARY INITIATIVE';
+    const original=structuredClone(data);
+    const essential=atsText(data,{scope:'essential'});
+    const complete=atsText(data,{scope:'complete',experienceDetail:'full'});
+    for(let i=0;i<6;i++)assert.ok(essential.includes('Role '+i));
+    for(const word of ['Degree marker','Last degree','Impact marker','Detail 0','Detail 2','CUSTOM OLD ROLE','Spanish - Native'])assert.ok(essential.includes(word),word);
+    for(const word of ['Detail 3','Detail 5','SECOND SUMMARY DETAIL','Study marker','SECONDARY INITIATIVE','Skill 5'])assert.ok(!essential.includes(word),word);
+    for(const word of ['Detail 3','Detail 5','SECOND SUMMARY DETAIL','Study marker','SECONDARY INITIATIVE','Skill 5'])assert.ok(complete.includes(word),word);
+    assert.ok(atsText(data,{scope:'essential',showInitiatives:true}).includes('SECONDARY INITIATIVE'));
+    assert.equal(buildATS(data,{scope:'essential'}).filter(row=>row.compactEntry).length,4);
+    assert.deepEqual(data,original);
+});

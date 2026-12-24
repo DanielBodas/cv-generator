@@ -41,7 +41,10 @@ const languageExtras=(obj,known)=>Object.entries(obj||{}).filter(([key,v])=>!kno
 
 export const atsOrder=['profile','header','about','executive-highlights','experience','methods-tools','education','iniciatives','languages'];
 export const atsExcludedSections=new Set(['references']);
-export function atsContentIds(data={}){return [...new Set([...atsOrder,...Object.keys(data)])].filter(id=>Object.hasOwn(data,id)&&!atsExcludedSections.has(id));}
+export const atsScopeMode=value=>value==='complete'?'complete':'essential';
+export const atsRecentRoleLimit=3;
+const includesSection=(id,options)=>!atsExcludedSections.has(id)&&(id!=='iniciatives'||options.scope!=='essential'||options.showInitiatives===true);
+export function atsContentIds(data={},options={}){return [...new Set([...atsOrder,...Object.keys(data)])].filter(id=>Object.hasOwn(data,id)&&includesSection(id,options));}
 export const atsNames={profile:'Professional Profile',header:'Contact Information',about:'Professional Summary',experience:'Professional Experience',education:'Education and Training','methods-tools':'Skills','executive-highlights':'Key Achievements',iniciatives:'Initiatives and Awards',languages:'Languages'};
 
 // The brief option uses a verbatim extract, never invented responsibilities.
@@ -67,7 +70,7 @@ export function atsRoleDescription(item,mode='brief'){
 }
 
 export function buildATS(data={},options={}){
-    const detailMode=experienceDetailMode(options.experienceDetail);
+    const detailMode=experienceDetailMode(options.experienceDetail),essential=options.scope==='essential';
     const records=[];
     const add=(kind,value,parts)=>{const t=text(value);if(t)records.push({kind,text:t,...(parts?.length?{parts}: {})});};
     // Keep literal reading order and separators, while exposing semantic runs
@@ -87,6 +90,7 @@ export function buildATS(data={},options={}){
     };
     const sectionExtras=(value,known)=>extras(value,known).forEach(v=>add('section-detail',v));
     const section=(id,work)=>{
+        if(!includesSection(id,options))return;
         const start=records.length;work();
         if(records.length>start)records.splice(start,0,{kind:'section',text:atsNames[id],sectionId:id});
     };
@@ -107,25 +111,34 @@ export function buildATS(data={},options={}){
     if(extraRoles.length)add('headline',extraRoles.join(' | '));
     for(const entry of profileExtras)add('paragraph',entry);
     section('about',()=>{
-        add('paragraph',data.about?.description);
+        add('paragraph',essential?suggestATSDescription(data.about?.description):data.about?.description);
         extras(data.about,['description']).forEach(v=>add('paragraph',v));
     });
     section('executive-highlights',()=>{
         rows(data['executive-highlights']?.highlights).forEach(item=>{
             if(typeof item!=='object'||!item){add('paragraph',item);return;}
-            styled('paragraph',[[item.label,'label'],[item.text,'detail']],': ');
+            styled('paragraph',[[item.label,'label'],[essential?suggestATSDescription(item.text):item.text,'detail']],': ');
             extras(item,['label','text']).forEach(v=>add('paragraph',v));
         });
         extras(data['executive-highlights'],['highlights']).forEach(v=>add('paragraph',v));
     });
     const roleSkills=[];
     section('experience',()=>{
-        rows(data.experience?.experience).forEach(item=>itemRecord(()=>{
+        rows(data.experience?.experience).forEach((item,index)=>itemRecord(()=>{
             if(typeof item!=='object'||!item){add('paragraph',item);return;}
-            styled('entry',[[item.role,'title'],[normalizeDates(item.dates),'date'],[item.company,'organization']]);
-            add('paragraph',atsRoleDescription(item,detailMode));
-            roleSkills.push(...skillValues(item.tags));
-            extras(item,['role','company','dates','description','tags','atsDescription','atsOmitDescription']).forEach(v=>add('paragraph',v));
+            // The profile is maintained in newest-first order. Keep all jobs,
+            // but give descriptions to the three newest and any expressly
+            // customized older ATS paragraph. Never rewrite the source.
+            const detailed=!essential||index<atsRecentRoleLimit||!!text(item.atsDescription);
+            const description=detailed?atsRoleDescription(item,detailMode):'';
+            const compact=essential&&!description;
+            const start=records.length;
+            styled('entry',compact?[[item.role,'title'],[item.company,'organization'],[normalizeDates(item.dates),'date']]
+                :[[item.role,'title'],[normalizeDates(item.dates),'date'],[item.company,'organization']]);
+            if(compact&&records.length>start)records[start].compactEntry=true;
+            add('paragraph',description);
+            if(!essential||index<atsRecentRoleLimit||text(item.atsDescription))roleSkills.push(...skillValues(item.tags));
+            if(detailed)extras(item,['role','company','dates','description','tags','atsDescription','atsOmitDescription']).forEach(v=>add('paragraph',v));
         }));
         sectionExtras(data.experience,['experience']);
     });
@@ -138,17 +151,24 @@ export function buildATS(data={},options={}){
             styled('paragraph',[[item.category,'label'],[items.join('; '),'detail']],': ');
             extras(item,['category','items']).forEach(v=>add('paragraph',v));
         });
-        const additional=roleSkills.filter(v=>{const key=skillKey(v);if(seen.has(key))return false;seen.add(key);return true;});
+        const skillBase=v=>skillKey(v).replace(/\s*\([^)]*\)\s*$/,'').trim();
+        const bases=new Set([...seen].map(skillBase));
+        const additional=roleSkills.filter(v=>{const key=skillKey(v),base=skillBase(v);if(seen.has(key)||(essential&&bases.has(base)))return false;seen.add(key);bases.add(base);return true;});
         if(additional.length)styled('paragraph',[['Role-related competencies','label'],[additional.join('; '),'detail']],': ');
         extras(data['methods-tools'],['skills']).forEach(v=>add('paragraph',v));
     });
     section('education',()=>{
         rows(data.education?.education).forEach(item=>itemRecord(()=>{
             if(typeof item!=='object'||!item){add('paragraph',item);return;}
-            styled('entry',[[item.degree,'title'],[item.year,'date'],[item.school,'organization']]);
-            add('paragraph',item.description);
-            if(text(item.tags))add('keywords','Topics: '+text(item.tags));
-            extras(item,['degree','school','year','description','tags']).forEach(v=>add('paragraph',v));
+            const start=records.length;
+            styled('entry',essential?[[item.degree,'title'],[item.school,'organization'],[item.year,'date']]
+                :[[item.degree,'title'],[item.year,'date'],[item.school,'organization']]);
+            if(essential&&records.length>start)records[start].compactEntry=true;
+            if(!essential){
+                add('paragraph',item.description);
+                if(text(item.tags))add('keywords','Topics: '+text(item.tags));
+                extras(item,['degree','school','year','description','tags']).forEach(v=>add('paragraph',v));
+            }
         }));
         sectionExtras(data.education,['education']);
     });

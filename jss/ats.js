@@ -1,8 +1,9 @@
-import {buildATS,atsContentIds,isLanguageDecoration,experienceDetailMode,suggestATSDescription} from './ats-model.js';
+import {buildATS,atsContentIds,isLanguageDecoration,experienceDetailMode,suggestATSDescription,atsScopeMode,atsRecentRoleLimit} from './ats-model.js';
 
 const isActive=()=>window.CVConfig?.layout?.atsMode===true;
 const page=()=>document.getElementById('cv-page');
 let fitted=null;
+function settings(){const layout=window.CVConfig?.layout||{};return {scope:atsScopeMode(layout.atsScope),experienceDetail:experienceDetailMode(layout.atsExperienceDetail),showInitiatives:layout.atsShowInitiatives===true};}
 function fit(){
     const host=page(),content=host?.querySelector('.ats-content');
     if(!content||host.hidden||!host.clientHeight)return fitted;
@@ -55,7 +56,7 @@ function partNode(part){
     if(part.style==='link')span.textContent=part.text;else appendReadableText(span,part.text);
     return span;
 }
-function renderEntryHeading(node,parts,sectionId){
+function renderEntryHeading(node,parts,sectionId,compact=false){
     const dated=sectionId==='experience'||sectionId==='education';
     if(!dated){
         for(const part of parts)node.append(partNode(part.style==='separator'?{...part,text:' · '}:part));
@@ -64,14 +65,18 @@ function renderEntryHeading(node,parts,sectionId){
     const title=parts.find(p=>p.style==='title'),date=parts.find(p=>p.style==='date'),org=parts.find(p=>p.style==='organization');
     const left=document.createElement('span');left.className='ats-entry-main';
     if(title)left.append(partNode(title));
-    else if(!date&&org){left.append(partNode(org));node.append(left);return null;}
+    if(compact&&org){
+        if(title)left.append(document.createTextNode(' · '));
+        left.append(partNode(org));
+    }
+    else if(!title&&!date&&org){left.append(partNode(org));node.append(left);return null;}
     node.append(left);
     if(date){
         node.classList.add('ats-has-date');
         const dateNode=partNode(date);dateNode.classList.add('ats-entry-date');
         node.append(document.createTextNode(' '),dateNode);
     }
-    if(!org)return null;
+    if(!org||compact)return null;
     const metadata=document.createElement('p');metadata.className='ats-entry-detail';
     metadata.append(partNode(org));return metadata;
 }
@@ -83,7 +88,7 @@ async function render(){
     const tags={name:'h1',headline:'p',contact:'p',section:'h2',entry:'h3',paragraph:'p','section-detail':'p',keywords:'p'};
     let section=document.createElement('header'),entry=null,sectionId='',metadata=null;
     section.className='ats-header';content.append(section);
-    for(const record of buildATS(window.CVSectionsData,{experienceDetail:experienceDetailMode(window.CVConfig?.layout?.atsExperienceDetail)})){
+    for(const record of buildATS(window.CVSectionsData,settings())){
         if(record.kind==='section'){
             section=document.createElement('section');section.className='ats-section';section.dataset.atsSection=record.sectionId||'';
             content.append(section);entry=null;sectionId=record.sectionId||'';metadata=null;
@@ -95,7 +100,8 @@ async function render(){
         const node=document.createElement(tags[record.kind]||'p');
         node.className='ats-'+(record.kind==='section-detail'?'paragraph':record.kind);node.dataset.atsRecord=record.kind;
         if(record.kind==='entry'&&record.parts?.length){
-            metadata=renderEntryHeading(node,record.parts,sectionId);
+            metadata=renderEntryHeading(node,record.parts,sectionId,record.compactEntry===true);
+            if(record.compactEntry)entry.classList.add('ats-compact-entry');
         }
         else if(record.parts?.length){
             for(const part of record.parts)node.append(partNode(part));
@@ -123,5 +129,5 @@ async function render(){
     fit();
     requestAnimationFrame(()=>window.adjustCVScale?.());
 }
-function contentIds(){return atsContentIds(window.CVSectionsData||{});}
-window.CVATS={isActive,render,fit,contentIds,isLanguageDecoration,suggestDescription:suggestATSDescription,experienceDetail:()=>experienceDetailMode(window.CVConfig?.layout?.atsExperienceDetail),info:()=>fitted};
+function contentIds(){return atsContentIds(window.CVSectionsData||{},settings());}
+window.CVATS={isActive,render,fit,contentIds,settings,recentRoleLimit:atsRecentRoleLimit,isLanguageDecoration,suggestDescription:suggestATSDescription,experienceDetail:()=>experienceDetailMode(window.CVConfig?.layout?.atsExperienceDetail),info:()=>fitted};
