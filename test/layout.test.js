@@ -73,3 +73,11 @@ test('education always reports the exact number of omitted qualifications',()=>{
     assert.equal(context.sectionOverflowLabel('experience','experience',2,undefined),'');
     assert.equal(context.sectionOverflowLabel('experience','experience',2,'indicator'),'+2 additional professional roles');
 });
+
+test('editorial sidebar improves legibility only within measured available height',()=>{
+    assert.equal(context.chooseSidebarComfort(300,n=>320+20*n),0);
+    assert.equal(context.chooseSidebarComfort(500,n=>300+20*n),6);
+    const comfort=context.chooseSidebarComfort(390,n=>300+20*n);
+    assert.ok(comfort>4.4&&comfort<=4.5);
+    assert.ok(300+comfort*20<=390);
+});

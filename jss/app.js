@@ -460,6 +460,19 @@ function distributeSectionSpace(entries, available) {
     return budgets;
 }
 
+/** Enlarge readable type and row spacing only when actual sidebar content fits.
+ * Bounded search avoids oversized cards when a profile contains very little. */
+function chooseSidebarComfort(available,measure,max=6){
+    if(measure(0)>available)return 0;
+    if(measure(max)<=available)return max;
+    let low=0,high=max;
+    for(let i=0;i<8;i++){
+        const mid=(low+high)/2;
+        if(measure(mid)<=available)low=mid;else high=mid;
+    }
+    return Math.floor(low*100)/100;
+}
+
 function fitDocumentSections() {
     if(window.CVATS?.isActive()){window.CVATS.fit();return;}
     const config = window.CVConfig;
@@ -469,6 +482,7 @@ function fitDocumentSections() {
     if(editorial)fitEditorialHeader(page,config);
     document.querySelectorAll('#cv-page .area-container').forEach(area => {
         area.style.rowGap = '0px';
+        area.style.removeProperty('--info-sidebar-comfort');
         const sections = [...area.querySelectorAll(':scope > .cv-section')].filter(el => getComputedStyle(el).position !== 'absolute');
         const entries = sections.map(el => {
             const cfg = config.sections.find(sec => el.id === 'section-' + sec.id);
@@ -490,6 +504,15 @@ function fitDocumentSections() {
         }, 0);
         const safety = config.layout.visualStyle==='infographic'?8:2;
         const available = Math.max(0, area.clientHeight - vertical - margins - safety);
+        if(editorial&&area.classList.contains('area-sidebar')){
+            const measure=comfort=>{
+                area.style.setProperty('--info-sidebar-comfort',comfort+'px');
+                return entries.reduce((sum,e)=>sum+Math.ceil(Math.max(e.el.offsetHeight,window.cvSectionContentHeight(e.el))),0);
+            };
+            const comfort=chooseSidebarComfort(available,measure);
+            measure(comfort);
+            entries.forEach(e=>{e.natural=Math.ceil(Math.max(e.el.offsetHeight,window.cvSectionContentHeight(e.el)));});
+        }
         const fixed = entries.filter(e => e.fixed);
         const flexible = entries.filter(e => !e.fixed);
         const budget = Math.max(0, available - fixed.reduce((sum,e) => sum+e.natural,0));
