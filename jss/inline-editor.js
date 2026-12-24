@@ -32,6 +32,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
 const sectionNames = {
     profile: "Perfil Profesional",
+    header: "Cabecera alternativa",
     iniciatives: "Iniciativas",
     "methods-tools": "Tecnologías y Métodos",
     languages: "Idiomas",
@@ -54,7 +55,7 @@ function getGenericModal() {
     let overlay = document.querySelector('.modal-overlay');
     if (!overlay) {
         overlay = document.createElement('div');
-        overlay.className = 'modal-overlay';
+        overlay.className = 'modal-overlay hide-on-print';
         overlay.onclick = closeModal;
         document.body.appendChild(overlay);
     }
@@ -192,9 +193,86 @@ document.addEventListener('keydown',event=>{
 /* ==========================================
    MODAL 1: AJUSTES GENERALES
    ========================================== */
+function atsModeSelector(active){
+    return `<div class="cv-editor-section-label">Formato del CV</div><div class="cv-ats-modes" role="group" aria-label="Formato del CV">
+      <button type="button" class="cv-ats-mode" data-ats-mode="false" aria-pressed="${!active}"><span>Visual</span><small>Diseño personalizable</small></button>
+      <button type="button" class="cv-ats-mode" data-ats-mode="true" aria-pressed="${active}"><span>ATS</span><small>Lectura automatizada</small></button>
+    </div>`;
+}
+function bindATSMode(modal){
+    modal.querySelectorAll('[data-ats-mode]').forEach(button=>button.onclick=async()=>{
+        const active=button.dataset.atsMode==='true';
+        if(active===window.CVATS.isActive())return;
+        window.CVConfig.layout.atsMode=active;
+        window.CVCloud.queueSave();
+        await window.refreshCV();
+        openGeneralSettingsModal('layout');
+    });
+}
+function updateATSFeedback(){
+    const size=document.getElementById('cv-ats-font-size'),warning=document.getElementById('cv-ats-warning'),info=window.CVATS?.info();
+    if(!size||!warning||!info)return;
+    size.textContent=info.pointSize.toLocaleString('es-ES',{minimumFractionDigits:1,maximumFractionDigits:1})+' pt';
+    warning.hidden=!info.small;
+    warning.textContent=info.small?'El CV cabe en una página, pero la letra es pequeña para leerla a simple vista. Prueba con descripciones más breves.':'';
+}
+function openATSDesign(){
+    const roles=window.CVSectionsData?.experience?.experience;
+    const count=Array.isArray(roles)?roles.length:0;
+    const mode=window.CVATS.experienceDetail(),scope=window.CVATS.settings().scope;
+    const options=[['brief','Breve','Resumen'],['full','Completa','Texto íntegro'],['none','Sin texto','Solo puesto']];
+    showModal(`<div class="modal-header"><h2>Diseño del CV</h2><button class="btn-close" onclick="closeModal()">×</button></div>
+        <div class="modal-body">${atsModeSelector(true)}
+          <div class="cv-ats-summary">
+            <div class="cv-ats-stats"><div class="cv-ats-stat"><b>1 página</b><small>${count} puestos incluidos</small></div><div class="cv-ats-stat"><b id="cv-ats-font-size">—</b><small>Tamaño de letra</small></div></div>
+            <p id="cv-ats-warning" class="cv-ats-warning" role="status" hidden></p>
+          </div>
+          <div class="cv-editor-section-label cv-ats-experience-label">Contenido ATS</div>
+          <div class="cv-ats-scope-options" role="group" aria-label="Contenido ATS">
+            <button type="button" class="cv-ats-mode" data-ats-scope="essential" aria-pressed="${scope==='essential'}"><span>Esencial</span><small>Recomendado</small></button>
+            <button type="button" class="cv-ats-mode" data-ats-scope="complete" aria-pressed="${scope==='complete'}"><span>Completo</span><small>Todos los apartados</small></button>
+          </div>
+          <p id="cv-ats-scope-hint" class="cv-control-hint cv-ats-scope-hint"></p>
+          <label class="cv-editor-check cv-ats-initiative-check" id="cv-ats-initiative-row"><input type="checkbox" id="cv-ats-show-initiatives"> Incluir iniciativas y premios</label>
+          <div class="cv-editor-section-label">Descripción de los puestos</div>
+          <div class="cv-ats-detail-options" role="group" aria-label="Descripción de los puestos">
+            ${options.map(([id,label,sub])=>`<button type="button" class="cv-ats-mode" data-ats-detail="${id}" aria-pressed="${mode===id}"><span>${label}</span><small>${sub}</small></button>`).join('')}
+          </div>
+          <p id="cv-ats-detail-hint" class="cv-control-hint"></p>
+          <button type="button" class="cv-editor-link" id="cv-ats-edit-experience"><span><strong>Editar descripciones ATS</strong><small>Personaliza cada puesto</small></span><span aria-hidden="true">›</span></button>
+          <button type="button" class="cv-editor-link" onclick="openStructureModal(true)"><span><strong>Orden de lectura</strong><small>Secciones ATS</small></span><span aria-hidden="true">›</span></button>
+        </div><div class="modal-footer cv-panel-footer"><span class="cv-panel-autosave">Guardado automático</span><button type="button" class="modal-btn" onclick="closeModal()">Ver CV</button></div>`,'btn-general-settings');
+    const modal=document.getElementById('general-settings-modal');
+    bindATSMode(modal);updateATSFeedback();
+    const hint=modal.querySelector('#cv-ats-detail-hint');
+    const updateMode=()=>{
+        const selected=window.CVATS.experienceDetail(),settings=window.CVATS.settings(),essential=settings.scope==='essential';
+        modal.querySelectorAll('[data-ats-detail]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.atsDetail===selected)));
+        modal.querySelectorAll('[data-ats-scope]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.atsScope===settings.scope)));
+        modal.querySelector('#cv-ats-scope-hint').textContent=essential?(selected==='none'?'Todos los puestos y títulos; resumen, logros y formación concisos.':'Todos los puestos y títulos. Se describen los '+Math.min(count,window.CVATS.recentRoleLimit)+' primeros y los anteriores con texto ATS propio.'):'Incluye todos los apartados, según el modo de descripciones que elijas.';
+        modal.querySelector('#cv-ats-initiative-row').hidden=!essential;
+        modal.querySelector('#cv-ats-show-initiatives').checked=settings.showInitiatives;
+        hint.textContent={brief:'Usa tu resumen ATS o una frase del original.',full:'Incluye el texto original de los puestos seleccionados.',none:'Solo puesto, empresa y fechas; conserva las competencias y logros.'}[selected];
+    };
+    modal.querySelectorAll('[data-ats-scope]').forEach(button=>button.onclick=async()=>{
+        window.CVConfig.layout.atsScope=button.dataset.atsScope;window.CVCloud.queueSave();updateMode();await window.refreshCV();updateATSFeedback();
+    });
+    modal.querySelector('#cv-ats-show-initiatives').onchange=async e=>{
+        window.CVConfig.layout.atsShowInitiatives=e.target.checked;window.CVCloud.queueSave();await window.refreshCV();updateATSFeedback();
+    };
+    modal.querySelectorAll('[data-ats-detail]').forEach(button=>button.onclick=async()=>{
+        window.CVConfig.layout.atsExperienceDetail=button.dataset.atsDetail;
+        window.CVCloud.queueSave();updateMode();await window.refreshCV();updateATSFeedback();
+    });
+    modal.querySelector('#cv-ats-edit-experience').onclick=()=>openDataEditorModal('experience','data',null,0,true);
+    updateMode();
+}
+document.addEventListener('cv-ats-fitted',updateATSFeedback);
+
 function openGeneralSettingsModal(tab='layout') {
     const letterMode=window.CVDocuments?.isLetter();
     if(letterMode)tab='style';else window.CVDocuments?.showCV();
+    if(!letterMode&&window.CVATS?.isActive()){openATSDesign();return;}
     const config = window.CVConfig;
     const debugLevel = config.layout?.debugLayout || 0;
     const plan = window.CVLayouts.resolveLayout(config);
@@ -213,7 +291,8 @@ function openGeneralSettingsModal(tab='layout') {
         </div>
         ${letterMode?'':editorTabs([['layout','Plantilla'],['size','Medidas'],['style','Estilo']],tab)}
         <div class="modal-body" data-panel-page="layout" ${tab==='layout'?'':'hidden'}>
-            <div class="cv-editor-section-label">Plantilla</div>
+            ${letterMode?'':atsModeSelector(false)}
+            <div class="cv-editor-section-label">Plantilla visual</div>
             <div class="cv-layout-gallery">${gallery}</div>
             <p id="cv-layout-fit" class="modal-help-text cv-layout-fit" hidden aria-live="polite"></p>
             <button type="button" class="cv-editor-link" onclick="openStructureModal(true)"><span><strong>Organizar secciones</strong><small>Posición, orden y espacio</small></span><span aria-hidden="true">›</span></button>
@@ -282,6 +361,7 @@ function openGeneralSettingsModal(tab='layout') {
     showModal(html, 'btn-general-settings');
     const modal=document.getElementById('general-settings-modal');
     updateLayoutFitFeedback();
+    bindATSMode(modal);
     modal.querySelectorAll('[data-design-choice]').forEach(button=>button.addEventListener('click',()=>{
         if(window.CVLayouts.selectDesign(config,button.dataset.designChoice)) {
             saveConfig();
@@ -368,6 +448,15 @@ window.setStructureZone = function(zone){
 };
 function openStructureModal(fromDesign=false) {
     window.CVDocuments?.showCV();
+    if(window.CVATS?.isActive()){
+        const order=['Perfil y contacto',...(window.CVATS.settings().scope==='essential'?['Resumen y logros']:['Resumen profesional','Logros destacados']),'Experiencia','Competencias','Formación',...(window.CVATS.contentIds().includes('iniciatives')?['Iniciativas y premios']:[]),'Idiomas'];
+        showModal(`<div class="modal-header"><h2>Estructura ATS</h2><button class="btn-close" onclick="closeModal()">×</button></div>
+        <div class="modal-body"><p class="cv-control-hint">Orden de lectura de una sola columna. Los pesos, las zonas y las secciones ocultas solo afectan al diseño visual.</p>
+        <div class="cv-ats-order">${order.map((label,i)=>`<div><span>${i+1}</span>${label}</div>`).join('')}</div>
+        <button type="button" class="cv-editor-link" onclick="window.CVCloud.showContent()"><span><strong>Editar contenido</strong><small>Todos los datos del perfil</small></span><span aria-hidden="true">›</span></button></div>
+        <div class="modal-footer cv-panel-footer"><span class="cv-panel-autosave">Una página A4</span><button type="button" class="modal-btn" onclick="closeModal()">Ver CV</button></div>`,'btn-structure',fromDesign?{back:()=>openGeneralSettingsModal(),backLabel:'Volver a Diseño'}:{});
+        return;
+    }
     const plan=window.CVLayouts.resolveLayout(window.CVConfig);
     if(!plan.areaNames.includes(window.activeStructureZone))window.activeStructureZone=plan.areaNames[0];
     expandedSection=null;
@@ -496,12 +585,13 @@ function sectionPresentationControls(sectionId,root) {
     }
     root.append(placement);
 }
-function openDataEditorModal(sectionId,tab='data',openPath=null,previousScroll=0) {
+function openDataEditorModal(sectionId,tab='data',openPath=null,previousScroll=0,fromATSDesign=false) {
     window.CVDocuments?.showCV();
-    const sectionNameStr=sectionNames[sectionId]||sectionId.toUpperCase();
+    const atsMode=window.CVATS?.isActive();if(atsMode)tab='data';
+    const sectionNameStr=fromATSDesign?'Descripciones ATS':sectionNames[sectionId]||sectionId.toUpperCase();
     const html=`
         <div class="modal-header"><h2>${sectionNameStr}</h2><button class="btn-close" onclick="closeModal()">×</button></div>
-        ${editorTabs([['data','Contenido'],['presentation','Presentación']],tab)}
+        ${atsMode?'':editorTabs([['data','Contenido'],['presentation','Presentación']],tab)}
         <div class="modal-body" data-panel-page="data" ${tab==='data'?'':'hidden'}>
             <div id="section-data-fields-container"></div>
         </div>
@@ -509,10 +599,20 @@ function openDataEditorModal(sectionId,tab='data',openPath=null,previousScroll=0
             <div id="section-presentation-controls"></div>
         </div>
         <div class="modal-footer cv-panel-footer"><span class="cv-panel-autosave">Guardado automático</span><button type="button" class="modal-btn" onclick="closeModal()">Ver CV</button></div>`;
-    showModal(html,'btn-content',{back:()=>window.CVCloud.showContent(),backLabel:'Volver a Contenido'});
+    showModal(html,'btn-content',{back:fromATSDesign?()=>openATSDesign():()=>window.CVCloud.showContent(),backLabel:fromATSDesign?'Volver a Diseño':'Volver a Contenido'});
     const form=document.getElementById('section-data-fields-container'),data=window.CVSectionsData[sectionId];
-    if(data)generatePremiumFormFields(data,form,[],sectionId,openPath);
-    sectionPresentationControls(sectionId,document.getElementById('section-presentation-controls'));
+    if(atsMode&&sectionId==='experience'){const hint=document.createElement('p');hint.className='cv-control-hint';hint.textContent=window.CVATS.settings().scope==='essential'?'En Esencial, los primeros puestos llevan resumen automático; escribe uno propio para destacar también un puesto anterior. Tu texto completo no cambia.':'Los resúmenes se usan en modo Breve y no cambian tu descripción completa. Si no escribes uno, se usa una frase del original.';form.append(hint);}
+    if(atsMode&&sectionId==='profile'){
+        const group=document.createElement('div');group.className='form-group-dynamic cv-ats-role-editor';
+        const label=document.createElement('label');label.className='field-label';label.textContent='Titular profesional ATS';label.htmlFor='cv-ats-headline';
+        const input=document.createElement('input');input.type='text';input.id='cv-ats-headline';input.className='dynamic-input';
+        input.placeholder=window.CVATS.suggestHeadline();input.value=window.CVATS.settings().headline;
+        const hint=document.createElement('small');hint.className='cv-control-hint';hint.textContent='Un solo titular. Si lo dejas vacío se usa el primero de tu perfil. No cambia el CV visual.';
+        input.onchange=()=>{if(input.value.trim())window.CVConfig.layout.atsHeadline=input.value.trim();else delete window.CVConfig.layout.atsHeadline;window.CVCloud.queueSave();window.refreshCV();};
+        group.append(label,input,hint);form.append(group);
+    }
+    if(data)generatePremiumFormFields(data,form,[],sectionId,openPath,fromATSDesign);
+    if(!atsMode)sectionPresentationControls(sectionId,document.getElementById('section-presentation-controls'));
     const scroll=document.querySelector('#general-settings-modal .cv-panel-scroll');
     if(previousScroll&&scroll)scroll.scrollTop=previousScroll;
     if(openPath){const card=[...form.querySelectorAll('[data-item-path]')].find(el=>el.dataset.itemPath===JSON.stringify(openPath));if(card)revealEditorCard(card);}
@@ -539,15 +639,19 @@ function extractItemHeaderTitle(item,defaultTitle){
     }
     return defaultTitle;
 }
-function generatePremiumFormFields(obj,parent,pathKeys,sectionId,openPath=null){
+function generatePremiumFormFields(obj,parent,pathKeys,sectionId,openPath=null,fromATSDesign=false){
     if(typeof obj!=='object'||obj===null)return;
     const save=()=>{window.CVCloud.queueSave();window.refreshSection(sectionId);};
     const pathMatches=path=>Array.isArray(openPath)&&path.every((v,i)=>openPath[i]===v);
+    const atsRole=sectionId==='experience'&&pathKeys[0]==='experience'&&pathKeys.length===2;
     for(const [key,val] of Object.entries(obj)){
+        if(atsRole&&['atsDescription','atsOmitDescription'].includes(key))continue;
+        if(sectionId==='languages'&&window.CVATS?.isActive()&&window.CVATS.isLanguageDecoration(key))continue;
+        if(fromATSDesign&&sectionId==='experience'&&pathKeys.length===0&&key!=='experience')continue;
         const path=[...pathKeys,key],labelText=fieldLabel(key);
         const group=document.createElement('div');group.className='form-group-dynamic';
         if(typeof val==='string'||typeof val==='number'||typeof val==='boolean'){
-            const label=document.createElement('label');label.className='field-label';label.textContent=labelText;
+            const label=document.createElement('label');label.className='field-label';label.textContent=atsRole&&key==='description'?'Descripción completa':labelText;
             const multiline=typeof val==='string'&&(val.length>70||['description','text','summary'].includes(key));
             const input=document.createElement(multiline?'textarea':'input');
             input.id='cv-field-'+sectionId+'-'+path.map(v=>String(v).replace(/[^a-zA-Z0-9_-]/g,'-')).join('-');label.htmlFor=input.id;
@@ -555,19 +659,20 @@ function generatePremiumFormFields(obj,parent,pathKeys,sectionId,openPath=null){
             else input.type=typeof val==='number'?'number':typeof val==='boolean'?'checkbox':key==='email'?'email':key==='phone'?'tel':'text';
             if(typeof val==='boolean')input.checked=val;else input.value=val;
             input.className='dynamic-input';
-            input.onchange=()=>{const value=typeof val==='number'?Number(input.value):typeof val==='boolean'?input.checked:input.value;if(typeof value==='number'&&!Number.isFinite(value))return;updateNestedValue(window.CVSectionsData[sectionId],path,value);const card=input.closest('.array-item');if(card){const head=card.querySelector(':scope > .array-item-header .array-item-title');if(head)head.textContent=extractItemHeaderTitle(obj,head.textContent);}save();};
+            input.onchange=()=>{const value=typeof val==='number'?Number(input.value):typeof val==='boolean'?input.checked:input.value;if(typeof value==='number'&&!Number.isFinite(value))return;updateNestedValue(window.CVSectionsData[sectionId],path,value);const card=input.closest('.array-item');if(card){const head=card.querySelector(':scope > .array-item-header .array-item-title');if(head)head.textContent=extractItemHeaderTitle(obj,head.textContent);if(atsRole&&key==='description')card.querySelector('.cv-ats-role-editor')?.dispatchEvent(new Event('cv-ats-source-changed'));}save();};
             group.append(label,input);parent.append(group);
         }else if(Array.isArray(val)){
             const label=document.createElement('div');label.className='cv-editor-section-label';label.textContent=labelText;
             const count=document.createElement('small');count.textContent=String(val.length);label.append(count);
             group.append(label);
             const array=document.createElement('div');array.className='array-container cv-edit-array';
-            const reopen=(p=null)=>{const scroll=document.querySelector('#general-settings-modal .cv-panel-scroll')?.scrollTop||0;openDataEditorModal(sectionId,'data',p,scroll);};
+            const reopen=(p=null)=>{const scroll=document.querySelector('#general-settings-modal .cv-panel-scroll')?.scrollTop||0;openDataEditorModal(sectionId,'data',p,scroll,fromATSDesign);};
             val.forEach((item,idx)=>{
                 const itemPath=[...path,idx];
                 const remove=document.createElement('button');remove.type='button';remove.className='cv-inline-delete';remove.setAttribute('aria-label','Eliminar '+extractItemHeaderTitle(item,'elemento '+(idx+1)));remove.textContent='Eliminar';
                 remove.onclick=e=>{e.preventDefault();e.stopPropagation();if(!confirm('¿Eliminar este elemento del CV?'))return;val.splice(idx,1);save();reopen(pathKeys);};
                 if(typeof item!=='object'||item===null){
+                    if(fromATSDesign){const row=document.createElement('div');row.className='cv-editor-empty';row.textContent=String(item??'');array.append(row);return;}
                     const row=document.createElement('div');row.className='cv-primitive-row';
                     const input=document.createElement('input');input.className='dynamic-input';input.type=typeof item==='number'?'number':'text';input.value=String(item??'');input.setAttribute('aria-label',labelText+' '+(idx+1));
                     input.onchange=()=>{const v=typeof item==='number'?Number(input.value):input.value;if(typeof v==='number'&&!Number.isFinite(v))return;val[idx]=v;save();};row.append(input,remove);array.append(row);return;
@@ -578,19 +683,46 @@ function generatePremiumFormFields(obj,parent,pathKeys,sectionId,openPath=null){
                 const caret=document.createElement('span');caret.className='cv-editor-chevron';caret.textContent='⌄';caret.setAttribute('aria-hidden','true');header.append(title,caret);
                 const body=document.createElement('div');body.className='array-item-body';
                 header.onclick=()=>{const open=card.classList.contains('collapsed');for(const sibling of array.children){if(sibling===card)continue;sibling.classList.add('collapsed');sibling.querySelector(':scope > .array-item-header')?.setAttribute('aria-expanded','false');}card.classList.toggle('collapsed',!open);header.setAttribute('aria-expanded',String(open));if(open)revealEditorCard(card);};
-                generatePremiumFormFields(item,body,itemPath,sectionId,openPath);
-                const actions=document.createElement('div');actions.className='cv-array-actions';actions.append(remove);body.append(actions);
+                if(sectionId==='experience'&&key==='experience'&&window.CVATS?.isActive())body.append(atsRoleEditor(item,idx,save));
+                if(!fromATSDesign){
+                    generatePremiumFormFields(item,body,itemPath,sectionId,openPath,fromATSDesign);
+                    const actions=document.createElement('div');actions.className='cv-array-actions';actions.append(remove);body.append(actions);
+                }
                 card.append(header,body);array.append(card);
             });
             const add=document.createElement('button');add.type='button';add.className='btn-add-item';add.textContent='+ Añadir';
             add.onclick=()=>{val.push(newArrayItem(key,val));save();reopen([...path,val.length-1]);};
-            group.append(array,add);parent.append(group);
+            group.append(array);if(!fromATSDesign)group.append(add);parent.append(group);
         }else if(typeof val==='object'&&val!==null){
             const label=document.createElement('div');label.className='cv-editor-section-label';label.textContent=labelText;
             const nested=document.createElement('div');nested.className='form-object-container';
-            generatePremiumFormFields(val,nested,path,sectionId,openPath);group.append(label,nested);parent.append(group);
+            generatePremiumFormFields(val,nested,path,sectionId,openPath,fromATSDesign);group.append(label,nested);parent.append(group);
         }
     }
+}
+function atsRoleEditor(item,index,save){
+    const root=document.createElement('div');root.className='cv-ats-role-editor';
+    const label=document.createElement('label');label.className='field-label';label.textContent='Descripción breve ATS';
+    const field=document.createElement('textarea');field.className='dynamic-input';field.rows=3;field.id='cv-ats-description-'+index;label.htmlFor=field.id;
+    field.value=typeof item.atsDescription==='string'?item.atsDescription:'';
+    const actions=document.createElement('div');actions.className='cv-ats-role-actions';
+    const status=document.createElement('small');status.className='cv-control-hint';
+    const use=document.createElement('button');use.type='button';use.className='cv-ats-use-suggestion';use.textContent='Usar propuesta';
+    const toggle=document.createElement('label');toggle.className='cv-editor-check cv-ats-omit';
+    const check=document.createElement('input');check.type='checkbox';check.checked=item.atsOmitDescription===true;
+    toggle.append(check,document.createTextNode('Omitir descripción en ATS'));
+    const update=()=>{
+        const proposed=window.CVATS.suggestDescription(item.description);
+        field.placeholder=proposed||'Escribe una descripción breve';
+        status.textContent=field.value.trim()?field.value.trim().length+' caracteres · texto propio':window.CVATS.settings().scope==='essential'&&index>=window.CVATS.recentRoleLimit?'Sin texto en Esencial':proposed?'Propuesta automática del original':'Sin descripción';
+        field.disabled=check.checked;use.disabled=check.checked||!proposed;
+    };
+    field.oninput=update;
+    field.onchange=()=>{if(field.value.trim())item.atsDescription=field.value.trim();else delete item.atsDescription;save();update();};
+    use.onclick=()=>{field.value=window.CVATS.suggestDescription(item.description);field.dispatchEvent(new Event('change'));};
+    check.onchange=()=>{if(check.checked)item.atsOmitDescription=true;else delete item.atsOmitDescription;save();update();};
+    root.addEventListener('cv-ats-source-changed',update);
+    actions.append(status,use);root.append(label,field,actions,toggle);update();return root;
 }
 function updateNestedValue(obj,path,value){
     let current=obj;

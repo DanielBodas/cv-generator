@@ -17,11 +17,13 @@ test('PDF export is private, validates same-origin and document, and returns rea
         [{method:'POST',headers:{...hdr,origin:'https://other.example'},body:payload},403],
         [{method:'GET',headers:hdr},405],
         [{method:'POST',headers:hdr,body:{...payload,document:'bad'}},400],
-        [{method:'POST',headers:hdr,body:{...payload,document:'letter',letter:{body:''}}},400]
+        [{method:'POST',headers:hdr,body:{...payload,document:'letter',letter:{body:''}}},400],
+        [{method:'POST',headers:hdr,body:{...payload,document:'both',letter:{body:''}}},400]
     ]){const r=res();await handler(request,r);assert.equal(r.code,expected);}
     assert.equal(calls,0);
     const good=res();await handler({method:'POST',headers:hdr,body:payload},good);
     assert.equal(good.code,200);assert.equal(good.headers['Content-Type'],'application/pdf');assert.match(good.headers['Cache-Control'],/no-store/);assert.equal(calls,1);
+    const combined=res();await handler({method:'POST',headers:hdr,body:{...payload,document:'both'}},combined);assert.equal(combined.code,200);assert.match(combined.headers['Content-Disposition'],/CV_y_Carta/);assert.equal(calls,2);
 });
 
 test('the offline PDF renderer cannot access arbitrary files or internet URLs',async()=>{

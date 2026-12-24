@@ -12,14 +12,14 @@ export function createPdfHandler({getConfig=config,render=async value=>(await im
         let data;
         try{
             data=body(req);
-            if(!validDraft(data?.draft)||!validLetter(data?.letter)||!['cv','letter'].includes(data.document))throw Error();
-            if(data.document==='letter'&&!data.letter.body?.trim())throw Error();
+            if(!validDraft(data?.draft)||!validLetter(data?.letter)||!['cv','letter','both'].includes(data.document))throw Error();
+            if(data.document!=='cv'&&!data.letter.body?.trim())throw Error();
         }catch{return res.status(400).json({error:'Documento no válido.'});}
         try{
             const bytes=await render({draft:data.draft,letter:normalizeLetter(data.letter),document:data.document});
             if(!Buffer.isBuffer(bytes)||bytes.length>4_300_000||bytes.subarray(0,5).toString()!=='%PDF-')throw Error('output');
             res.setHeader('Content-Type','application/pdf');
-            res.setHeader('Content-Disposition','attachment; filename="'+(data.document==='letter'?'Carta':'CV')+'.pdf"');
+            res.setHeader('Content-Disposition','attachment; filename="'+(data.document==='letter'?'Carta':data.document==='both'?'CV_y_Carta':'CV')+'.pdf"');
             return res.status(200).send(bytes);
         }catch(error){
             if(error?.code==='BUSY')return res.status(429).json({error:'Ya se está preparando un PDF. Reintenta en unos segundos.'});

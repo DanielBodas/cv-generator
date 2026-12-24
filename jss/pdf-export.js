@@ -1,59 +1,117 @@
-/* A real, text-selectable PDF. The share action has its own user gesture for iOS/PWA. */
+/* One modal, one save action. Prepare the selected PDF privately in the
+   background so that the final tap has a fresh browser/iOS user gesture. */
 (() => {
-    let current=null,objectURL=null,file=null,controller=null,generation=0;
+    let current=null,selected='cv',objectURL=null,file=null,generation=0;
+    let pending=null,running=false,timer=null,failed=false,preferDownload=false;
     const element=id=>document.getElementById(id);
-    function release(){
-        if(objectURL)URL.revokeObjectURL(objectURL);
+    const dialog=()=>element('cv-pdf-dialog');
+    const saveButton=()=>element('cv-pdf-download');
+    const hasLetter=()=>!!String(current?.letter?.body||'').trim();
+    const available=()=>!!current&&(selected==='cv'||hasLetter());
+    const mobile=()=>matchMedia('(pointer:coarse)').matches||/iPhone|iPad|iPod/i.test(navigator.userAgent);
+    function release(delay=0){
+        const url=objectURL;
         objectURL=null;file=null;
+        if(url){if(delay)setTimeout(()=>URL.revokeObjectURL(url),delay);else URL.revokeObjectURL(url);}
+        const button=saveButton();button.removeAttribute('href');button.removeAttribute('download');
     }
     function filename(data){
         const name=String(data.profileName||'').normalize('NFKD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-zA-Z0-9_-]+/g,'-').replace(/^-|-$/g,'').slice(0,70);
-        return (data.document==='letter'?'Carta':'CV')+(name?'_'+name:'')+'.pdf';
+        const cv=data.draft?.masterConfig?.layout?.atsMode===true?'CV_ATS':'CV';
+        return (data.document==='letter'?'Carta':data.document==='both'?cv+'_y_Carta':cv)+(name?'_'+name:'')+'.pdf';
     }
-    async function generate(){
-        const id=++generation;
-        controller?.abort();controller=new AbortController();release();
-        const status=element('cv-pdf-message'),actions=element('cv-pdf-actions'),retry=element('cv-pdf-retry');
-        actions.hidden=true;retry.hidden=true;status.dataset.error='false';status.textContent='Preparando el PDF…';
-        const data=current;
+    function status(message,error=false){
+        const node=element('cv-pdf-message');node.dataset.error=String(error);node.textContent=message;
+    }
+    function primary(label,disabled,busy=false){
+        const button=saveButton();
+        button.textContent=label;button.setAttribute('aria-disabled',String(disabled));
+        button.dataset.busy=String(busy);button.setAttribute('aria-busy',String(busy));
+        button.tabIndex=disabled?-1:0;
+    }
+    function select(kind){
+        if(!current||!['cv','letter','both'].includes(kind))return;
+        ++generation;clearTimeout(timer);pending=null;release(30000);
+        selected=kind;failed=false;preferDownload=false;
+        for(const button of dialog().querySelectorAll('[data-pdf-document]')){
+            button.setAttribute('aria-pressed',String(button.dataset.pdfDocument===kind));
+            // A missing letter blocks only export, never changing the choice.
+            button.disabled=false;
+        }
+        if(!available()){
+            status('La carta de este perfil aún no tiene contenido. Puedes completarla o elegir solo el CV.');
+            primary('Editar carta',false);return;
+        }
+        status(kind==='both'?'CV y carta se guardarán juntos en un único PDF.':'');
+        primary('Preparando PDF…',true,true);
+        pending={id:generation,data:{...current,document:kind}};
+        // Coalesce rapid taps; never send two concurrent rendering requests
+        // from the same dialog or save a previously selected file.
+        timer=setTimeout(pump,120);
+    }
+    async function pump(){
+        if(running||!pending||!dialog().open)return;
+        const job=pending;pending=null;running=true;
+        const {id,data}=job;
         try{
-            const response=await fetch('/api/pdf',{method:'POST',headers:{'Content-Type':'application/json'},cache:'no-store',signal:controller.signal,
+            const response=await fetch('/api/pdf',{method:'POST',headers:{'Content-Type':'application/json'},cache:'no-store',
                 body:JSON.stringify({draft:data.draft,letter:data.letter,document:data.document})});
             if(!response.ok){let detail;try{detail=(await response.json()).error;}catch{}throw Error(detail||'No se pudo generar el PDF.');}
             const blob=await response.blob();
             if(blob.type!=='application/pdf'||!blob.size)throw Error('No se recibió un PDF válido.');
-            if(id!==generation||!element('cv-pdf-dialog').open)return;
+            if(id!==generation||!dialog().open)return;
             file=new File([blob],filename(data),{type:'application/pdf'});
             objectURL=URL.createObjectURL(file);
-            const download=element('cv-pdf-download'),open=element('cv-pdf-open'),share=element('cv-pdf-share');
-            download.href=objectURL;download.download=file.name;open.href=objectURL;
-            let shareable=false;try{shareable=!!navigator.canShare?.({files:[file]});}catch{}
-            share.hidden=!shareable;
-            status.textContent='PDF listo. Puedes guardarlo o compartirlo.';
-            actions.hidden=false;
-            // Direct download for traditional desktop browsers; iOS uses the explicit
-            // download or native share button, preserving a fresh user gesture.
-            if(matchMedia('(pointer:fine)').matches&&window.innerWidth>=1024)download.click();
+            const button=saveButton();button.href=objectURL;button.download=file.name;
+            primary('Guardar PDF',false);
         }catch(e){
-            if(id!==generation||e.name==='AbortError')return;
-            status.dataset.error='true';status.textContent=e.message||'No se pudo generar el PDF.';
-            retry.hidden=false;
+            if(id!==generation||!dialog().open)return;
+            failed=true;status(e.message||'No se pudo generar el PDF.',true);primary('Reintentar',false);
+        }finally{
+            running=false;
+            if(pending&&dialog().open)pump();
         }
     }
     function open(data){
-        current=data;const dialog=element('cv-pdf-dialog');
-        if(!dialog.open)dialog.showModal();
-        generate();
+        current=data;
+        if(!dialog().open)dialog().showModal();
+        select(data.document==='letter'?'letter':'cv');
     }
     document.addEventListener('DOMContentLoaded',()=>{
-        element('cv-pdf-retry').onclick=generate;
-        element('cv-pdf-share').onclick=async()=>{
-            if(!file)return;
+        dialog().querySelectorAll('[data-pdf-document]').forEach(button=>button.onclick=()=>{
+            if(button.dataset.pdfDocument!==selected)select(button.dataset.pdfDocument);
+        });
+        saveButton().addEventListener('keydown',event=>{
+            if(event.key===' '||(event.key==='Enter'&&!saveButton().hasAttribute('href'))){
+                event.preventDefault();saveButton().click();
+            }
+        });
+        saveButton().onclick=async event=>{
+            if(current&&!available()){
+                event.preventDefault();dialog().close();window.CVDocuments?.showLetterPanel('letter');return;
+            }
+            if(failed){event.preventDefault();select(selected);return;}
+            if(!file||!current||saveButton().getAttribute('aria-disabled')==='true'){
+                event.preventDefault();return;
+            }
+            if(current.confirmSelection?.(selected)===false){event.preventDefault();return;}
+            // On mobile use the OS save sheet when file sharing is supported.
+            // Otherwise the same real download link works in any browser.
+            let canShare=false;
+            try{canShare=!preferDownload&&mobile()&&!!navigator.share&&!!navigator.canShare?.({files:[file]});}catch{}
+            if(!canShare)return;
+            event.preventDefault();
             try{await navigator.share({files:[file],title:file.name});}
-            catch(e){if(e.name!=='AbortError')element('cv-pdf-message').textContent='No se pudo compartir. Puedes descargar o abrir el PDF.';}
+            catch(e){
+                if(e.name!=='AbortError'){
+                    preferDownload=true;status('Pulsa Guardar PDF de nuevo para descargarlo directamente.');
+                }
+            }
         };
-        element('cv-pdf-dialog').addEventListener('close',()=>{++generation;controller?.abort();});
-        window.addEventListener('pagehide',release);
+        dialog().addEventListener('close',()=>{
+            ++generation;clearTimeout(timer);pending=null;current=null;release(30000);
+        });
+        window.addEventListener('pagehide',()=>release());
     });
     window.CVPdf={open};
 })();

@@ -53,6 +53,7 @@ async function renderAllCV() {
     if (!config) return;
 
     applyTheme(config.theme, config.layout);
+    if(window.CVATS?.isActive()){await window.CVATS.render();return;}
     const plan = window.CVLayouts.resolveLayout(config);
     setupGrid(plan);
 
@@ -299,6 +300,7 @@ window.refreshCV = function() {
 };
 window.refreshSection = function(sectionId) {
     return enqueueRender(async()=>{
+        if(window.CVATS?.isActive()){await renderAllCV();document.dispatchEvent(new CustomEvent('cv-refreshed'));return;}
         const sec = window.CVConfig?.sections.find(s=>s.id===sectionId);
         const el = document.getElementById('section-'+sectionId);
         if(sec&&!sec.disabled&&el) {
@@ -402,6 +404,7 @@ function distributeSectionSpace(entries, available) {
 }
 
 function fitDocumentSections() {
+    if(window.CVATS?.isActive()){window.CVATS.fit();return;}
     const config = window.CVConfig;
     if (!config) return;
     document.querySelectorAll('#cv-page .area-container').forEach(area => {

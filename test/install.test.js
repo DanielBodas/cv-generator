@@ -35,3 +35,12 @@ test('the project has conventional root favicon formats and a consistent app ico
     assert.equal(png.readUInt32BE(16),32);assert.equal(png.readUInt32BE(20),32);
     assert.match(html,/class="cv-brand-mark"[^>]*><img src="\/favicon.svg"/);
 });
+
+test('installed iPhone gets adaptive extra top clearance, but Safari keeps ordinary safe-area spacing',()=>{
+    const cloud=fs.readFileSync(new URL('../css/cloud.css',import.meta.url),'utf8');
+    const header=fs.readFileSync(new URL('../css/document-switch.css',import.meta.url),'utf8');
+    assert.match(cloud,/--cv-safe-top:env\(safe-area-inset-top,0px\);--cv-status-clearance:0px;--cv-header-top:calc\(var\(--cv-safe-top\) \+ var\(--cv-status-clearance\)\)/);
+    assert.match(cloud,/@supports \(-webkit-touch-callout: none\) \{\s*@media \(display-mode: standalone\) and \(orientation: portrait\) and \(max-width:599px\) \{/);
+    assert.match(cloud,/--cv-status-clearance:clamp\(4px,calc\(68px - max\(44px,var\(--cv-safe-top\)\)\),24px\)/);
+    assert.match(header,/padding:var\(--cv-header-top\)[^;]+;height:calc\(48px \+ var\(--cv-header-top\)\)/);
+});

@@ -3,6 +3,8 @@ import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import chromium from '@sparticuz/chromium';
 import puppeteer from 'puppeteer-core';
+import {captureATSPage,makeATSNativePdf} from './ats-pdf.js';
+import {PDFDocument} from 'pdf-lib';
 
 const root=fileURLToPath(new URL('../',import.meta.url));
 const origin='https://cv-export.invalid';
@@ -60,14 +62,44 @@ export async function renderPdf({draft,letter,document}){
         });
         await page.goto(origin+'/',{waitUntil:'domcontentloaded',timeout:15000});
         await page.waitForFunction(()=>window.CVCloud?.isAuthenticated()&&!document.body.classList.contains('cv-locked')&&!document.querySelector('#cv-page #loading-screen'),{timeout:18000});
-        if(document==='letter')await page.evaluate(()=>window.CVDocuments.selectDocument('letter'));
-        await page.evaluate(async()=>{
-            await window.document.fonts.ready;
-            await Promise.all([...window.document.querySelectorAll('.page-a4:not([hidden]) img')].map(img=>img.decode().catch(()=>{})));
-            if(!window.CVDocuments.isLetter())window.fitDocumentSections?.();
-        });
-        const pdf=await page.pdf({format:'A4',preferCSSPageSize:true,printBackground:true,displayHeaderFooter:false,timeout:15000});
-        return Buffer.from(pdf);
+        async function renderSelected(kind){
+            // Explicitly hide the other page in the isolated renderer. This
+            // also prevents overrides from print CSS exposing both documents.
+            await page.evaluate(kind=>{
+                if(kind==='letter')window.CVDocuments.showLetter();else window.CVDocuments.showCV();
+                const cv=window.document.getElementById('cv-page'),letter=window.document.getElementById('cv-letter-page');
+                const target=kind==='letter'?letter:cv,other=kind==='letter'?cv:letter;
+                target.hidden=false;target.style.removeProperty('display');
+                other.hidden=true;other.style.setProperty('display','none','important');
+            },kind);
+            await page.evaluate(async()=>{
+                await window.document.fonts.ready;
+                await Promise.all([...window.document.querySelectorAll('.page-a4:not([hidden]) img')].map(img=>img.decode().catch(()=>{})));
+                if(!window.CVDocuments.isLetter())window.fitDocumentSections?.();
+            });
+            if(kind==='cv'&&draft.masterConfig.layout?.atsMode===true){
+                const snapshot=await page.evaluate(captureATSPage);
+                const native=await makeATSNativePdf(snapshot);
+                if(native)return native;
+            }
+            const bytes=Buffer.from(await page.pdf({format:'A4',preferCSSPageSize:true,printBackground:true,displayHeaderFooter:false,timeout:15000}));
+            const pdf=await PDFDocument.load(bytes);
+            // Each selected sheet is exactly one page. Never return another
+            // document or an accidental blank page caused by print geometry.
+            if(pdf.getPageCount()!==1)throw Error('Document page count');
+            return bytes;
+        }
+        if(document==='both'){
+            const combined=await PDFDocument.create();
+            for(const kind of ['cv','letter']){
+                const part=await PDFDocument.load(await renderSelected(kind));
+                const copied=await combined.copyPages(part,part.getPageIndices());
+                copied.forEach(p=>combined.addPage(p));
+            }
+            combined.setTitle('Curriculum Vitae and Cover Letter');combined.setCreator('CV Studio');
+            return Buffer.from(await combined.save({useObjectStreams:false}));
+        }
+        return await renderSelected(document);
     }finally{
         try{await browser?.close();}finally{running=false;}
     }

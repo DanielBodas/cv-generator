@@ -84,10 +84,11 @@
     function ready() {const label=document.getElementById('cv-dev-label');if(label)label.hidden=environment!=='preview';document.body.classList.remove('cv-locked');document.getElementById('cv-access-layer')?.setAttribute('aria-hidden','true');setTimeout(checkFit,100);}
     function checkFit() {
         const button=document.getElementById('cv-overflow');if(!button)return;
+        if(!window.CVDocuments?.isLetter()&&window.CVATS?.isActive()){button.hidden=true;return false;}
         const overflow=window.CVDocuments?.isLetter()?window.CVDocuments.overflow():[...document.querySelectorAll('#cv-page .area-container')].some(el=>el.scrollHeight>el.clientHeight+3||el.scrollWidth>el.clientWidth+3) || [...document.querySelectorAll('#cv-page .cv-section')].some(el=>getComputedStyle(el).position!=='absolute' && window.cvSectionContentHeight?.(el)>el.clientHeight+2);
         button.hidden=!overflow;return overflow;
     }
-    function showFit() {if(window.CVDocuments?.isLetter()){showModal(`<div class="modal-header"><h2>Espacio de la carta</h2><button class="btn-close" onclick="closeModal()">×</button></div><div class="modal-body"><p class="modal-desc-text">La carta ocupa más de una página. Reduce el texto antes de exportarla.</p><button class="modal-btn" onclick="window.CVDocuments.showLetterPanel()">Editar carta</button></div>`,'btn-content');return;}showModal(`<div class="modal-header"><h2>Espacio del documento</h2><button class="btn-close" onclick="closeModal()">×</button></div><div class="modal-body"><p class="modal-desc-text">Hay contenido que podría quedar fuera de la hoja A4. Revisa los pesos de las secciones o compacta el texto antes de exportar. No se ha eliminado ningún dato de tu CV.</p><button class="modal-btn" onclick="closeModal();document.getElementById('btn-structure').click()">Revisar estructura</button></div>`);}
+    function showFit() {if(!window.CVDocuments?.isLetter()&&window.CVATS?.isActive()){openGeneralSettingsModal();return;}if(window.CVDocuments?.isLetter()){showModal(`<div class="modal-header"><h2>Espacio de la carta</h2><button class="btn-close" onclick="closeModal()">×</button></div><div class="modal-body"><p class="modal-desc-text">La carta ocupa más de una página. Reduce el texto antes de exportarla.</p><button class="modal-btn" onclick="window.CVDocuments.showLetterPanel()">Editar carta</button></div>`,'btn-content');return;}showModal(`<div class="modal-header"><h2>Espacio del documento</h2><button class="btn-close" onclick="closeModal()">×</button></div><div class="modal-body"><p class="modal-desc-text">Hay contenido que podría quedar fuera de la hoja A4. Revisa los pesos de las secciones o compacta el texto antes de exportar. No se ha eliminado ningún dato de tu CV.</p><button class="modal-btn" onclick="closeModal();document.getElementById('btn-structure').click()">Revisar estructura</button></div>`);}
     function queueSave(){
         if (!authenticated || revision===null) return;
         pending=true;status('Guardando…');clearTimeout(timer);timer=setTimeout(()=>{flush().catch(()=>{});},350);
@@ -123,7 +124,8 @@
         window.CVDocuments?.showCV();
         showModal(`<div class="modal-header"><h2>Contenido del CV</h2><button class="btn-close" onclick="closeModal()">×</button></div><div class="modal-body cv-content-panel"><div id="cv-content-list"></div></div><div class="modal-footer cv-panel-footer"><span class="cv-panel-autosave">Guardado automático</span><button type="button" class="modal-btn" onclick="closeModal()">Ver CV</button></div>`, "btn-content");
         const list=document.getElementById('cv-content-list');
-        const plan=window.CVLayouts.resolveLayout(window.CVConfig);
+        const ats=window.CVATS?.isActive();
+        const plan=ats?{areas:[{id:'ats',label:'Contenido completo'}],sections:window.CVATS.contentIds().map(id=>({section:{id},area:'ats'}))}:window.CVLayouts.resolveLayout(window.CVConfig);
         for(const area of plan.areas){
             const entries=plan.sections.filter(e=>e.area===area.id);
             if(!entries.length)continue;
@@ -141,7 +143,11 @@
             list.append(group);
         }
     }
-    function printCV(){if(window.CVDocuments?.isLetter()&&!String(letter.body||'').trim()){window.CVDocuments.showLetterPanel();return;}if(checkFit()&&!confirm('Hay contenido que podría quedar fuera de A4. ¿Exportar el PDF de todos modos?'))return;window.CVPdf.open({draft:snapshot(),letter:{...letter},document:window.CVDocuments?.isLetter()?'letter':'cv',profileName:profile.name});}
+    function printCV(){
+        const active=window.CVDocuments?.isLetter()?'letter':'cv';
+        window.CVPdf.open({draft:snapshot(),letter:{...letter},document:active,profileName:profile.name,
+            confirmSelection:kind=> !(kind==='both'||kind===active)||!checkFit()||confirm('Hay contenido que podría quedar fuera de A4. ¿Exportar el PDF de todos modos?')});
+    }
 
     async function listProfiles(){return (await request('/api/profiles')).profiles||[];}
     function getProfile(){return {...profile,revision};}
