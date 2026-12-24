@@ -130,3 +130,13 @@ test('one ATS headline and one combined summary heading in essential mode',()=>{
     assert.deepEqual(buildATS(source,{scope:'essential'}).filter(row=>row.kind==='headline').map(row=>row.text),['Digital Lead']);
     assert.deepEqual(source,original);
 });
+test('visual-only achievement microcopy never duplicates the full ATS evidence',()=>{
+    const draft=structuredClone(sectionsData);
+    draft['executive-highlights'].highlights[0].visualText='Visual only marker';
+    for(const scope of ['essential','complete']){
+        const out=atsText(draft,{scope});
+        assert.ok(out.includes('Impact detail'));
+        assert.ok(!out.includes('Visual only marker'));
+        assert.ok(!out.includes('Visual Text'));
+    }
+});

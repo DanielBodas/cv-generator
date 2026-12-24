@@ -124,6 +124,10 @@
         window.CVDocuments?.showCV();
         showModal(`<div class="modal-header"><h2>Contenido del CV</h2><button class="btn-close" onclick="closeModal()">×</button></div><div class="modal-body cv-content-panel"><div id="cv-content-list"></div></div><div class="modal-footer cv-panel-footer"><span class="cv-panel-autosave">Guardado automático</span><button type="button" class="modal-btn" onclick="closeModal()">Ver CV</button></div>`, "btn-content");
         const list=document.getElementById('cv-content-list');
+        const bank=document.createElement('button');bank.type='button';bank.className='cv-editor-link cv-evidence-entry';
+        bank.innerHTML='<span><strong>Banco de hitos</strong><small>Información profesional reutilizable en tus perfiles</small></span><span aria-hidden="true">›</span>';
+        bank.onclick=()=>window.CVEvidence.show();list.append(bank);
+
         const ats=window.CVATS?.isActive();
         const plan=ats?{areas:[{id:'ats',label:'Contenido completo'}],sections:window.CVATS.contentIds().map(id=>({section:{id},area:'ats'}))}:window.CVLayouts.resolveLayout(window.CVConfig);
         for(const area of plan.areas){

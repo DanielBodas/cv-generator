@@ -120,7 +120,7 @@ export function buildATS(data={},options={}){
         rows(data['executive-highlights']?.highlights).forEach(item=>{
             if(typeof item!=='object'||!item){add('paragraph',item);return;}
             styled('paragraph',[[item.label,'label'],[essential?suggestATSDescription(item.text):item.text,'detail']],': ');
-            extras(item,['label','text']).forEach(v=>add('paragraph',v));
+            extras(item,['label','text','visualText']).forEach(v=>add('paragraph',v));
         });
         extras(data['executive-highlights'],['highlights']).forEach(v=>add('paragraph',v));
     };

@@ -598,6 +598,17 @@ function sectionPresentationControls(sectionId,root) {
         }
 
     }
+    if(sectionId==='executive-highlights'&&window.CVInfographic?.enabled(window.CVConfig.layout)){
+        const title=document.createElement('div');title.className='cv-editor-section-label';title.textContent='Texto breve del impacto visual';placement.append(title);
+        const items=window.CVSectionsData?.['executive-highlights']?.highlights||[];
+        items.forEach(item=>{
+            const label=document.createElement('label');label.className='cv-evidence-field';label.textContent=item.label;
+            const input=document.createElement('textarea');input.className='dynamic-input';input.rows=2;input.maxLength=180;input.placeholder=item.text||'';
+            input.value=(sec.infographicMetricBriefs||[]).find(x=>x.label===item.label)?.text||'';
+            input.onchange=()=>{sec.infographicMetricBriefs=(sec.infographicMetricBriefs||[]).filter(x=>x.label!==item.label);if(input.value.trim())sec.infographicMetricBriefs.push({label:item.label,text:input.value.trim()});saveConfig();};
+            label.append(input);placement.append(label);
+        });
+    }
     root.append(placement);
 }
 function openDataEditorModal(sectionId,tab='data',openPath=null,previousScroll=0,fromATSDesign=false) {
@@ -634,7 +645,7 @@ function openDataEditorModal(sectionId,tab='data',openPath=null,previousScroll=0
 }
 const fieldNames={
     name:'Nombre',roles:'Perfiles profesionales',role:'Puesto o función',company:'Empresa',dates:'Periodo',description:'Descripción',
-    text:'Texto',label:'Título',degree:'Titulación',school:'Centro',year:'Año',tags:'Etiquetas',category:'Categoría',items:'Elementos',
+    text:'Texto completo',visualText:'Texto breve (diseño infográfico)',label:'Título',degree:'Titulación',school:'Centro',year:'Año',tags:'Etiquetas',category:'Categoría',items:'Elementos',
     skills:'Competencias',experience:'Trayectoria',education:'Formación',initiatives:'Iniciativas',highlights:'Hitos',languages:'Idiomas',
     code:'Nivel',pct:'Dominio (%)',organization:'Organización',email:'Correo',phone:'Teléfono',location:'Ubicación',linkedin:'LinkedIn',
     github:'GitHub',photo:'Ruta de la foto',headline:'Titular',title:'Título',institution:'Institución'
