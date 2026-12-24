@@ -393,7 +393,7 @@ function updateLayoutFitFeedback(){
     const label=document.getElementById('cv-layout-fit');if(!label)return;
     const page=document.getElementById('cv-page');
     const summarized=page.querySelectorAll('.is-minimized,.is-micro,.overflow-indicator').length;
-    const overflow=[...page.querySelectorAll('.area-container')].some(el=>el.scrollHeight>el.clientHeight+3||el.scrollWidth>el.clientWidth+3)||[...page.querySelectorAll('.cv-section')].some(el=>window.cvSectionContentHeight(el)>el.clientHeight+2);
+    const overflow=window.cvVisualOverflow?.()||false;
     label.hidden=!summarized&&!overflow;
     label.textContent=overflow?'Hay secciones que necesitan más espacio. Ajusta la distribución antes de exportar.':
         summarized?('Se han resumido '+summarized+(summarized===1?' elemento':' elementos')+' para encajar. No se eliminan datos.'):'';

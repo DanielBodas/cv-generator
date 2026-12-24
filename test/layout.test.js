@@ -49,3 +49,19 @@ test('direct pan uses unused margins even when the page fits',()=>{
     const edge=context.computeCVZoomLayout(794,1123,1000,700,null,99999,0);
     assert.equal(edge.x,edge.maxX);
 });
+
+test('open dock uses available blank margin before shrinking the fitted paper',()=>{
+    const full=context.computeCVZoomLayout(794,1123,390,602,null,0,0);
+    const safe=context.computeDockSafeHeight(794,1123,390,602,{left:35,right:355,top:548});
+    const next=context.computeCVZoomLayout(794,1123,390,safe,null,0,0);
+    assert.ok((safe+next.h)/2<=542+.01);assert.ok(next.scale<=full.scale);
+    const roomy=context.computeDockSafeHeight(794,1123,390,796,{left:35,right:355,top:742});
+    assert.equal(roomy,796);
+});
+test('collapsed dock can occupy blank margin without covering any document content',()=>{
+    const dock={left:7,right:45,top:548},open=context.computeDockSafeHeight(794,1123,390,602,dock);
+    const hidden=context.computeDockSafeHeight(794,1123,390,602,dock,1070);
+    const h=context.computeCVZoomLayout(794,1123,390,hidden,null,0,0);
+    assert.ok(hidden>open);assert.ok((hidden-h.h)/2+1070*h.scale<=542+.01);
+    assert.equal(context.computeDockSafeHeight(794,1123,1000,700,{left:7,right:45,top:646}),700);
+});

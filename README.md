@@ -67,3 +67,6 @@ En Contenido → Banco de hitos se conservan hechos, contexto, organización, pe
 ### Lectura de experiencia en ATS
 Cada puesto se exporta como un bloque de texto seleccionable: cargo, empresa, ubicación si consta, y periodo MM/AAAA - MM/AAAA (o Present), cada uno en una línea independiente. Los calificadores separados por un guion pasan al contexto de la descripción y no se confunden con la empresa. En Contenido → Experiencia (ATS) se pueden corregir estos campos de salida sin alterar el CV visual. El modal de exportación PDF permite elegir Visual o ATS directamente, sin guardar cambios de diseño.
 Las correcciones ATS de puesto, empresa y ubicación acompañan al mismo registro cuando se editan su título, empresa o fechas en Contenido. El guardado del CV y de la corrección se realiza en la misma revisión. Se protege cualquier corrección ya asociada a otro puesto.
+
+### Ajuste del documento en móvil
+La barra abierta ocupa el margen disponible sin tapar la hoja; al cerrarla se aprovecha el espacio adicional solo si el botón no cubre contenido. La cabecera infográfica mide sus bloques reales y ajusta la altura de la fila antes de repartir el resto del A4. El aviso distingue contenido recortado de un simple excedente de padding y se recalcula al cargar fuentes o regresar a la app.

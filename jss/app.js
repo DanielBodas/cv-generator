@@ -386,6 +386,53 @@ window.cvSectionContentHeight = function(el) {
         (parseFloat(getComputedStyle(child).marginBottom) || 0))) + (parseFloat(style.paddingBottom) || 0);
 };
 
+/** Measure the paper in layout pixels, independently of screen zoom. A
+ * scrollHeight can exceed a grid area solely because it includes unused bottom
+ * padding. Warn only if normal-flow content actually crosses a clipping edge. */
+window.cvVisualOverflow=function(){
+    const paper=document.getElementById('cv-page');
+    if(!paper||paper.hidden)return false;
+    const scale=paper.getBoundingClientRect().width/Math.max(1,paper.offsetWidth);
+    const tolerance=Math.max(.5,scale*2);
+    return [...paper.querySelectorAll('.area-container')].some(area=>{
+        const bounds=area.getBoundingClientRect();
+        return [...area.querySelectorAll(':scope > .cv-section')].some(section=>{
+            if(getComputedStyle(section).position==='absolute')return false;
+            const r=section.getBoundingClientRect();
+            const bottom=r.top+window.cvSectionContentHeight(section)*scale;
+            if(r.top<bounds.top-tolerance||
+                r.left<bounds.left-tolerance||r.right>bounds.right+tolerance||
+                bottom>Math.min(r.bottom,bounds.bottom)+tolerance)return true;
+            return [...section.children].some(child=>{
+                const style=getComputedStyle(child);
+                if(style.display==='none'||style.position==='absolute'||style.position==='fixed')return false;
+                return child.scrollWidth>child.clientWidth+3&&child.getBoundingClientRect().right>=r.right-tolerance;
+            });
+        });
+    });
+};
+/** A configured editorial header is a minimum, not a crop boundary. Refit
+ * its actual measured contents before distributing the rest of the A4. */
+function fitEditorialHeader(page,config){
+    const plan=window.CVLayouts.resolveLayout(config),top=page.querySelector('.area-top');
+    if(!top)return;
+    page.style.gridTemplateRows=plan.rows;
+    top.style.rowGap='0px';
+    const sections=[...top.querySelectorAll(':scope > .cv-section')];
+    const natural=sections.reduce((sum,el)=>{
+        el.style.flex='0 0 auto';el.style.removeProperty('height');el.__measuring=true;
+        el.__fitContent?.();el.__measuring=false;
+        const css=getComputedStyle(el);
+        return sum+Math.ceil(Math.max(el.offsetHeight,window.cvSectionContentHeight(el)))+
+            (parseFloat(css.marginTop)||0)+(parseFloat(css.marginBottom)||0);
+    },0);
+    const css=getComputedStyle(top),padding=(parseFloat(css.paddingTop)||0)+(parseFloat(css.paddingBottom)||0);
+    // Keep an actual small breathing margin after the top band. Preserve
+    // the configured height if sufficient; do not alter the persisted layout.
+    const wanted=Math.max(plan.topHeight,Math.ceil(natural+padding+12));
+    const height=Math.min(Math.max(plan.topHeight,page.clientHeight-260),wanted);
+    page.style.gridTemplateRows=height+'px minmax(0,1fr)';
+}
 /** First reserve actual content needs, then share remaining space by configured priority. */
 function distributeSectionSpace(entries, available) {
     const budgets = entries.map(e => e.minimum);
@@ -413,7 +460,9 @@ function fitDocumentSections() {
     if(window.CVATS?.isActive()){window.CVATS.fit();return;}
     const config = window.CVConfig;
     if (!config) return;
-    const editorial=config.layout.visualStyle==='infographic'&&document.getElementById('cv-page')?.dataset.layout==='header';
+    const page=document.getElementById('cv-page');
+    const editorial=config.layout.visualStyle==='infographic'&&page?.dataset.layout==='header';
+    if(editorial)fitEditorialHeader(page,config);
     document.querySelectorAll('#cv-page .area-container').forEach(area => {
         area.style.rowGap = '0px';
         const sections = [...area.querySelectorAll(':scope > .cv-section')].filter(el => getComputedStyle(el).position !== 'absolute');
@@ -495,6 +544,57 @@ function computeCVZoomLayout(width,height,availableWidth,availableHeight,scale,x
     const maxY=Math.abs(h-availableHeight)/2;
     return {fit,scale:zoom,w,h,maxX,maxY,x:maxX===0?0:clamp(x,-maxX,maxX),y:maxY===0?0:clamp(y,-maxY,maxY)};
 }
+/** Find the usable fit height when controls float over the canvas. An open
+ * dock never intersects the sheet; a collapsed button may use only blank
+ * margin beside/below the document. All values are CSS viewport pixels. */
+function computeDockSafeHeight(width,height,aw,ah,dock,inkBottom=height){
+    if(!dock||!(dock.top>=0&&dock.top<ah))return ah;
+    const full=computeCVZoomLayout(width,height,aw,ah,null,0,0);
+    const left=(aw-full.w)/2,right=left+full.w;
+    if(dock.right<=left||dock.left>=right)return ah;
+    const cap=Math.max(1,dock.top-6),ink=Math.max(0,Math.min(height,inkBottom));
+    if(ink===0)return ah;
+    const centeredTop=(ah-full.h)/2;
+    const contentBottom=centeredTop+ink*full.scale;
+    if(contentBottom<=cap)return ah;
+    const shift=contentBottom-cap;
+    // Shift into the free space above the paper before reducing the scale.
+    if(shift<=centeredTop)return Math.max(full.h,ah-2*shift);
+    // For a collapsed dock, only the real remaining paper margin can sit
+    // beneath the button. An open dock passes the full page as inkBottom.
+    return Math.max(1,Math.min(ah,height*cap/Math.max(1,ink)));
+}
+function mobileDockFitHeight(page,viewport,aw,ah){
+    if(!matchMedia('(max-width:1023px)').matches)return ah;
+    const shell=document.querySelector('.cv-tool-shell');
+    if(!shell||!shell.offsetHeight)return ah;
+    const v=viewport.getBoundingClientRect(),d=shell.getBoundingClientRect();
+    const size=shell.offsetHeight,edge=7,openWidth=Math.min(320,aw-2*edge);
+    // Reserve the entire open pill during its animation. Only release the
+    // extra canvas after it is actually a circle, never underneath a moving bar.
+    const hidden=document.body.classList.contains('cv-tools-hidden')&&shell.offsetWidth<=size+2;
+    const dock={top:d.top-v.top,left:hidden?(document.body.dataset.dockSide==='left'?edge:aw-size-edge):(aw-openWidth)/2,
+        right:hidden?(document.body.dataset.dockSide==='left'?edge+size:aw-edge):(aw+openWidth)/2};
+    let ink=page.offsetHeight;
+    if(hidden){
+        const full=computeCVZoomLayout(page.offsetWidth,page.offsetHeight,aw,ah,null,0,0);
+        const box=page.getBoundingClientRect(),scale=box.width/Math.max(1,page.offsetWidth);
+        if(scale>0){
+            const left=(aw-full.w)/2;
+            // Collapsed circle may occupy blank footer at its chosen edge,
+            // but never any text or section content.
+            const items=[...page.querySelectorAll(page.id==='cv-page'&&!page.classList.contains('cv-ats-page')?'.cv-section':'.ats-content,.cv-letter-content')];
+            const hits=items.map(e=>{
+                const r=e.getBoundingClientRect(),x=left+(r.left-box.left)/scale*full.scale,
+                    right=left+(r.right-box.left)/scale*full.scale;
+                const end=(r.top-box.top)/scale+(e.classList.contains('cv-section')?window.cvSectionContentHeight(e):r.height/scale);
+                return {x,right,end};
+            }).filter(e=>e.right>dock.left&&e.x<dock.right);
+            if(items.length)ink=Math.min(page.offsetHeight,Math.max(0,...hits.map(e=>e.end)));
+        }
+    }
+    return computeDockSafeHeight(page.offsetWidth,page.offsetHeight,aw,ah,dock,ink);
+}
 function zoomPanAt(x,y,anchorX,anchorY,oldScale,newScale) {
     const ratio = newScale/oldScale;
     return {x:anchorX-(anchorX-x)*ratio,y:anchorY-(anchorY-y)*ratio};
@@ -504,10 +604,11 @@ window.adjustCVScale = function() {
     const page=document.querySelector('#cv-wrapper .page-a4:not([hidden])'),wrapper=document.getElementById('cv-wrapper');
     const viewport=wrapper?.parentElement;
     if (!page || !viewport || window.matchMedia('print').matches) return;
-    const width=page.offsetWidth,height=page.offsetHeight,aw=viewport.clientWidth,ah=viewport.clientHeight;
+    const width=page.offsetWidth,height=page.offsetHeight,aw=viewport.clientWidth,fullHeight=viewport.clientHeight;
+    const ah=mobileDockFitHeight(page,viewport,aw,fullHeight);
     if (!(width>0&&height>0&&aw>0&&ah>0)) return;
     const layout=computeCVZoomLayout(width,height,aw,ah,cvZoom.scale,cvZoom.x,cvZoom.y);
-    cvZoom.layout=layout;cvZoom.x=layout.x;cvZoom.y=layout.y;
+    layout.viewportHeight=ah;cvZoom.layout=layout;cvZoom.x=layout.x;cvZoom.y=layout.y;
     if(cvZoom.scale!==null)cvZoom.scale=layout.scale;
     wrapper.style.width=layout.w+'px';wrapper.style.height=layout.h+'px';
     wrapper.style.left=((aw-layout.w)/2+layout.x)+'px';wrapper.style.top=((ah-layout.h)/2+layout.y)+'px';
@@ -528,7 +629,7 @@ function zoomCV(next,clientX,clientY) {
     if(scale<=layout.fit+.001){fitCV();return;}
     const rect=viewport.getBoundingClientRect();
     const ax=clientX==null?0:clientX-rect.left-rect.width/2;
-    const ay=clientY==null?0:clientY-rect.top-rect.height/2;
+    const ay=clientY==null?0:clientY-rect.top-(layout.viewportHeight||rect.height)/2;
     const pan=zoomPanAt(cvZoom.x,cvZoom.y,ax,ay,layout.scale,scale);
     cvZoom.scale=scale;cvZoom.x=pan.x;cvZoom.y=pan.y;window.adjustCVScale();
 }
@@ -636,11 +737,36 @@ document.addEventListener('DOMContentLoaded',()=>{
     }
     leftToggle.addEventListener('click',()=>retractDock('left'));
     toggle.addEventListener('click',()=>retractDock('right'));
-    mobileDock.addEventListener('change',()=>updateDockLabels(document.body.classList.contains('cv-tools-hidden')));
+    mobileDock.addEventListener('change',()=>{updateDockLabels(document.body.classList.contains('cv-tools-hidden'));window.adjustCVScale();});
+    const shell=document.querySelector('.cv-tool-shell');
+    shell?.addEventListener('transitionend',event=>{if(event.propertyName==='width'||event.propertyName==='right')window.adjustCVScale();});
+    // WebKit can delay CSS transitions in low-power mode. Observe the actual
+    // collapsed width rather than assuming a timeout means the pill is gone.
+    if(shell&&typeof ResizeObserver==='function'){
+        let settled=null;
+        new ResizeObserver(()=>{
+            const next=document.body.classList.contains('cv-tools-hidden')&&shell.offsetWidth<=shell.offsetHeight+2;
+            if(next!==settled){settled=next;window.adjustCVScale();}
+        }).observe(shell);
+    }
     updateDockLabels(false);
     setupCanvasZoom();
     window.adjustCVScale();
 });
+let paperFitFrame=null;
+function schedulePaperRefit(){
+    if(!window.CVConfig||document.visibilityState==='hidden'||document.body.classList.contains('cv-locked')||document.querySelector('#cv-page #loading-screen'))return;
+    if(paperFitFrame!==null)cancelAnimationFrame(paperFitFrame);
+    paperFitFrame=requestAnimationFrame(()=>{
+        paperFitFrame=null;
+        if(!document.getElementById('cv-page')?.hidden)fitDocumentSections();
+        window.adjustCVScale();
+        window.CVCloud?.checkFit();
+    });
+}
+document.fonts?.addEventListener?.('loadingdone',schedulePaperRefit);
+document.addEventListener('visibilitychange',schedulePaperRefit);
+window.addEventListener('orientationchange',schedulePaperRefit);
 window.addEventListener('resize',window.adjustCVScale);
 window.visualViewport?.addEventListener('resize',window.adjustCVScale);
 window.addEventListener('afterprint',window.adjustCVScale);
