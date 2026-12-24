@@ -53,6 +53,7 @@ async function renderAllCV() {
     if (!config) return;
 
     applyTheme(config.theme, config.layout);
+    document.getElementById('cv-page').dataset.visualStyle=window.CVInfographic?.enabled(config.layout)?'infographic':'classic';
     if(window.CVATS?.isActive()){await window.CVATS.render();return;}
     const plan = window.CVLayouts.resolveLayout(config);
     setupGrid(plan);
@@ -244,6 +245,7 @@ async function populateSection(cfg, el, areaWeights = null) {
         if (renderer.script) {
             await loadSectionScript(cfg.id, templatePath, data, cfg, el);
         }
+        if(window.CVInfographic?.enabled(window.CVConfig.layout))window.CVInfographic.decorate(sectionId,el,data,cfg);
 
         const debugLvl = window.CVConfig.layout.debugLayout || 0;
         if (debugLvl > 0) {

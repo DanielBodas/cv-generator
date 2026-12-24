@@ -1,0 +1,73 @@
+/* Optional visual layer: it derives graphics from explicit data, not inferred ratings.
+   All charts have text labels; ATS and other designs remain untouched. */
+const NS='http://www.w3.org/2000/svg';
+export const infographicEnabled=layout=>layout?.visualStyle==='infographic'&&layout?.atsMode!==true;
+export function parseMetricLabel(label){
+    const parts=String(label||'').trim().split(/\s*[·•]\s*/);
+    const parse=part=>{
+        const m=part.match(/^(~|≈)?\s*(\d+(?:[.,]\d+)?)\s*(%|\+)?\s+(.+)$/);
+        if(!m)return null;
+        const value=Number(m[2].replace(',','.')),percent=m[3]==='%';
+        if(!Number.isFinite(value)||value<0||percent&&value>100)return null;
+        return {value,kind:percent?'percent':'count',approximate:!!m[1],lowerBound:m[3]==='+',unit:m[4].trim(),display:(m[1]?'≈':'')+m[2]+(m[3]||'')};
+    };
+    const primary=parse(parts[0]);
+    if(!primary)return null;
+    const secondary=parts.slice(1).map(parse);
+    if(secondary.some(x=>!x))return null;
+    return {primary,secondary};
+}
+export function comparableBubbleSize(value,max){return max>0&&value>=0?Math.sqrt(value/max):0;}
+const months=['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'];
+function dateMonth(value,now){
+    const v=String(value||'').trim();
+    if(/^(present|current|now|actualidad|presente)$/i.test(v))return {month:now.getUTCFullYear()*12+now.getUTCMonth()+1,year:now.getUTCFullYear(),current:true};
+    const m=v.match(/^([A-Za-z]+)\s+(\d{4})$/);if(m){const i=months.indexOf(m[1].slice(0,3).toLowerCase());if(i>=0)return {month:Number(m[2])*12+i,year:Number(m[2])};}
+    const iso=v.match(/^(\d{4})-(\d{2})$/);if(iso&&Number(iso[2])>=1&&Number(iso[2])<=12)return {month:Number(iso[1])*12+Number(iso[2])-1,year:Number(iso[1])};
+    return null; // year-only/unknown dates aren't precise enough for month-length graphics
+}
+export function careerTimeline(items,now=new Date()){
+    const ranges=items.map((item,index)=>{
+        const parts=String(item.dates||'').split(/\s+[–—-]\s+|[–—]/);if(parts.length!==2)return null;
+        const start=dateMonth(parts[0],now),end=dateMonth(parts[1],now);
+        if(!start||!end||end.month<=start.month)return null;
+        return {index,role:String(item.role||''),dates:String(item.dates||''),start:start.month,end:end.month,startYear:start.year,endYear:end.year,current:end.current===true};
+    });
+    if(!ranges.length||ranges.some(x=>!x))return null;
+    ranges.sort((a,b)=>a.start-b.start||a.end-b.end);const start=ranges[0].start,end=Math.max(...ranges.map(r=>r.end)),span=end-start;
+    const lanes=[];for(const r of ranges){let lane=lanes.findIndex(last=>last<=r.start);if(lane<0)lane=lanes.length;lanes[lane]=r.end;r.lane=lane;r.left=(r.start-start)/span;r.width=(r.end-r.start)/span;}
+    return {startYear:ranges[0].startYear,endLabel:ranges.some(r=>r.current)?'Present':String(Math.floor(end/12)),lanes:lanes.length,ranges};
+}
+export function cefrLevel(code){return ['A1','A2','B1','B2','C1','C2'].indexOf(String(code).toUpperCase())+1;}
+function el(tag,cls,text){const node=document.createElement(tag);if(cls)node.className=cls;if(text!==undefined)node.textContent=text;return node;}
+const paths={impact:'M12 2v3m0 14v3M2 12h3m14 0h3M12 12l5-5M12 12v-4',briefcase:'M3 7h18v13H3zM8 7V4h8v3M3 12h18M10 12v2h4v-2',strategy:'M3 17l6-6 4 4 8-8M15 7h6v6',data:'M3 6c0-4 18-4 18 0v12c0 4-18 4-18 0zM3 6c0 4 18 4 18 0M3 12c0 4 18 4 18 0',cloud:'M7 18h11a4 4 0 0 0 .3-8A6 6 0 0 0 7 8a5 5 0 0 0 0 10z',people:'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M22 21v-2a4 4 0 0 0-3-4M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8M17 3a4 4 0 0 1 0 8',ai:'M12 2l2.8 7.2L22 12l-7.2 2.8L12 22l-2.8-7.2L2 12l7.2-2.8z',code:'M8 6l-6 6 6 6m8-12 6 6-6 6M14 4l-4 16',education:'M2 9l10-5 10 5-10 5zM6 11v6l6 3 6-3v-6',language:'M2 4h20v13H9l-5 4v-4H2zM7 9h10M7 13h7',profile:'M3 5h18v14H3zM7 9h4M7 13h10M7 16h10',initiative:'M12 2l3 6 7 1-5 5 1 8-6-4-6 4 1-8-5-5 7-1z'};
+function icon(kind){const svg=document.createElementNS(NS,'svg');svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('aria-hidden','true');svg.classList.add('info-icon');const p=document.createElementNS(NS,'path');p.setAttribute('d',paths[kind]||paths.impact);svg.append(p);return svg;}
+function kindFor(text){const s=String(text).toLowerCase();if(/community|team|people|adoption/.test(s))return 'people';if(/cloud|kubernetes|platform|delivery/.test(s))return 'cloud';if(/agents?|\bai\b|llm/.test(s))return 'ai';if(/data|analytics|intelligence/.test(s))return 'data';if(/web|api|code|product development/.test(s))return 'code';return 'strategy';}
+function ring(metric){const wrap=el('span','metric-ring');const svg=document.createElementNS(NS,'svg');svg.setAttribute('viewBox','0 0 56 56');svg.setAttribute('aria-hidden','true');for(const className of ['ring-track','ring-fill']){const c=document.createElementNS(NS,'circle');c.setAttribute('cx','28');c.setAttribute('cy','28');c.setAttribute('r','23');c.setAttribute('pathLength','100');c.setAttribute('class',className);if(className==='ring-fill')c.setAttribute('stroke-dasharray',`${metric.value} ${100-metric.value}`);svg.append(c);}wrap.append(svg,el('b','ring-value',metric.display));return wrap;}
+function dots(metric,max){const wrap=el('span','metric-dots');wrap.setAttribute('aria-hidden','true');if(max!==undefined&&max>0){const bubble=el('i','metric-bubble');bubble.style.width=bubble.style.height=(48*comparableBubbleSize(metric.value,max))+'px';wrap.append(bubble);return wrap;}
+    if(metric.value>=1&&metric.value<=60&&Number.isInteger(metric.value)){wrap.classList.toggle('metric-dots-small',metric.value>12);wrap.style.gridTemplateColumns=`repeat(${Math.min(metric.value,metric.value>12?8:4)}, 1fr)`;for(let i=0;i<metric.value;i++)wrap.append(el('i'));}else wrap.append(icon('impact'));return wrap;}
+function decorateHighlights(section,data){
+    const metrics=(data.highlights||[]).map(h=>parseMetricLabel(h.label));
+    const cards=[...section.querySelectorAll('.highlight-card')];
+    const units=new Map();metrics.forEach(m=>{if(m?.primary.kind==='count'){const key=m.primary.unit.toLowerCase();const values=units.get(key)||[];values.push(m.primary.value);units.set(key,values);}});
+    cards.forEach((card,index)=>{const metric=metrics[index],label=card.querySelector('.card-label');if(!metric||!label)return;const p=metric.primary,head=el('div','metric-head');const values=units.get(p.unit.toLowerCase());const graph=p.kind==='percent'?ring(p):dots(p,values?.length>1?Math.max(...values):undefined);const copy=el('div','metric-copy');if(p.kind!=='percent')copy.append(el('b','metric-value',p.display));copy.append(el('span','metric-unit',p.unit));for(const second of metric.secondary)copy.append(el('span','metric-secondary',`${second.display} ${second.unit}`));head.append(graph,copy);label.replaceWith(head);card.classList.add('info-metric-card');});
+}
+const careerColors=['#176b83','#2d8591','#477c9d','#7794b0','#a2b3c5','#c1cbd6'];
+function decorateCareer(section,data,cfg){
+    const rows=[...section.querySelectorAll('.exp-item')];const items=(data.experience||[]).slice(0,rows.length);const timeline=careerTimeline(items);if(!timeline)return;
+    const chart=el('div','info-career-timeline'),label=el('div','info-career-caption');label.append(el('b','',String(timeline.startYear)),el('span','','Career timeline · duration by role'),el('b','',timeline.endLabel));chart.append(label);const track=el('div','info-career-track');track.style.height=(timeline.lanes*9+2)+'px';
+    for(const range of timeline.ranges){const color=careerColors[Math.min(range.index,careerColors.length-1)];const segment=el('span','info-career-segment');segment.style.left=(range.left*100)+'%';segment.style.width=(range.width*100)+'%';segment.style.top=(range.lane*9+1)+'px';segment.style.backgroundColor=color;segment.title=range.role+' · '+range.dates;track.append(segment);rows[range.index]?.style.setProperty('--info-role-color',color);}
+    track.setAttribute('role','img');track.setAttribute('aria-label',timeline.ranges.map(r=>r.role+' '+r.dates).join('; '));chart.append(track);const existing=section.querySelector('.experience-journey');if(existing)existing.replaceWith(chart);else section.querySelector('.experience-list')?.before(chart);
+}
+export function decorateInfographic(id,section,data,cfg){
+    const heading=section.querySelector(':scope > h2'),headIcon={about:'profile','executive-highlights':'impact',experience:'briefcase','methods-tools':'strategy',iniciatives:'initiative',education:'education',languages:'language'}[id];if(heading&&headIcon)heading.prepend(icon(headIcon));
+    if(id==='executive-highlights')decorateHighlights(section,data);
+    if(id==='experience'){
+        if(cfg.infographicTimeline!==false)decorateCareer(section,data,cfg);
+        else section.querySelector('.experience-journey')?.remove();
+    }
+    if(id==='methods-tools')section.querySelectorAll('.sidebar-skill-title').forEach(title=>title.prepend(icon(kindFor(title.textContent))));
+    if(id==='iniciatives')section.querySelectorAll('.iniciatives-card').forEach(card=>{const title=card.querySelector('.iniciatives-role');if(title){const visual=el('span','initiative-symbol');visual.append(icon(kindFor(title.textContent)));card.prepend(visual);}});
+    if(id==='languages')section.querySelectorAll('.lang-pill').forEach(pill=>{const badge=pill.querySelector('.lang-level-badge'),level=cefrLevel(badge?.textContent);if(!level)return;const scale=el('span','info-cefr');scale.title='CEFR '+badge.textContent;scale.setAttribute('aria-hidden','true');for(let i=1;i<=6;i++)scale.append(el('i',i<=level?'filled':''));pill.append(scale);});
+}
+if(typeof window!=='undefined')window.CVInfographic={enabled:infographicEnabled,decorate:decorateInfographic};

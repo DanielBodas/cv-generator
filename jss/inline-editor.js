@@ -294,6 +294,7 @@ function openGeneralSettingsModal(tab='layout') {
             ${letterMode?'':atsModeSelector(false)}
             <div class="cv-editor-section-label">Plantilla visual</div>
             <div class="cv-layout-gallery">${gallery}</div>
+            ${letterMode?'':`<div class="cv-editor-section-label">Estilo visual</div><div class="cv-visual-styles" role="group" aria-label="Estilo visual"><button type="button" class="cv-ats-mode" data-visual-style="classic" aria-pressed="${config.layout.visualStyle!=='infographic'}"><span>Clásico</span><small>Tipografía y tarjetas</small></button><button type="button" class="cv-ats-mode" data-visual-style="infographic" aria-pressed="${config.layout.visualStyle==='infographic'}"><span>Infográfico</span><small>Métricas y gráficos</small></button></div>`}
             <p id="cv-layout-fit" class="modal-help-text cv-layout-fit" hidden aria-live="polite"></p>
             <button type="button" class="cv-editor-link" onclick="openStructureModal(true)"><span><strong>Organizar secciones</strong><small>Posición, orden y espacio</small></span><span aria-hidden="true">›</span></button>
         </div>
@@ -362,6 +363,7 @@ function openGeneralSettingsModal(tab='layout') {
     const modal=document.getElementById('general-settings-modal');
     updateLayoutFitFeedback();
     bindATSMode(modal);
+    modal.querySelectorAll('[data-visual-style]').forEach(button=>button.onclick=()=>{config.layout.visualStyle=button.dataset.visualStyle;saveConfig();openGeneralSettingsModal('layout');});
     modal.querySelectorAll('[data-design-choice]').forEach(button=>button.addEventListener('click',()=>{
         if(window.CVLayouts.selectDesign(config,button.dataset.designChoice)) {
             saveConfig();
@@ -580,7 +582,8 @@ function sectionPresentationControls(sectionId,root) {
     }
     if(sectionId==='experience'){
         const timeline=document.createElement('label');timeline.className='cv-editor-check';
-        const check=document.createElement('input');check.type='checkbox';check.checked=sec.showJourney!==false;check.onchange=()=>{sec.showJourney=check.checked;saveConfig();};
+        const field=window.CVInfographic?.enabled(window.CVConfig.layout)?'infographicTimeline':'showJourney';
+        const check=document.createElement('input');check.type='checkbox';check.checked=sec[field]!==false;check.onchange=()=>{sec[field]=check.checked;saveConfig();};
         timeline.append(check,document.createTextNode('Mostrar línea temporal'));placement.append(timeline);
     }
     root.append(placement);
