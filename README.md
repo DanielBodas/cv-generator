@@ -63,3 +63,6 @@ Las tarjetas de impacto alinean cifras, unidades y gráficos en un mismo espacio
 
 ### Banco de hitos profesionales
 En Contenido → Banco de hitos se conservan hechos, contexto, organización, periodo y resultados de manera independiente de todos los perfiles. La colección `career_evidence` de la misma base de datos privada almacena cada hito por propietario; las modificaciones conservan las versiones anteriores, las retiradas son archivados recuperables y las escrituras tienen control de revisión. Selecciona hechos y pulsa Copiar para IA para preparar un texto con el puesto objetivo y únicamente los datos elegidos. No se envían automáticamente a ningún proveedor. El texto breve del impacto visual se configura en Contenido → Hitos Ejecutivos → Presentación, separado de los datos completos para ATS y clientes anteriores.
+
+### Lectura de experiencia en ATS
+Cada puesto se exporta como un bloque de texto seleccionable: cargo, empresa, ubicación si consta, y periodo MM/AAAA - MM/AAAA (o Present), cada uno en una línea independiente. Los calificadores separados por un guion pasan al contexto de la descripción y no se confunden con la empresa. En Contenido → Experiencia (ATS) se pueden corregir estos campos de salida sin alterar el CV visual. El modal de exportación PDF permite elegir Visual o ATS directamente, sin guardar cambios de diseño.

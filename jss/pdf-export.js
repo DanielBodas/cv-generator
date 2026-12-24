@@ -1,7 +1,7 @@
 /* One modal, one save action. Prepare the selected PDF privately in the
    background so that the final tap has a fresh browser/iOS user gesture. */
 (() => {
-    let current=null,selected='cv',objectURL=null,file=null,generation=0;
+    let current=null,selected='cv',format='visual',objectURL=null,file=null,generation=0;
     let pending=null,running=false,timer=null,failed=false,preferDownload=false;
     const element=id=>document.getElementById(id);
     const dialog=()=>element('cv-pdf-dialog');
@@ -33,6 +33,8 @@
         if(!current||!['cv','letter','both'].includes(kind))return;
         ++generation;clearTimeout(timer);pending=null;release(30000);
         selected=kind;failed=false;preferDownload=false;
+        element('cv-pdf-format').hidden=kind==='letter';
+        for(const button of dialog().querySelectorAll('[data-pdf-format]'))button.setAttribute('aria-pressed',String(button.dataset.pdfFormat===format));
         for(const button of dialog().querySelectorAll('[data-pdf-document]')){
             button.setAttribute('aria-pressed',String(button.dataset.pdfDocument===kind));
             // A missing letter blocks only export, never changing the choice.
@@ -44,7 +46,8 @@
         }
         status(kind==='both'?'CV y carta se guardarán juntos en un único PDF.':'');
         primary('Preparando PDF…',true,true);
-        pending={id:generation,data:{...current,document:kind}};
+        const draft={...current.draft,masterConfig:{...current.draft.masterConfig,layout:{...current.draft.masterConfig.layout,atsMode:format==='ats'}}};
+        pending={id:generation,data:{...current,draft,document:kind}};
         // Coalesce rapid taps; never send two concurrent rendering requests
         // from the same dialog or save a previously selected file.
         timer=setTimeout(pump,120);
@@ -73,11 +76,12 @@
         }
     }
     function open(data){
-        current=data;
+        current=data;format=data.draft?.masterConfig?.layout?.atsMode===true?'ats':'visual';
         if(!dialog().open)dialog().showModal();
         select(data.document==='letter'?'letter':'cv');
     }
     document.addEventListener('DOMContentLoaded',()=>{
+        dialog().querySelectorAll('[data-pdf-format]').forEach(button=>button.onclick=()=>{if(format!==button.dataset.pdfFormat){format=button.dataset.pdfFormat;select(selected);}});
         dialog().querySelectorAll('[data-pdf-document]').forEach(button=>button.onclick=()=>{
             if(button.dataset.pdfDocument!==selected)select(button.dataset.pdfDocument);
         });
@@ -94,7 +98,7 @@
             if(!file||!current||saveButton().getAttribute('aria-disabled')==='true'){
                 event.preventDefault();return;
             }
-            if(current.confirmSelection?.(selected)===false){event.preventDefault();return;}
+            if(current.confirmSelection?.(selected,format)===false){event.preventDefault();return;}
             // On mobile use the OS save sheet when file sharing is supported.
             // Otherwise the same real download link works in any browser.
             let canShare=false;

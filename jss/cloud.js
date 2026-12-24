@@ -150,7 +150,7 @@
     function printCV(){
         const active=window.CVDocuments?.isLetter()?'letter':'cv';
         window.CVPdf.open({draft:snapshot(),letter:{...letter},document:active,profileName:profile.name,
-            confirmSelection:kind=> !(kind==='both'||kind===active)||!checkFit()||confirm('Hay contenido que podría quedar fuera de A4. ¿Exportar el PDF de todos modos?')});
+            confirmSelection:(kind,format)=> !(kind==='both'||kind===active)||(active==='cv'&&format!==(window.CVATS?.isActive()?'ats':'visual'))||!checkFit()||confirm('Hay contenido que podría quedar fuera de A4. ¿Exportar el PDF de todos modos?')});
     }
 
     async function listProfiles(){return (await request('/api/profiles')).profiles||[];}

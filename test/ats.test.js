@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {buildATS,atsText,cleanATSText,atsContentIds} from '../jss/ats-model.js';
+import {buildATS,atsText,cleanATSText,atsContentIds,atsJobKey,atsJobFields,normalizeATSJobDates} from '../jss/ats-model.js';
 const sectionsData={
  profile:{name:'Example Person',roles:['Digital Lead','Product Owner'],email:'person@example.test',phone:'+00 12345',location:'Example City',linkedin:'linkedin.example/person',github:'github.example/person',photo:'private-photo.svg',website:'example.test'},
  header:{name:'Example Person',headline:'Technical Lead',email:'person@example.test',phone:'+00 12345',location:'Example City'},
@@ -42,7 +42,8 @@ test('editorial metadata preserves the exact text of every structured record',()
         assert.equal(record.parts.map(part=>part.text).join(''),record.text);
     }
     const role=records.find(row=>row.kind==='entry'&&row.text.includes('Role 0'));
-    assert.deepEqual(role.parts.filter(part=>part.style!=='separator').map(part=>part.style),['title','date','organization']);
+    assert.deepEqual(role.parts.filter(part=>part.style!=='separator').map(part=>part.style),['title']);
+    const index=records.indexOf(role);assert.deepEqual(records.slice(index,index+3).map(row=>row.kind),['entry','job-company','job-date']);
     assert.ok(records.some(row=>row.kind==='section'&&row.sectionId==='education'));
     assert.ok(records.some(row=>row.parts?.[0].style==='label'));
 });
@@ -58,8 +59,8 @@ test('normalizes ligatures, invisible controls, web addresses, dates and languag
     assert.deepEqual(source,original);
     assert.match(out,/Eurofighter workflows official configuration restructuring/);
     assert.match(out,/https:\/\/linkedin.com\/in\/example\//);
-    assert.match(out,/Apr 2024 - Present/);
-    assert.match(out,/Jan 2022 - Apr 2024/);
+    assert.match(out,/04\/2024 - Present/);
+    assert.match(out,/01\/2022 - 04\/2024/);
     assert.match(out,/Spanish - Native; English - C1; French - A1/);
     assert.doesNotMatch(out,/[\u0000\u200B\uFB00-\uFB06]/);
     assert.equal(out.match(/\bPython\b/g).length,1);
@@ -78,7 +79,7 @@ test('experience descriptions have independent brief, complete and title-only mo
     assert.match(complete,/Full description stays available/);
     assert.doesNotMatch(complete,/Led product delivery with 40 engineers|Other detail/);
     const none=atsText(data,{experienceDetail:'none'});
-    for(const word of ['Product Owner','Example Co','Apr 2024 - Present','Product ownership','Other role'])assert.ok(none.includes(word),word);
+    for(const word of ['Product Owner','Example Co','04/2024 - Present','Product ownership','Other role'])assert.ok(none.includes(word),word);
     assert.doesNotMatch(none,/Led digital|Led product delivery|Other detail/);
     assert.deepEqual(data,before);
     delete experience.atsDescription;
@@ -139,4 +140,18 @@ test('visual-only achievement microcopy never duplicates the full ATS evidence',
         assert.ok(!out.includes('Visual only marker'));
         assert.ok(!out.includes('Visual Text'));
     }
+});
+
+test('parser-safe roles isolate employer and dates, preserving specialization as context',()=>{
+    const item={role:'Technical Product Owner – Digital Twin / Aircraft Mock-Up',company:'Example DS',dates:'Apr 2024 – Present',description:'Lead a product.'};
+    const jobs=[{key:atsJobKey(item),employer:'Example Defence and Space',location:'Example City, Spain'}];
+    const records=buildATS({experience:{experience:[item]}},{scope:'essential',jobs});
+    assert.deepEqual(records.filter(x=>x.kind!=='section').map(x=>[x.kind,x.text]),[
+        ['entry','Technical Product Owner'],['job-company','Example Defence and Space'],['job-location','Example City, Spain'],['job-date','04/2024 - Present'],['paragraph','Focus: Digital Twin / Aircraft Mock-Up. Lead a product.']
+    ]);
+    assert.equal(item.role,'Technical Product Owner – Digital Twin / Aircraft Mock-Up');
+    assert.equal(atsJobFields({role:'In-Service Structural Support Engineer',dates:'Sept 2017 – Dec 2020'}).title,'In-Service Structural Support Engineer');
+    assert.equal(normalizeATSJobDates('Sept 2017 – Dec 2020'),'09/2017 - 12/2020');
+    assert.equal(normalizeATSJobDates('2024 – Present'),'2024 - Present');
+    assert.equal(normalizeATSJobDates('2024-04 – 2025-03'),'04/2024 - 03/2025');
 });

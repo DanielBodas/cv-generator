@@ -1,9 +1,9 @@
-import {buildATS,atsContentIds,isLanguageDecoration,experienceDetailMode,suggestATSDescription,atsScopeMode,atsRecentRoleLimit,suggestATSHeadline} from './ats-model.js';
+import {buildATS,atsContentIds,isLanguageDecoration,experienceDetailMode,suggestATSDescription,atsScopeMode,atsRecentRoleLimit,suggestATSHeadline,atsJobKey,atsJobFields} from './ats-model.js';
 
 const isActive=()=>window.CVConfig?.layout?.atsMode===true;
 const page=()=>document.getElementById('cv-page');
 let fitted=null;
-function settings(){const layout=window.CVConfig?.layout||{};return {scope:atsScopeMode(layout.atsScope),experienceDetail:experienceDetailMode(layout.atsExperienceDetail),showInitiatives:layout.atsShowInitiatives===true,headline:typeof layout.atsHeadline==='string'?layout.atsHeadline:''};}
+function settings(){const layout=window.CVConfig?.layout||{};return {scope:atsScopeMode(layout.atsScope),experienceDetail:experienceDetailMode(layout.atsExperienceDetail),showInitiatives:layout.atsShowInitiatives===true,headline:typeof layout.atsHeadline==='string'?layout.atsHeadline:'',jobs:Array.isArray(layout.atsJobFields)?layout.atsJobFields:[]};}
 function fit(){
     const host=page(),content=host?.querySelector('.ats-content');
     if(!content||host.hidden||!host.clientHeight)return fitted;
@@ -130,4 +130,4 @@ async function render(){
     requestAnimationFrame(()=>window.adjustCVScale?.());
 }
 function contentIds(){return atsContentIds(window.CVSectionsData||{},settings());}
-window.CVATS={isActive,render,fit,contentIds,settings,suggestHeadline:()=>suggestATSHeadline(window.CVSectionsData),recentRoleLimit:atsRecentRoleLimit,isLanguageDecoration,suggestDescription:suggestATSDescription,experienceDetail:()=>experienceDetailMode(window.CVConfig?.layout?.atsExperienceDetail),info:()=>fitted};
+window.CVATS={isActive,render,fit,contentIds,settings,jobKey:atsJobKey,jobFields:item=>atsJobFields(item,settings().jobs),suggestHeadline:()=>suggestATSHeadline(window.CVSectionsData),recentRoleLimit:atsRecentRoleLimit,isLanguageDecoration,suggestDescription:suggestATSDescription,experienceDetail:()=>experienceDetailMode(window.CVConfig?.layout?.atsExperienceDetail),info:()=>fitted};

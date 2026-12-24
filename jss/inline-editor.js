@@ -728,6 +728,16 @@ function generatePremiumFormFields(obj,parent,pathKeys,sectionId,openPath=null,f
 }
 function atsRoleEditor(item,index,save){
     const root=document.createElement('div');root.className='cv-ats-role-editor';
+    const job=window.CVATS.jobFields(item),key=window.CVATS.jobKey(item),fields=document.createElement('div');fields.className='cv-ats-job-fields';
+    const current=(window.CVATS.settings().jobs||[]).find(x=>x.key===key)||{};
+    for(const [fieldName,labelText] of [['title','Puesto ATS'],['employer','Empresa ATS'],['location','Ubicación (opcional)'],['context','Especialización / contexto']]){
+        const wrap=document.createElement('label');wrap.className='field-label';wrap.textContent=labelText;
+        const input=document.createElement('input');input.className='dynamic-input';input.type='text';input.maxLength=180;input.value=typeof current[fieldName]==='string'?current[fieldName]:job[fieldName]||'';
+        input.onchange=()=>{const layout=window.CVConfig.layout;const list=Array.isArray(layout.atsJobFields)?layout.atsJobFields:[];const previous=list.find(x=>x.key===key)||{key};layout.atsJobFields=[...list.filter(x=>x.key!==key),{...previous,[fieldName]:input.value.trim()}];save();};
+        wrap.append(input);fields.append(wrap);
+    }
+    const dates=document.createElement('small');dates.className='cv-control-hint';dates.textContent='Fechas ATS: '+(job.dates||'sin periodo');fields.append(dates);root.append(fields);
+
     const label=document.createElement('label');label.className='field-label';label.textContent='Descripción breve ATS';
     const field=document.createElement('textarea');field.className='dynamic-input';field.rows=3;field.id='cv-ats-description-'+index;label.htmlFor=field.id;
     field.value=typeof item.atsDescription==='string'?item.atsDescription:'';

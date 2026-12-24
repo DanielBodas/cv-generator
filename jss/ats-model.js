@@ -28,6 +28,31 @@ const canonicalUrl=value=>{
     }catch{return v;}
 };
 const normalizeDates=value=>text(value).replace(/\s*-\s*(?=(?:[A-Za-z]{3,9}\s+\d{4}|Present\b|Current\b|\d{4}\b))/gi,' - ');
+// Workday-style parsers can split a role on a spaced dash and mistake the
+// specialization for the employer. Keep title, employer, dates and context
+// distinct. Month/year is deterministic and never invents an unknown month.
+export function atsJobKey(item){return JSON.stringify([String(item?.role||''),String(item?.company||''),String(item?.dates||'')]);}
+const monthNames=['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'];
+function monthYear(value){
+    const v=text(value).trim();if(/^(present|current|now|presente|actualidad|actual)$/i.test(v))return 'Present';
+    let m=v.match(/^([A-Za-z]+)\.?\s+(\d{4})$/);
+    if(m){const i=monthNames.indexOf(m[1].slice(0,3).toLowerCase());if(i>=0)return String(i+1).padStart(2,'0')+'/'+m[2];}
+    m=v.match(/^(\d{1,2})[/.](\d{4})$/);if(m&&+m[1]>=1&&+m[1]<=12)return m[1].padStart(2,'0')+'/'+m[2];
+    m=v.match(/^(\d{4})-(\d{2})$/);if(m&&+m[2]>=1&&+m[2]<=12)return m[2]+'/'+m[1];
+    return v;
+}
+export function normalizeATSJobDates(value){
+    const v=normalizeDates(value),range=v.split(/\s+-\s+/);
+    return range.length===2?range.map(monthYear).join(' - '):monthYear(v);
+}
+export function atsJobFields(item,overrides=[]){
+    const custom=(Array.isArray(overrides)?overrides:[]).find(x=>x?.key===atsJobKey(item))||{};
+    const role=text(item?.role),parts=role.split(/\s+(?:-|\|)\s+/);
+    const title=text(custom.title)||parts[0]||role;
+    const context=typeof custom.context==='string'?text(custom.context):parts.slice(1).join(' / ');
+    return {title,employer:text(custom.employer)||text(item?.company),location:text(custom.location)||text(item?.location),
+        dates:normalizeATSJobDates(item?.dates),context};
+}
 const skillValues=value=>Array.isArray(value)?value.flatMap(skillValues):text(value).split(/[,;]\s*/).map(v=>v.trim()).filter(Boolean);
 const skillKey=value=>text(value).toLocaleLowerCase('en').replace(/\s+/g,' ');
 // Language flags are presentation metadata, not language proficiency. Strip
@@ -140,13 +165,18 @@ export function buildATS(data={},options={}){
             const detailed=!essential||index<atsRecentRoleLimit||!!text(item.atsDescription);
             const description=detailed?atsRoleDescription(item,detailMode):'';
             const compact=essential&&!description;
-            const start=records.length;
-            styled('entry',compact?[[item.role,'title'],[item.company,'organization'],[normalizeDates(item.dates),'date']]
-                :[[item.role,'title'],[normalizeDates(item.dates),'date'],[item.company,'organization']]);
+            const start=records.length,job=atsJobFields(item,options.jobs);
+            styled('entry',[[job.title,'title']]);
             if(compact&&records.length>start)records[start].compactEntry=true;
-            add('paragraph',description);
+            // Do not concatenate job metadata on the heading or description line.
+            // Each appears exactly once, in normal left-to-right reading order.
+            add('job-company',job.employer);
+            add('job-location',job.location);
+            add('job-date',job.dates);
+            const context=job.context?'Focus: '+job.context.replace(/[.!?]$/,'')+'.':'';
+            add('paragraph',[context,description].filter(Boolean).join(' '));
             if(!essential||index<atsRecentRoleLimit||text(item.atsDescription))roleSkills.push(...skillValues(item.tags));
-            if(detailed)extras(item,['role','company','dates','description','tags','atsDescription','atsOmitDescription']).forEach(v=>add('paragraph',v));
+            if(detailed)extras(item,['role','company','dates','location','description','tags','atsDescription','atsOmitDescription']).forEach(v=>add('paragraph',v));
         }));
         sectionExtras(data.experience,['experience']);
     });

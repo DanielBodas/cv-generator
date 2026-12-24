@@ -136,3 +136,13 @@
 .cv-ats-initiative-check[hidden]{display:none!important;}
 
 #cv-page.cv-ats-page .ats-content[data-scope="essential"] [data-ats-section="about"] .ats-paragraph+.ats-paragraph{margin-top:calc(var(--ats-entry-gap)*.34);}
+
+/* Dedicated real text lines for parser-friendly employment records. */
+#cv-page.cv-ats-page .ats-content .ats-job-company{font-size:.98em;font-weight:650;color:#355975;line-height:1.13;}
+#cv-page.cv-ats-page .ats-content .ats-job-date,#cv-page.cv-ats-page .ats-content .ats-job-location{font-size:.91em;font-weight:500;line-height:1.13;color:#415b73;}
+#cv-page.cv-ats-page .ats-content .ats-job-date+.ats-paragraph,#cv-page.cv-ats-page .ats-content .ats-job-location+.ats-paragraph{margin-top:.11em;}
+#cv-page.cv-ats-page .ats-content [data-ats-section="experience"] .ats-entry-group+.ats-entry-group{margin-top:calc(var(--ats-entry-gap)*.82);}
+#cv-page.cv-ats-page .ats-content [data-ats-section="experience"] .ats-compact-entry h3{margin-bottom:0;}
+.cv-ats-job-fields{display:grid;grid-template-columns:1fr;gap:6px;border-bottom:1px solid #d5e0ed;padding-bottom:8px;margin-bottom:3px;}
+.cv-ats-job-fields label{display:grid;gap:4px;}
+.cv-ats-job-fields input{width:100%;min-width:0;background:#fff;}
