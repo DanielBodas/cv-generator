@@ -474,6 +474,7 @@ function openStructureModal(fromDesign=false) {
             <div class="cv-editor-section-label"><span>${plan.variant.name}</span><small>Configura cada sección</small></div>
             <div id="structure-sections-list" class="cv-structure-list"></div>
         </div>
+        ${atsMode?'':'<div class="modal-body" data-panel-page="settings" '+(tab==='settings'?'':'hidden')+'><div id="section-placement-controls"></div></div>'}
         <div class="modal-footer cv-panel-footer"><span class="cv-panel-autosave">Guardado automático</span><button type="button" class="modal-btn" onclick="closeModal()">Ver CV</button></div>`;
     showModal(html,'btn-structure',fromDesign?{back:()=>openGeneralSettingsModal(),backLabel:'Volver a Diseño'}:{});
     document.querySelectorAll('[data-structure-zone]').forEach(button=>button.onclick=()=>window.setStructureZone(button.dataset.structureZone));
@@ -550,41 +551,47 @@ function saveConfig() {
 function sectionPresentationControls(sectionId,root) {
     const sec=window.CVConfig.sections.find(s=>s.id===sectionId);
     if(!sec)return;
-    const appearance=document.createElement('div');appearance.className='cv-editor-card';
-    const title=document.createElement('div');title.className='cv-control-label';title.textContent='Formato visual';
-    const options=document.createElement('div');options.className='cv-section-variants cv-display-gallery';
+    const settings=document.getElementById('section-placement-controls');
+    const appearance=document.createElement('div');appearance.className='cv-section-format-panel';
     const current=()=>window.CVDisplays.mode(sec);
     const variants=window.CVDisplays.options(sectionId);
+    const density=document.createElement('div');density.className='cv-section-density';
+    const densityTitle=document.createElement('span');densityTitle.className='cv-control-label';densityTitle.textContent='Densidad';
+    const densityModes=document.createElement('div');densityModes.className='cv-weight-modes';densityModes.setAttribute('role','group');densityModes.setAttribute('aria-label','Densidad');
+    for(const [id,label] of [['detailed','Estándar'],['compact','Compacto']]){
+        const b=document.createElement('button');b.type='button';b.dataset.densityChoice=id;b.textContent=label;b.setAttribute('aria-pressed',String((sec.mode==='compact'?'compact':'detailed')===id));
+        b.onclick=()=>{sec.mode=id;densityModes.querySelectorAll('button').forEach(el=>el.setAttribute('aria-pressed',String(el===b)));saveConfig();};densityModes.append(b);
+    }
+    density.append(densityTitle,densityModes);
+    const title=document.createElement('div');title.className='cv-section-format-heading';
+    const heading=document.createElement('strong');heading.textContent='Formato visual';
+    const previewHint=document.createElement('small');previewHint.className='cv-display-peek-hint';previewHint.textContent='Ojo o pulsación larga: previsualizar';
+    title.append(heading,previewHint);
+    const options=document.createElement('div');options.className='cv-display-list';
     const updateButtons=()=>options.querySelectorAll('[data-display]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.display===current())));
     for(const variant of variants){
         const tile=document.createElement('div');tile.className='cv-display-tile';
         const button=document.createElement('button');button.type='button';button.className='cv-display-select';button.dataset.display=variant.id;button.setAttribute('aria-pressed',String(current()===variant.id));
         const diagram=document.createElement('span');diagram.className='cv-display-mini';diagram.dataset.diagram=variant.diagram;diagram.setAttribute('aria-hidden','true');
         for(let i=0;i<4;i++)diagram.append(document.createElement('i'));
+        const copy=document.createElement('span');copy.className='cv-display-copy';
         const label=document.createElement('strong');label.textContent=variant.label;
         const description=document.createElement('small');description.textContent=variant.description;
-        button.append(diagram,label,description);button.setAttribute('aria-description','Mantén pulsado o Mayús+Enter para ver sin aplicar');
+        copy.append(label,description);
+        const check=document.createElement('span');check.className='cv-display-check';check.setAttribute('aria-hidden','true');check.textContent='✓';
+        button.append(diagram,copy,check);button.setAttribute('aria-description','Mantén pulsado o Mayús+Enter para ver sin aplicar');
         window.CVFormatPreview?.bind(button,sectionId,variant.id,variant.label);
-        button.onclick=()=>{if(variant.id==='auto')delete sec.display;else sec.display=variant.id;updateButtons();root.querySelectorAll('[data-auto-only]').forEach(n=>n.hidden=current()!=='auto');saveConfig();};
+        button.onclick=()=>{if(current()===variant.id)return;if(variant.id==='auto')delete sec.display;else sec.display=variant.id;updateButtons();settings.querySelectorAll('[data-auto-only]').forEach(n=>n.hidden=current()!=='auto');saveConfig();};
         const eye=document.createElement('button');eye.type='button';eye.className='cv-display-eye';eye.setAttribute('aria-label','Vista previa de '+variant.label);
         eye.title='Ver sin aplicar';eye.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s4-6 10-6 10 6 10 6-4 6-10 6S2 12 2 12Z"/><circle cx="12" cy="12" r="2.7"/></svg>';
         eye.onclick=()=>window.CVFormatPreview.open(sectionId,variant.id,variant.label,false,eye);
         tile.append(button,eye);options.append(tile);
     }
-    const previewHint=document.createElement('small');previewHint.className='cv-display-peek-hint';previewHint.textContent='Mantén pulsado o toca el ojo para ver sin guardar.';
-    appearance.append(title,options,previewHint);root.append(appearance);
-    const density=document.createElement('div');density.className='cv-editor-card';
-    const densityTitle=document.createElement('div');densityTitle.className='cv-control-label';densityTitle.textContent='Densidad';
-    const densityModes=document.createElement('div');densityModes.className='cv-weight-modes';
-    for(const [id,label] of [['detailed','Estándar'],['compact','Compacto']]){
-        const b=document.createElement('button');b.type='button';b.dataset.densityChoice=id;b.textContent=label;b.setAttribute('aria-pressed',String((sec.mode==='compact'?'compact':'detailed')===id));
-        b.onclick=()=>{sec.mode=id;densityModes.querySelectorAll('button').forEach(el=>el.setAttribute('aria-pressed',String(el===b)));saveConfig();};densityModes.append(b);
-    }
-    const fitHint=document.createElement('small');fitHint.className='cv-control-hint';fitHint.textContent='El ajuste A4 conserva los elementos seleccionados; puede resumir detalles secundarios sin modificar tus datos.';density.append(densityTitle,densityModes,fitHint);root.append(density);
-    const advanced=document.createElement('details');advanced.className='cv-display-advanced';
-    const summary=document.createElement('summary');summary.textContent='Espacio, ubicación y contenido visible';advanced.append(summary);root.append(advanced);
+    appearance.append(density,title,options);root.append(appearance);
+    const advanced=settings;
+    const fitHint=document.createElement('small');fitHint.className='cv-control-hint';fitHint.textContent='Ajuste A4 automático. Los detalles secundarios pueden resumirse, sin borrar datos.';
     const space=document.createElement('div');space.className='cv-editor-card';space.append(weightControl(sec));advanced.append(space);
-    const placement=document.createElement('div');placement.className='cv-editor-card';
+    const placement=document.createElement('div');placement.className='cv-editor-card';advanced.append(placement);
     const plan=window.CVLayouts.resolveLayout(window.CVConfig),area=plan.sections.find(e=>e.section.id===sectionId)?.area;
     if(plan.areas.length>1){
         const location=document.createElement('label');location.className='cv-struct-location';
@@ -597,41 +604,52 @@ function sectionPresentationControls(sectionId,root) {
     const show=document.createElement('input');show.type='checkbox';show.checked=!sec.disabled;show.onchange=()=>{sec.disabled=!show.checked;saveConfig();};
     visibility.append(show,document.createTextNode('Mostrar en el CV'));placement.append(visibility);
     if(sectionId==='experience'||sectionId==='education'){
-        const limit=document.createElement('label');limit.className='cv-struct-location';
-        const label=document.createElement('span');label.textContent='Máximo de elementos (vacío = todos)';
-        const input=document.createElement('input');input.type='number';input.inputMode='numeric';input.min=1;input.max=99;input.value=sec.maxItems||'';input.className='dynamic-input';
-        input.onchange=()=>{if(!input.value)delete sec.maxItems;else sec.maxItems=Math.max(1,Math.min(99,Math.round(Number(input.value)||1)));input.value=sec.maxItems||'';saveConfig();};limit.append(label,input);placement.append(limit);
+        const total=window.CVSectionsData?.[sectionId]?.[sectionId]?.length||0;
+        const limit=document.createElement('div');limit.className='cv-section-limit';
+        const label=document.createElement('label');label.textContent='Elementos visibles';label.htmlFor='cv-section-visible-limit';
+        const input=document.createElement('input');input.id=label.htmlFor;input.type='number';input.inputMode='numeric';input.min=1;input.max=99;input.value=sec.maxItems||'';input.placeholder='Todos';input.className='dynamic-input';
+        const controls=document.createElement('div');controls.className='cv-limit-controls';
+        const all=document.createElement('button');all.type='button';all.textContent='Todos';
+        const count=document.createElement('small');count.className='cv-control-hint';
+        const sync=()=>{input.value=sec.maxItems||'';all.setAttribute('aria-pressed',String(!sec.maxItems));count.textContent=total?Math.min(sec.maxItems||total,total)+' de '+total+' elementos':'';};
+        input.onchange=()=>{if(!input.value)delete sec.maxItems;else sec.maxItems=Math.max(1,Math.min(99,Math.round(Number(input.value)||1)));sync();saveConfig();};
+        all.onclick=()=>{if(!sec.maxItems)return;delete sec.maxItems;sync();saveConfig();};
+        controls.append(input,all);limit.append(label,controls,count);sync();placement.append(limit);
     }
     if(sectionId==='experience'){
+        const detailOptions=document.createElement('details');detailOptions.className='cv-section-extra';
+        const detailSummary=document.createElement('summary');detailSummary.textContent='Detalle de los puestos';detailOptions.append(detailSummary);
         const timeline=document.createElement('label');timeline.className='cv-editor-check';timeline.dataset.autoOnly='';timeline.hidden=current()!=='auto';
         const field=window.CVInfographic?.enabled(window.CVConfig.layout)?'infographicTimeline':'showJourney';
         const check=document.createElement('input');check.type='checkbox';check.checked=sec[field]!==false;check.onchange=()=>{sec[field]=check.checked;saveConfig();};
-        timeline.append(check,document.createTextNode('Mostrar línea temporal'));placement.append(timeline);
+        timeline.append(check,document.createTextNode('Mostrar línea temporal'));detailOptions.append(timeline);
         if(window.CVInfographic?.enabled(window.CVConfig.layout)&&window.CVLayouts.resolveLayout(window.CVConfig).variant.id==='header'){
-            const detail=document.createElement('label');detail.className='cv-struct-location';detail.dataset.autoOnly='';detail.hidden=current()!=='auto';
+            const detail=document.createElement('label');detail.className='cv-struct-location';
             const title=document.createElement('span');title.textContent='Puestos con descripción (modo compacto)';
             const count=document.createElement('input');count.type='number';count.inputMode='numeric';count.min=0;count.max=99;count.value=sec.infographicDetailCount??3;count.className='dynamic-input';
             count.onchange=()=>{sec.infographicDetailCount=Math.max(0,Math.min(99,Math.round(Number(count.value)||0)));count.value=sec.infographicDetailCount;saveConfig();};
-            detail.append(title,count);placement.append(detail);
+            detail.append(title,count);detailOptions.append(detail);
             const tags=document.createElement('label');tags.className='cv-editor-check';tags.dataset.autoOnly='';tags.hidden=current()!=='auto';
             const showTags=document.createElement('input');showTags.type='checkbox';showTags.checked=sec.infographicShowRoleTags===true;
             showTags.onchange=()=>{sec.infographicShowRoleTags=showTags.checked;saveConfig();};
-            tags.append(showTags,document.createTextNode('Mostrar etiquetas de cada puesto (modo compacto)'));placement.append(tags);
+            tags.append(showTags,document.createTextNode('Mostrar etiquetas de cada puesto (modo compacto)'));detailOptions.append(tags);
         }
-
+        if(detailOptions.children.length===2){detailOptions.dataset.autoOnly='';detailOptions.hidden=current()!=='auto';}
+        advanced.append(detailOptions);
     }
     if(sectionId==='executive-highlights'&&window.CVInfographic?.enabled(window.CVConfig.layout)){
-        const title=document.createElement('div');title.className='cv-editor-section-label';title.textContent='Texto breve del impacto visual';placement.append(title);
+        const impact=document.createElement('details');impact.className='cv-section-extra';const title=document.createElement('summary');title.textContent='Texto breve del impacto visual';impact.append(title);
         const items=window.CVSectionsData?.['executive-highlights']?.highlights||[];
         items.forEach(item=>{
             const label=document.createElement('label');label.className='cv-evidence-field';label.textContent=item.label;
             const input=document.createElement('textarea');input.className='dynamic-input';input.rows=2;input.maxLength=180;input.placeholder=item.text||'';
             input.value=(sec.infographicMetricBriefs||[]).find(x=>x.label===item.label)?.text||'';
             input.onchange=()=>{sec.infographicMetricBriefs=(sec.infographicMetricBriefs||[]).filter(x=>x.label!==item.label);if(input.value.trim())sec.infographicMetricBriefs.push({label:item.label,text:input.value.trim()});saveConfig();};
-            label.append(input);placement.append(label);
+            label.append(input);impact.append(label);
         });
+        advanced.append(impact);
     }
-    advanced.append(placement);
+    advanced.append(fitHint);
 }
 function openDataEditorModal(sectionId,tab='data',openPath=null,previousScroll=0,fromATSDesign=false) {
     window.CVDocuments?.showCV();
@@ -639,15 +657,17 @@ function openDataEditorModal(sectionId,tab='data',openPath=null,previousScroll=0
     const sectionNameStr=fromATSDesign?'Descripciones ATS':sectionNames[sectionId]||sectionId.toUpperCase();
     const html=`
         <div class="modal-header"><h2>${sectionNameStr}</h2><button class="btn-close" onclick="closeModal()">×</button></div>
-        ${atsMode?'':editorTabs([['data','Contenido'],['presentation','Presentación']],tab)}
+        ${atsMode?'':editorTabs([['data','Contenido'],['presentation','Formato'],['settings','Ajustes']],tab)}
         <div class="modal-body" data-panel-page="data" ${tab==='data'?'':'hidden'}>
             <div id="section-data-fields-container"></div>
         </div>
         <div class="modal-body" data-panel-page="presentation" ${tab==='presentation'?'':'hidden'}>
             <div id="section-presentation-controls"></div>
         </div>
+        ${atsMode?'':'<div class="modal-body" data-panel-page="settings" '+(tab==='settings'?'':'hidden')+'><div id="section-placement-controls"></div></div>'}
         <div class="modal-footer cv-panel-footer"><span class="cv-panel-autosave">Guardado automático</span><button type="button" class="modal-btn" onclick="closeModal()">Ver CV</button></div>`;
     showModal(html,'btn-content',{back:fromATSDesign?()=>openATSDesign():()=>window.CVCloud.showContent(),backLabel:fromATSDesign?'Volver a Diseño':'Volver a Contenido'});
+    document.getElementById('general-settings-modal').classList.add('cv-section-editor');
     const form=document.getElementById('section-data-fields-container'),data=window.CVSectionsData[sectionId];
     if(atsMode&&sectionId==='experience'){const hint=document.createElement('p');hint.className='cv-control-hint';hint.textContent=window.CVATS.settings().scope==='essential'?'En Esencial, los primeros puestos llevan resumen automático; escribe uno propio para destacar también un puesto anterior. Tu texto completo no cambia.':'Los resúmenes se usan en modo Breve y no cambian tu descripción completa. Si no escribes uno, se usa una frase del original.';form.append(hint);}
     if(atsMode&&sectionId==='profile'){

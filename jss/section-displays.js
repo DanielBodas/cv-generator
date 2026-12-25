@@ -7,8 +7,8 @@ const catalog={
     profile:[auto,['portrait','Retrato','Foto y datos','profile'],['contact','Contacto','Identidad compacta','list'],['text','Sin fotografía','Nombre y contacto','text']],
     header:[auto,['center','Centrado','Identidad centrada','profile'],['aligned','Alineado','Encabezado y contacto','list']],
     about:[auto,['paragraph','Párrafo','Texto continuo','text'],['bullets','Puntos clave','Frases del texto','list'],['callout','Destacado','Bloque editorial','cards']],
-    experience:[auto,['list','Listado','Puestos y fechas','list'],['timeline','Línea temporal','Trayectoria por puesto','timeline'],['duration','Duración','Barras por periodo real','chart'],['cards','Tarjetas','Puesto por bloque','cards']],
-    education:[auto,['list','Listado','Títulos y centros','list'],['timeline','Cronología','Años de formación','timeline'],['cards','Tarjetas','Títulos por bloque','cards']],
+    experience:[auto,['list','Listado','Puestos y fechas','list'],['timeline','Línea temporal','Trayectoria por puesto','timeline'],['duration','Duración','Barras por periodo real','chart'],['cards','Tarjetas','Puesto por bloque','cards'],['company','Por empresa','Agrupa puestos por empresa','group']],
+    education:[auto,['list','Listado','Títulos y centros','list'],['timeline','Cronología','Años de formación','timeline'],['cards','Tarjetas','Títulos por bloque','cards'],['institution','Por centro','Agrupa títulos por centro','group']],
     'executive-highlights':[auto,['metrics','Indicadores','Cifras y gráficos reales','chart'],['cards','Tarjetas','Impactos destacados','cards'],['list','Listado','Logros y contexto','list']],
     'methods-tools':[auto,['tags','Etiquetas','Agrupadas por categoría','tags'],['list','Listado','Competencias en líneas','list'],['distribution','Distribución','Recuento por categoría','chart'],['cards','Tarjetas','Grupos de competencias','cards']],
     iniciatives:[auto,['list','Listado','Función y organización','list'],['cards','Tarjetas','Iniciativas por bloque','cards'],['metrics','Hitos','Cifras explícitas si existen','chart']],
@@ -44,6 +44,23 @@ export function languageLevel(code){
 export function educationChronology(items){
     return items.every(item=>/^\d{4}$/.test(txt(item.year)))?[...items].sort((a,b)=>Number(b.year)-Number(a.year)):[...items];
 }
+// Keep each original record, exact label and original index. Grouping never
+// merges roles, manufactures periods or changes the stored list.
+export function groupRecords(items,field){
+    const groups=new Map();
+    items.forEach((item,index)=>{
+        const label=txt(item[field]);
+        if(!groups.has(label))groups.set(label,[]);
+        groups.get(label).push({item,index});
+    });
+    return [...groups].map(([label,entries])=>({label,entries}));
+}
+function groupTarget(list,label){
+    const group=node('div','sd-record-group');
+    appendText(group,'h3','sd-group-label',label);
+    const entries=node('div','sd-group-entries');group.append(entries);list.append(group);
+    return entries;
+}
 function selectedList(cfg,list){const limit=Number(cfg.maxItems);return Number.isSafeInteger(limit)&&limit>0?list.slice(0,limit):list;}
 function omitted(list,selected,label){
     const n=list.length-selected.length;
@@ -75,8 +92,8 @@ function renderExperience(root,cfg,data,mode){
         const caption=node('div','sd-chart-caption',`${time.startYear} – ${time.endLabel} · Duration by role`);root.append(caption);
     }
     const order=mode==='timeline'&&time?[...time.ranges].sort((a,b)=>b.start-a.start).map(r=>r.index):items.map((_,i)=>i);
-    for(const i of order){
-        const item=items[i],row=node('article','sd-entry');line(row,item.role,item.company,item.dates);
+    const renderRow=(item,i,target,grouped=false)=>{
+        const row=node('article','sd-entry');line(row,item.role,grouped?'':item.company,item.dates);
         if(mode==='duration'&&time){
             const r=ranges.get(i),track=node('div','sd-duration-track'),bar=node('i');
             bar.style.left=(r.left*100)+'%';bar.style.width=(r.width*100)+'%';track.append(bar);track.setAttribute('role','img');track.setAttribute('aria-label',txt(item.dates));
@@ -87,14 +104,26 @@ function renderExperience(root,cfg,data,mode){
         const concise=cfg.mode==='compact'&&i>=recentLimit;
         detail(row,item.description,concise);tags(row,skillItems(item.tags),true);
         if(concise||cfg.mode==='compact'&&cfg.infographicShowRoleTags===false){const t=row.querySelector('.sd-tags');if(t)t.dataset.sdDefaultHidden='true';}
-        list.append(row);
-    }
+        target.append(row);
+    };
+    if(mode==='company'){
+        for(const group of groupRecords(items,'company')){
+            const target=groupTarget(list,group.label);
+            for(const {item,index} of group.entries)renderRow(item,index,target,true);
+        }
+    }else for(const i of order)renderRow(items[i],i,list);
     root.append(list);const more=omitted(full,items,['professional role','professional roles']);if(more)root.append(more);
 }
 function renderEducation(root,cfg,data,mode){
     const full=array(data.education),shown=selectedList(cfg,full),items=mode==='timeline'?educationChronology(shown):shown;
     const list=node('div','sd-stack '+(mode==='cards'?'sd-grid':mode==='timeline'?'sd-timeline':''));
-    for(const item of items){const row=node('article','sd-entry');line(row,item.degree,item.school,item.year);tags(row,skillItems(item.tags),true);list.append(row);}
+    const renderRow=(item,target,grouped=false)=>{const row=node('article','sd-entry');line(row,item.degree,grouped?'':item.school,item.year);tags(row,skillItems(item.tags),true);target.append(row);};
+    if(mode==='institution'){
+        for(const group of groupRecords(items,'school')){
+            const target=groupTarget(list,group.label);
+            for(const {item} of group.entries)renderRow(item,target,true);
+        }
+    }else for(const item of items)renderRow(item,list);
     root.append(list);const more=omitted(full,shown,['qualification','qualifications']);if(more)root.append(more);
 }
 function renderHighlights(root,cfg,data,mode){

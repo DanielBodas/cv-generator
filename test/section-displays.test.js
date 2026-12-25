@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {displayOptions,displayMode,validDisplay,summarySentences,skillItems,languageLevel,educationChronology} from '../jss/section-displays.js';
+import {displayOptions,displayMode,validDisplay,summarySentences,skillItems,languageLevel,educationChronology,groupRecords} from '../jss/section-displays.js';
 import {SECTION_IDS,validDraft} from '../server/model.js';
 test('every configured section has distinct meaningful options and legacy automatic fallback',()=>{
     for(const id of SECTION_IDS){
@@ -26,4 +26,14 @@ test('section format persists in the draft without changing source information',
     const draft={masterConfig:{theme:{},layout:{gridAreas:['main']},sections:[{id:'experience',display:'duration',mode:'compact'}]},sectionsData:{experience:{experience:[{role:'Example',dates:'Apr 2024 – Present'}]}}};
     assert.ok(validDraft(draft));
     assert.deepEqual(JSON.parse(JSON.stringify(draft)),draft);
+});
+
+test('grouped views preserve all records and their exact original indices without inventing fields',()=>{
+    const entries=[{company:'A',role:'Second'},{company:'B',role:'First'},{company:'A',role:'Earlier'},{role:'Unknown'}];
+    const groups=groupRecords(entries,'company');
+    assert.deepEqual(groups.map(g=>g.label),['A','B','']);
+    assert.deepEqual(groups[0].entries.map(x=>x.index),[0,2]);
+    assert.equal(groups.flatMap(g=>g.entries).length,entries.length);
+    assert.equal(entries[2].role,'Earlier');
+    assert.ok(validDisplay('experience','company'));assert.ok(validDisplay('education','institution'));
 });
