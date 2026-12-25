@@ -78,7 +78,7 @@ async function renderAllCV() {
 
 /** Shared visual render: preview uses its own paper/config, never the active
  * workspace, autosave, active zoom, or document lifecycle. */
-async function renderVisualPaper(page,config,sectionsData,preview=false){
+async function renderVisualPaper(page,config,sectionsData,preview=false,forceSectionId=null){
     page.dataset.visualStyle=window.CVInfographic?.enabled(config.layout)?'infographic':'classic';
     const plan = window.CVLayouts.resolveLayout(config);
     setupGrid(plan,page);
@@ -116,7 +116,7 @@ async function renderVisualPaper(page,config,sectionsData,preview=false){
 
     // Calcular pesos de secciones por área
     plan.sections.forEach(({section:sec,area}) => {
-        if (sec.disabled) return; // Omitir secciones deshabilitadas por el usuario
+        if (sec.disabled||(sec.id!==forceSectionId&&window.CVVisibility.allSectionItemsHidden(sec,sectionsData[sec.id]))) return; // Omitir secciones deshabilitadas o vacías por selección
         const w = sec.weight;
         if (typeof w === 'number' && w > 0 && areaWeights[area] !== undefined) {
             areaWeights[area] += w;
@@ -126,7 +126,7 @@ async function renderVisualPaper(page,config,sectionsData,preview=false){
     // 1. Crear de forma síncrona los "caparazones" (shells) de las secciones para renderizar el layout primero.
     const activeShells = [];
     plan.sections.forEach(({section:sec,area}) => {
-        if (sec.disabled) return;
+        if (sec.disabled||(sec.id!==forceSectionId&&window.CVVisibility.allSectionItemsHidden(sec,sectionsData[sec.id]))) return;
         const target = areaEls[area];
         if (target) {
             const el = createSectionShell(sec, target, preview?'preview-section-':'section-');
@@ -156,7 +156,7 @@ window.renderCVFormatPreview=async function(page,sectionId,format){
     else section.display=format;
     // A hidden section can still be inspected, without changing its visibility.
     section.disabled=false;config.layout.atsMode=false;config.layout.debugLayout=0;
-    return renderVisualPaper(page,config,structuredClone(window.CVSectionsData),true);
+    return renderVisualPaper(page,config,structuredClone(window.CVSectionsData),true,sectionId);
 };
 
 // One entry point per section; the editor itself contains the three tabs.
@@ -207,7 +207,7 @@ async function populateSection(cfg,el,areaWeights=null,config=window.CVConfig,se
         let tpl = await htmlRes.text();
 
         // Renderizar sin alterar los datos originales almacenados.
-        let data = sectionsData[sectionId] || {};
+        let data = window.CVVisibility.visibleSectionData(cfg,sectionsData[sectionId] || {});
         if (sectionId === 'profile') {
             data = { ...data, photo: /^\.?\/?sections\/profile\/photo\.svg$/.test(data.photo || '') ? '/api/photo' : data.photo,
                 photo_fallback: './sections/profile/base_photo.svg' };
@@ -332,7 +332,9 @@ window.refreshSection = function(sectionId) {
         if(window.CVATS?.isActive()){await renderAllCV();document.dispatchEvent(new CustomEvent('cv-refreshed'));return;}
         const sec = window.CVConfig?.sections.find(s=>s.id===sectionId);
         const el = document.getElementById('section-'+sectionId);
-        if(sec&&!sec.disabled&&el) {
+        if(sec&&!sec.disabled&&(window.CVVisibility.allSectionItemsHidden(sec,window.CVSectionsData[sectionId])||!el)){
+            await renderAllCV();
+        }else if(sec&&!sec.disabled&&el) {
             await populateSection({...sec,area:el.closest('.area-container')?.dataset.area||sec.area},el);
             fitDocumentSections();
         }

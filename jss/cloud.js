@@ -140,7 +140,10 @@
                 const row=document.createElement('button');row.type='button';row.className='cv-content-row';
                 const name=document.createElement('span');name.textContent=sectionNames[section.id]||section.id;
                 row.append(name);
-                if(section.disabled){const badge=document.createElement('small');badge.textContent='Oculto';badge.className='cv-content-hidden';row.append(badge);}
+                const cfg=window.CVConfig.sections.find(s=>s.id===section.id),data=window.CVSectionsData[section.id];
+                const hidden=window.CVVisibility.hiddenPaths(cfg,data).length;
+                if(section.disabled||window.CVVisibility.allSectionItemsHidden(cfg,data)){const badge=document.createElement('small');badge.textContent='Oculto';badge.className='cv-content-hidden';row.append(badge);}
+                else if(hidden){const badge=document.createElement('small');badge.textContent=hidden+' oculto'+(hidden===1?'':'s');badge.className='cv-content-hidden';row.append(badge);}
                 const arrow=document.createElement('span');arrow.className='cv-content-arrow';arrow.textContent='›';arrow.setAttribute('aria-hidden','true');row.append(arrow);
                 row.onclick=()=>openDataEditorModal(section.id);group.append(row);
             }
