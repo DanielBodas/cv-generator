@@ -20,3 +20,28 @@ test('compact editorial count matrix fits its number badge without hiding any un
     assert.equal(editorialDotGeometry(0),null);
     assert.equal(editorialDotGeometry(61),null);
 });
+
+test('career timeline accepts the same month formats as ATS, plus Spanish month names',()=>{
+    const now=new Date('2026-12-25T00:00:00Z');
+    const inputs=['Apr 2024 - Present','04/2024 - Present','4.2024 – current','2024-04 – actual','abril 2024 – actualidad'];
+    const timelines=inputs.map(dates=>careerTimeline([{role:'A',dates}],now));
+    assert.ok(timelines.every(Boolean));
+    assert.ok(timelines.every(t=>t.ranges[0].start===timelines[0].ranges[0].start&&t.ranges[0].end===timelines[0].ranges[0].end));
+});
+test('partial and same-month timelines retain accurate spans without inventing months',()=>{
+    const now=new Date('2026-12-25T00:00:00Z');
+    const items=[{role:'Precise',dates:'04/2024 - Present'},{role:'Year only',dates:'2022 - 2024'},{role:'Point',dates:'Jan 2024 – Jan 2024'},{role:'Invalid',dates:'12/2023 – 01/2023'},{role:'No date',dates:''}];
+    const source=JSON.stringify(items),t=careerTimeline(items,now);
+    assert.deepEqual(t.ranges.map(r=>r.index),[2,0]);
+    assert.equal(t.omitted,3);
+    assert.equal(t.ranges[0].sameMonth,true);
+    assert.equal(t.ranges[0].width,0);
+    assert.equal(t.ranges[1].sameMonth,false);
+    assert.equal(JSON.stringify(items),source);
+    const point=careerTimeline([{dates:'04/2024 – 04/2024'}],now);
+    assert.equal(point.ranges[0].width,0);assert.equal(point.ranges[0].left,0);
+    assert.equal(careerTimeline([{dates:'Present – Present'}],now),null);
+    assert.equal(careerTimeline([{dates:'13/2024 – Present'}],now),null);
+    assert.equal(careerTimeline([{dates:'12/2026 – Present'}],now).ranges[0].sameMonth,true);
+    assert.equal(careerTimeline([{dates:'01/2027 – Present'}],now),null);
+});

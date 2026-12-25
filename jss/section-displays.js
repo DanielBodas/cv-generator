@@ -1,4 +1,4 @@
-import {careerTimeline,parseMetricLabel,parseInitiativeMetric,cefrLevel,editorialDotGeometry,decorateSectionHeading,sectionVisualIcon,sectionVisualKind} from './infographic.js';
+import {careerTimeline,positionCareerRange,careerChartCoverage,parseMetricLabel,parseInitiativeMetric,cefrLevel,editorialDotGeometry,decorateSectionHeading,sectionVisualIcon,sectionVisualKind} from './infographic.js';
 
 // The option is independent of page layout, density and underlying CV data.
 // A missing option preserves exactly the previous renderer.
@@ -103,16 +103,17 @@ function countDots(parent,n){
 function timelineOverview(root,time){
     if(!time)return;
     const overview=node('div','sd-career-overview'),caption=node('div','sd-career-axis');
-    caption.append(node('b','',String(time.startYear)),node('span','','Career timeline'),node('b','',time.endLabel));
+    caption.append(node('b','',String(time.startYear)),node('span','',careerChartCoverage(time,'Career timeline')),node('b','',time.endLabel));
     const track=node('div','sd-career-track');track.setAttribute('role','img');
     track.setAttribute('aria-label',time.ranges.map(r=>r.role+' · '+r.dates).join('; '));
     track.style.height=(time.lanes*7+2)+'px';
     for(const range of time.ranges){
-        const bar=node('i','sd-career-segment');bar.style.left=(range.left*100)+'%';bar.style.width=(range.width*100)+'%';bar.style.top=(range.lane*7+1)+'px';bar.dataset.roleColor=String(range.index%6);track.append(bar);
+        const bar=node('i','sd-career-segment');positionCareerRange(bar,range);bar.style.top=(range.lane*7+1)+'px';bar.dataset.roleColor=String(range.index%6);track.append(bar);
     }
     overview.append(caption,track);root.append(overview);
 }
 function durationLabel(months){
+    if(months===0)return 'Same month';
     const years=Math.floor(months/12),rest=months%12;
     return [years?years+' yr':'',rest?rest+' mo':''].filter(Boolean).join(' ');
 }
@@ -122,16 +123,19 @@ function renderExperience(root,cfg,data,mode){
     const list=node('div','sd-stack '+(mode==='cards'?'sd-grid':mode==='timeline'?'sd-timeline':''));
     if(mode==='timeline'&&time)timelineOverview(root,time);
     if(mode==='duration'&&time){
-        const caption=node('div','sd-chart-caption',`${time.startYear} – ${time.endLabel} · Duration by role`);root.append(caption);
+        const caption=node('div','sd-chart-caption',careerChartCoverage(time,`${time.startYear} – ${time.endLabel} · Duration by role`));root.append(caption);
     }
-    const order=mode==='timeline'&&time?[...time.ranges].sort((a,b)=>b.start-a.start).map(r=>r.index):items.map((_,i)=>i);
+    if((mode==='timeline'||mode==='duration')&&!time&&items.length)root.append(node('div','sd-chart-caption','Month-level dates needed for chart'));
+    const order=mode==='timeline'&&time?[...[...time.ranges].sort((a,b)=>b.start-a.start).map(r=>r.index),...items.map((_,i)=>i).filter(i=>!ranges.has(i))]:items.map((_,i)=>i);
     const renderRow=(item,i,target,grouped=false)=>{
         const row=node('article','sd-entry');line(row,item.role,grouped?'':item.company,item.dates,mode==='cards'?'briefcase':null,mode==='timeline'||mode==='cards'||grouped);
-        if(mode==='timeline'&&time)row.dataset.roleColor=String(i%6);
-        if(mode==='duration'&&time){
+        if(mode==='timeline'&&ranges.has(i))row.dataset.roleColor=String(i%6);
+        if(mode==='duration'&&ranges.has(i)){
             const r=ranges.get(i),chart=node('div','sd-duration-row'),track=node('div','sd-duration-track'),bar=node('i');
-            bar.style.left=(r.left*100)+'%';bar.style.width=(r.width*100)+'%';bar.dataset.roleColor=String(i%6);track.append(bar);track.setAttribute('role','img');track.setAttribute('aria-label',txt(item.dates));
-            chart.append(track,node('span','sd-duration-label',durationLabel(r.end-r.start)));row.append(chart);
+            positionCareerRange(bar,r);bar.dataset.roleColor=String(i%6);track.append(bar);track.setAttribute('role','img');track.setAttribute('aria-label',txt(item.dates));
+            chart.append(track,node('span','sd-duration-label',r.sameMonth&&r.current?'Current month':durationLabel(r.end-r.start)));row.append(chart);
+        }else if((mode==='timeline'||mode==='duration')&&time&&!ranges.has(i)){
+            row.append(node('span','sd-duration-label','Dates not charted'));
         }
         const recentLimit=Number.isFinite(Number(cfg.infographicDetailCount))&&cfg.infographicDetailCount!=null?Math.max(0,Number(cfg.infographicDetailCount)):3;
         const concise=cfg.mode==='compact'&&i>=recentLimit;
