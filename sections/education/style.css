@@ -165,4 +165,4 @@
    document because of its configured item limit. The ATS retains the data. */
 .section-education .edu-list>.overflow-indicator{margin:0;padding:3px 4px;line-height:1.2;font-size:9px;justify-content:flex-start;align-items:center;color:var(--text-muted);background:transparent;border:0;gap:4px;opacity:1;font-weight:650;}
 .section-education .edu-list>.overflow-indicator svg{width:11px;height:11px;color:var(--accent);opacity:1;}
-#cv-page [data-tone="dark"] .section-education .edu-list>.overflow-indicator{color:var(--sidebar-text);}
+:is(#cv-page,.cv-display-preview-paper) [data-tone="dark"] .section-education .edu-list>.overflow-indicator{color:var(--sidebar-text);}

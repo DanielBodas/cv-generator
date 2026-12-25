@@ -65,3 +65,10 @@ test('date and target role are independent optional filename fields, never inter
     const long=pdfFilename({sectionsData:{profile:{name:'🧑'.repeat(100)}}},'both',{...base,dateMode:'full',targetRole:'á'.repeat(100)});
     assert.ok(Buffer.byteLength(long,'utf8')<=255);
 });
+
+test('a visual presentation with genuine A4 overflow cannot be exported cropped',async()=>{
+    const handler=createPdfHandler({getConfig:()=>c,render:async()=>{const error=new Error('oversize');error.code='A4_OVERFLOW';throw error;}});
+    const hdr={origin:c.origin,cookie:'__Host-cvlegacy='+token(c,Date.now(),{method:'code',sessionId:'test'})};
+    const result=res();await handler({method:'POST',headers:hdr,body:{draft,letter:{body:''},document:'cv'}},result);
+    assert.equal(result.code,422);assert.match(result.data.error,/A4/);
+});

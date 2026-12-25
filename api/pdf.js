@@ -23,6 +23,7 @@ export function createPdfHandler({getConfig=config,render=async value=>(await im
             res.setHeader('Content-Disposition',pdfContentDisposition(data.draft,data.document,data.filenameOptions));
             return res.status(200).send(bytes);
         }catch(error){
+            if(error?.code==='A4_OVERFLOW')return res.status(422).json({error:'El contenido no cabe todavía en A4. Reduce elementos visibles o usa un formato más compacto antes de guardar.'});
             if(error?.code==='BUSY')return res.status(429).json({error:'Ya se está preparando un PDF. Reintenta en unos segundos.'});
             // Never log CV content, headers, tokens or the input document.
             console.error('PDF rendering failed:',error?.name||'Error');

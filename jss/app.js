@@ -62,12 +62,29 @@ async function renderAllCV() {
     applyTheme(config.theme, config.layout);
     document.getElementById('cv-page').dataset.visualStyle=window.CVInfographic?.enabled(config.layout)?'infographic':'classic';
     if(window.CVATS?.isActive()){await window.CVATS.render();return;}
-    const plan = window.CVLayouts.resolveLayout(config);
-    setupGrid(plan);
+    await renderVisualPaper(document.getElementById('cv-page'),config,window.CVSectionsData);
 
-    const page = document.getElementById('cv-page');
+    if (document.getElementById('loading-screen')) {
+        document.getElementById('loading-screen').remove();
+    }
+
+    // Autoajustar escalado de la página A4
+    setTimeout(() => {
+        if (typeof window.adjustCVScale === 'function') {
+            window.adjustCVScale();
+        }
+    }, 50);
+}
+
+/** Shared visual render: preview uses its own paper/config, never the active
+ * workspace, autosave, active zoom, or document lifecycle. */
+async function renderVisualPaper(page,config,sectionsData,preview=false,forceSectionId=null){
+    page.dataset.visualStyle=window.CVInfographic?.enabled(config.layout)?'infographic':'classic';
+    const plan = window.CVLayouts.resolveLayout(config);
+    setupGrid(plan,page);
+
     // Guardar pantalla de carga si existe, si no, limpiar todo
-    const loadingScreen = document.getElementById('loading-screen');
+    const loadingScreen = preview?null:document.getElementById('loading-screen');
     page.innerHTML = '';
     if (loadingScreen) {
         page.appendChild(loadingScreen);
@@ -75,10 +92,10 @@ async function renderAllCV() {
 
     const debugLvl = config.layout.debugLayout || 0;
     if (debugLvl > 0) {
-        page.className = 'page-a4';
+        page.className = preview?'page-a4 cv-display-preview-paper':'page-a4';
         page.classList.add(`debug-level-${debugLvl}`);
     } else {
-        page.className = 'page-a4';
+        page.className = preview?'page-a4 cv-display-preview-paper':'page-a4';
     }
 
     // Identificar áreas de grid activas según la configuración
@@ -99,7 +116,7 @@ async function renderAllCV() {
 
     // Calcular pesos de secciones por área
     plan.sections.forEach(({section:sec,area}) => {
-        if (sec.disabled) return; // Omitir secciones deshabilitadas por el usuario
+        if (sec.disabled||(sec.id!==forceSectionId&&window.CVVisibility.allSectionItemsHidden(sec,sectionsData[sec.id]))) return; // Omitir secciones deshabilitadas o vacías por selección
         const w = sec.weight;
         if (typeof w === 'number' && w > 0 && areaWeights[area] !== undefined) {
             areaWeights[area] += w;
@@ -109,41 +126,54 @@ async function renderAllCV() {
     // 1. Crear de forma síncrona los "caparazones" (shells) de las secciones para renderizar el layout primero.
     const activeShells = [];
     plan.sections.forEach(({section:sec,area}) => {
-        if (sec.disabled) return;
+        if (sec.disabled||(sec.id!==forceSectionId&&window.CVVisibility.allSectionItemsHidden(sec,sectionsData[sec.id]))) return;
         const target = areaEls[area];
         if (target) {
-            const el = createSectionShell(sec, target);
+            const el = createSectionShell(sec, target, preview?'preview-section-':'section-');
             activeShells.push({ cfg: {...sec,area}, el });
         }
     });
 
     // 2. Cargar y renderizar cada sección individualmente y en paralelo.
-    const renderPromises = activeShells.map(({ cfg, el }) => populateSection(cfg, el, areaWeights));
+    const renderPromises = activeShells.map(({ cfg, el }) => populateSection(cfg,el,areaWeights,config,sectionsData,preview));
     await Promise.all(renderPromises);
     await document.fonts.ready;
     await Promise.race([Promise.all([...page.querySelectorAll('img')].map(img=>img.decode?.().catch(()=>{}))),new Promise(resolve=>setTimeout(resolve,400))]);
     // Let late font/image geometry settle before measuring the paper, especially on mobile.
     await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
-    fitDocumentSections();
+    if(!page.isConnected)return false;
+    fitDocumentSections(page,config);
+    return true;
 
-    if (document.getElementById('loading-screen')) {
-        document.getElementById('loading-screen').remove();
-    }
+}
 
-    // Autoajustar escalado de la página A4
-    setTimeout(() => {
-        if (typeof window.adjustCVScale === 'function') {
-            window.adjustCVScale();
-        }
-    }, 50);
+window.renderCVFormatPreview=async function(page,sectionId,format){
+    if(!window.CVConfig||!window.CVSectionsData)return false;
+    const config=structuredClone(window.CVConfig);
+    const section=config.sections.find(s=>s.id===sectionId);
+    if(!section)return false;
+    if(format==='auto')delete section.display;
+    else section.display=format;
+    // A hidden section can still be inspected, without changing its visibility.
+    section.disabled=false;config.layout.atsMode=false;config.layout.debugLayout=0;
+    return renderVisualPaper(page,config,structuredClone(window.CVSectionsData),true,sectionId);
+};
+
+// One entry point per section; the editor itself contains the three tabs.
+function sectionEditorToolbar(sectionId) {
+    return `<div class="inline-toolbar hide-on-print">
+        <button type="button" class="toolbar-btn btn-edit-section" data-section="${sectionId}" title="Editar sección" aria-label="Editar sección">
+            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>
+        </button>
+    </div>`;
 }
 
 /**
  * Crea el caparazón HTML de una sección en el área de layout correspondiente de forma síncrona.
  */
-function createSectionShell(cfg, container) {
+function createSectionShell(cfg, container,prefix='section-') {
     const el = document.createElement('section');
-    el.id = `section-${cfg.id}`;
+    el.id = prefix+cfg.id;el.dataset.sectionId=cfg.id;
     el.className = `cv-section section-${cfg.id} mode-${cfg.mode || 'detailed'}`;
     el.style.position = 'relative';
 
@@ -163,13 +193,13 @@ function createSectionShell(cfg, container) {
 /**
  * Carga de forma asíncrona la plantilla, datos, estilos y scripts de una sección concreta y la renderiza.
  */
-async function populateSection(cfg, el, areaWeights = null) {
+async function populateSection(cfg,el,areaWeights=null,config=window.CVConfig,sectionsData=window.CVSectionsData,preview=false) {
     if (!el) return;
     const sectionId = cfg.id;
     const renderer=window.CVSections.sectionRenderer(cfg);
     if(!renderer)return;
     const templatePath=renderer.path;
-    el.__fitContent=null;
+    el.__fitContent=null;el.__measureMinimum=null;el.style.removeProperty('--sd-fit');delete el.dataset.fitCondensed;
 
     try {
         const htmlRes = await fetch(`${templatePath}/template.html`);
@@ -177,7 +207,7 @@ async function populateSection(cfg, el, areaWeights = null) {
         let tpl = await htmlRes.text();
 
         // Renderizar sin alterar los datos originales almacenados.
-        let data = window.CVSectionsData[sectionId] || {};
+        let data = window.CVVisibility.visibleSectionData(cfg,sectionsData[sectionId] || {});
         if (sectionId === 'profile') {
             data = { ...data, photo: /^\.?\/?sections\/profile\/photo\.svg$/.test(data.photo || '') ? '/api/photo' : data.photo,
                 photo_fallback: './sections/profile/base_photo.svg' };
@@ -234,27 +264,17 @@ async function populateSection(cfg, el, areaWeights = null) {
             el.style.flex = '0 0 auto';
         }
 
-        const toolbarHtml = `
-            <div class="inline-toolbar hide-on-print">
-                <button class="toolbar-btn btn-edit-data" data-section="${cfg.id}" title="Editar Datos">
-                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>
-                </button>
-                <div class="toolbar-divider"></div>
-                <button class="toolbar-btn btn-change-layout" data-section="${cfg.id}" title="Cambiar Componente">
-                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><line x1="3" y1="9" x2="21" y2="9"></line><line x1="9" y1="21" x2="9" y2="9"></line></svg>
-                </button>
-            </div>
-        `;
-
-        el.innerHTML = toolbarHtml + tpl;
+        el.innerHTML = (preview?'':sectionEditorToolbar(cfg.id)) + tpl;
 
         // Solo intentar cargar script.js si está marcado explícitamente
-        if (renderer.script) {
-            await loadSectionScript(cfg.id, templatePath, data, cfg, el);
+        const explicit=window.CVDisplays?.apply(el,cfg,data,config.layout);
+        if(!explicit){
+            if (renderer.script) await loadSectionScript(cfg.id, templatePath, data, cfg, el);
+            if(window.CVInfographic?.enabled(config.layout))window.CVInfographic.decorate(sectionId,el,data,cfg);
         }
-        if(window.CVInfographic?.enabled(window.CVConfig.layout))window.CVInfographic.decorate(sectionId,el,data,cfg);
 
-        const debugLvl = window.CVConfig.layout.debugLayout || 0;
+        if(preview)el.querySelectorAll('[id]').forEach(n=>n.id='preview-'+n.id);
+        const debugLvl = config.layout.debugLayout || 0;
         if (debugLvl > 0) {
             // Eliminar debug previa si existía
             const oldTag = el.querySelector('.debug-section-tag');
@@ -268,7 +288,7 @@ async function populateSection(cfg, el, areaWeights = null) {
             if (areaWeights && areaWeights[cfg.area] !== undefined) {
                 totalW = areaWeights[cfg.area];
             } else {
-                window.CVLayouts.resolveLayout(window.CVConfig).sections.forEach(({section:sec,area}) => {
+                window.CVLayouts.resolveLayout(config).sections.forEach(({section:sec,area}) => {
                     if (sec.disabled) return;
                     const sw = sec.weight;
                     if (area === cfg.area && typeof sw === 'number' && sw > 0) {
@@ -312,7 +332,9 @@ window.refreshSection = function(sectionId) {
         if(window.CVATS?.isActive()){await renderAllCV();document.dispatchEvent(new CustomEvent('cv-refreshed'));return;}
         const sec = window.CVConfig?.sections.find(s=>s.id===sectionId);
         const el = document.getElementById('section-'+sectionId);
-        if(sec&&!sec.disabled&&el) {
+        if(sec&&!sec.disabled&&(window.CVVisibility.allSectionItemsHidden(sec,window.CVSectionsData[sectionId])||!el)){
+            await renderAllCV();
+        }else if(sec&&!sec.disabled&&el) {
             await populateSection({...sec,area:el.closest('.area-container')?.dataset.area||sec.area},el);
             fitDocumentSections();
         }
@@ -332,8 +354,7 @@ function applyTheme(theme, layout) {
     if(sectionGap)r.style.setProperty('--section-gap',sectionGap);
 }
 
-function setupGrid(plan) {
-    const page = document.getElementById('cv-page');
+function setupGrid(plan,page=document.getElementById('cv-page')) {
     page.dataset.layout = plan.variant.id;
     page.style.gridTemplateColumns = plan.columns;
     page.style.gridTemplateRows = plan.rows;
@@ -393,8 +414,7 @@ window.cvSectionContentHeight = function(el) {
 /** Measure the paper in layout pixels, independently of screen zoom. A
  * scrollHeight can exceed a grid area solely because it includes unused bottom
  * padding. Warn only if normal-flow content actually crosses a clipping edge. */
-window.cvVisualOverflow=function(){
-    const paper=document.getElementById('cv-page');
+window.cvVisualOverflow=function(paper=document.getElementById('cv-page')){
     if(!paper||paper.hidden)return false;
     const scale=paper.getBoundingClientRect().width/Math.max(1,paper.offsetWidth);
     const tolerance=Math.max(.5,scale*2);
@@ -473,19 +493,34 @@ function chooseSidebarComfort(available,measure,max=6){
     return Math.floor(low*100)/100;
 }
 
-function fitDocumentSections() {
-    if(window.CVATS?.isActive()){window.CVATS.fit();return;}
-    const config = window.CVConfig;
-    if (!config) return;
-    const page=document.getElementById('cv-page');
+/** Measure the existing section renderer at its tightest settings without
+ * retaining that state. Legacy skill lists do not have a 40px "minimum":
+ * their real text has to stay visible just like the new formats. */
+function measureLegacySectionMinimum(entry){
+    const el=entry.el;
+    el.style.flex='0 0 1px';
+    el.__fitContent?.();
+    el.style.flex='0 0 auto';
+    const min=Math.ceil(Math.max(el.offsetHeight,window.cvSectionContentHeight(el)))+2;
+    el.__measuring=true;el.__fitContent?.();el.__measuring=false;
+    return Math.min(entry.natural,min);
+}
+
+function fitDocumentSections(page=document.getElementById('cv-page'),config=window.CVConfig) {
+    if(page?.id==='cv-page'&&window.CVATS?.isActive()){window.CVATS.fit();return;}
+    if (!page||!config) return;
     const editorial=config.layout.visualStyle==='infographic'&&page?.dataset.layout==='header';
+    const adaptive=!!window.CVDisplays&&config.sections.some(sec=>!sec.disabled&&window.CVDisplays.mode(sec)!=='auto');
+    // Reset measured spacing before measuring the next document fit.
+    page.querySelectorAll('.cv-section').forEach(el=>el.style.removeProperty('margin-top'));
     if(editorial)fitEditorialHeader(page,config);
-    document.querySelectorAll('#cv-page .area-container').forEach(area => {
+    page.querySelectorAll('.area-container').forEach(area => {
         area.style.rowGap = '0px';
         area.style.removeProperty('--info-sidebar-comfort');
+        area.style.removeProperty('--sd-comfort');
         const sections = [...area.querySelectorAll(':scope > .cv-section')].filter(el => getComputedStyle(el).position !== 'absolute');
         const entries = sections.map(el => {
-            const cfg = config.sections.find(sec => el.id === 'section-' + sec.id);
+            const cfg = config.sections.find(sec => sec.id===el.dataset.sectionId||el.id==='section-'+sec.id);
             el.style.flex = '0 0 auto';
             el.style.removeProperty('height');
             el.__measuring = true;
@@ -503,7 +538,15 @@ function fitDocumentSections() {
             return total + (parseFloat(css.marginTop)||0) + (parseFloat(css.marginBottom)||0);
         }, 0);
         const safety = config.layout.visualStyle==='infographic'?8:2;
-        const available = Math.max(0, area.clientHeight - vertical - margins - safety);
+        let available = Math.max(0, area.clientHeight - vertical - margins - safety);
+        if(adaptive&&entries.reduce((sum,e)=>sum+e.natural,0)>available&&sections.length>1){
+            let released=0;
+            sections.slice(1).forEach(el=>{
+                const previous=parseFloat(getComputedStyle(el).marginTop)||0;
+                const next=Math.min(previous,10);released+=previous-next;el.style.marginTop=next+'px';
+            });
+            available+=released;
+        }
         if(editorial&&area.classList.contains('area-sidebar')){
             const measure=comfort=>{
                 area.style.setProperty('--info-sidebar-comfort',comfort+'px');
@@ -513,12 +556,35 @@ function fitDocumentSections() {
             measure(comfort);
             entries.forEach(e=>{e.natural=Math.ceil(Math.max(e.el.offsetHeight,window.cvSectionContentHeight(e.el)));});
         }
+        // Explicit formats share spare paper space through bounded legibility
+        // scaling, rather than stretching empty cards or inventing content.
+        if(!area.classList.contains('area-top')&&entries.some(e=>e.el.classList.contains('sd-section'))){
+            const measure=comfort=>{
+                area.style.setProperty('--sd-comfort',String(1+comfort));
+                return entries.reduce((sum,e)=>sum+Math.ceil(Math.max(e.el.offsetHeight,window.cvSectionContentHeight(e.el))),0);
+            };
+            const comfort=chooseSidebarComfort(available,measure,.26);
+            measure(comfort);
+            entries.forEach(e=>{e.natural=Math.ceil(Math.max(e.el.offsetHeight,window.cvSectionContentHeight(e.el)));});
+        }
+        // Fixed sections retain their full natural height whenever possible.
+        // On shortage, content-aware formats (even fixed) can condense instead
+        // of pushing the last section beyond A4.
+        if(adaptive&&entries.reduce((sum,e)=>sum+e.natural,0)>available){
+            entries.forEach(e=>{if(e.el.__fitContent&&e.el.classList.contains('sd-section'))e.fixed=false;});
+        }
         const fixed = entries.filter(e => e.fixed);
         const flexible = entries.filter(e => !e.fixed);
         const budget = Math.max(0, available - fixed.reduce((sum,e) => sum+e.natural,0));
         const totalNatural = flexible.reduce((sum,e)=>sum+e.natural,0);
         // A small content floor protects headings; explicit weights govern the rest.
-        const floors = flexible.map(e => Math.min(e.natural, Math.max(40, Math.min(80, e.natural*.35))));
+        const floors = flexible.map(e => {
+            if(totalNatural<=budget)return e.natural;
+            if(!adaptive)return Math.min(e.natural, Math.max(40, Math.min(80, e.natural*.35)));
+            if(e.natural<=180)return e.natural;
+            if(e.el.__measureMinimum)return Math.min(e.natural,e.el.__measureMinimum());
+            return measureLegacySectionMinimum(e);
+        });
         const floorTotal = floors.reduce((sum,n)=>sum+n,0);
         flexible.forEach((e,i) => {e.minimum = totalNatural <= budget ? e.natural :
             floors[i]*Math.min(1,budget/Math.max(1,floorTotal));});

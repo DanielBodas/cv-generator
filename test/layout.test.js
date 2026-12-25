@@ -81,3 +81,34 @@ test('editorial sidebar improves legibility only within measured available heigh
     assert.ok(comfort>4.4&&comfort<=4.5);
     assert.ok(300+comfort*20<=390);
 });
+
+test('content-aware fitting protects complete short sections even with a heavily weighted neighbour',()=>{
+    const entries=[{natural:780,minimum:310,weight:14,expandable:false},{natural:140,minimum:140,weight:1,expandable:false}];
+    const h=allocate(entries,760);
+    assert.equal(h[1],140);assert.equal(h[0],620);
+});
+
+test('format preview creates a separate configuration and leaves workspace unchanged',async()=>{
+    context.structuredClone=structuredClone;
+    context.window.CVConfig={layout:{atsMode:false,debugLayout:0},sections:[{id:'experience',display:'list',disabled:false},{id:'education',display:'cards'}]};
+    context.window.CVSectionsData={experience:{experience:[{role:'Example role'}]}};
+    const original=structuredClone(context.window.CVConfig),source=structuredClone(context.window.CVSectionsData);
+    let args;
+    const previous=context.renderVisualPaper;
+    context.renderVisualPaper=async (...values)=>{args=values;values[1].sections[0].display='temporary';values[2].experience.experience[0].role='temporary';return true;};
+    try{
+        await context.window.renderCVFormatPreview({},'experience','duration');
+        assert.equal(args[3],true);assert.deepEqual(context.window.CVConfig,original);assert.deepEqual(context.window.CVSectionsData,source);
+    }finally{context.renderVisualPaper=previous;}
+});
+
+test('each visual section has exactly one edit entry point',()=>{
+    for(const id of ['experience','education','languages','profile']){
+        const html=context.sectionEditorToolbar(id);
+        assert.equal((html.match(/<button\b/g)||[]).length,1);
+        assert.match(html,/btn-edit-section/);
+        assert.ok(html.includes('data-section="'+id+'"'));
+        assert.match(html,/aria-label="Editar sección"/);
+        assert.doesNotMatch(html,/toolbar-divider|btn-change-layout/);
+    }
+});

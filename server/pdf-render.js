@@ -77,6 +77,12 @@ export async function renderPdf({draft,letter,document}){
                 await Promise.all([...window.document.querySelectorAll('.page-a4:not([hidden]) img')].map(img=>img.decode().catch(()=>{})));
                 if(!window.CVDocuments.isLetter())window.fitDocumentSections?.();
             });
+            // A new section format must never produce a silently cropped PDF.
+            // Test the same measured document directly before printing.
+            if(kind==='cv'&&draft.masterConfig.layout?.atsMode!==true&&await page.evaluate(()=>
+                window.CVDisplays&&window.CVConfig.sections.some(s=>!s.disabled&&window.CVDisplays.mode(s)!=='auto')&&window.cvVisualOverflow?.())){
+                const error=new Error('Selected presentation exceeds A4');error.code='A4_OVERFLOW';throw error;
+            }
             if(kind==='cv'&&draft.masterConfig.layout?.atsMode===true){
                 const snapshot=await page.evaluate(captureATSPage);
                 const native=await makeATSNativePdf(snapshot);
