@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {createPdfHandler} from '../api/pdf.js';
 import {config,token,hash} from '../server/auth.js';
 import {validDraft} from '../server/model.js';
-import {pdfFilename,pdfContentDisposition} from '../jss/pdf-filename.js';
+import {pdfFilename,pdfContentDisposition,localExportDate} from '../jss/pdf-filename.js';
 const c=config({CV_ALLOWED_EMAIL:'owner@example.test',CV_ORIGIN:'https://test.example',CV_AUTH_SECRET:'x'.repeat(48),CV_MONGODB_URI:'mongodb://invalid',CV_DB_NAME:'cvstudio_data',CV_PREVIEW_KEY_HASH:hash('example'),VERCEL_ENV:'preview',VERCEL_GIT_COMMIT_REF:'feature/cv-profiles'});
 const draft={masterConfig:{theme:{primaryColor:'#123456'},layout:{columns:'200px 1fr',gridAreas:['sidebar main'],sectionGap:'12px'},sections:[{id:'about',area:'main',weight:true}]},sectionsData:{about:{description:'Texto de CV seleccionable'}}};
 const res=()=>({code:null,data:null,headers:{},setHeader(k,v){this.headers[k]=v},status(code){this.code=code;return this;},json(data){this.data=data;return this;},send(data){this.data=data;return this;}});
@@ -52,4 +52,16 @@ test('filenames preserve accents and sanitize unsafe characters for downloads an
     assert.ok(disposition.includes("filename*=UTF-8''%C3%89lodie%20Garc%C3%ADa%20Vega%20-%20CV.pdf"));
     assert.doesNotMatch(disposition,/[\r\n]/);
     assert.equal(pdfFilename({sectionsData:{profile:{name:'<>..'}}},'letter'),'Cover Letter.pdf');
+});
+
+test('date and target role are independent optional filename fields, never internal revisions',()=>{
+    const draft={sectionsData:{profile:{name:'Example Person'}}};
+    const base={date:'2026-12-25'};
+    assert.equal(pdfFilename(draft,'cv',{...base,dateMode:'year'}),'Example Person - CV - 2026.pdf');
+    assert.equal(pdfFilename(draft,'cv',{...base,dateMode:'full',targetRole:'Product Owner'}),'Example Person - CV - Product Owner - 2026-12-25.pdf');
+    assert.equal(pdfFilename(draft,'letter',{...base,dateMode:'none',targetRole:'Product Owner',revision:3}),'Example Person - Cover Letter - Product Owner.pdf');
+    assert.equal(pdfFilename(draft,'cv',{date:'2026-02-31',dateMode:'full'}),'Example Person - CV.pdf');
+    assert.equal(localExportDate(new Date(2026,0,2,0,5)),'2026-01-02');
+    const long=pdfFilename({sectionsData:{profile:{name:'🧑'.repeat(100)}}},'both',{...base,dateMode:'full',targetRole:'á'.repeat(100)});
+    assert.ok(Buffer.byteLength(long,'utf8')<=255);
 });

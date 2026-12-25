@@ -46,6 +46,16 @@
             <div id="cv-pdf-format" class="cv-pdf-format" role="group" aria-label="Formato del currículum">
                 <span>Formato del CV</span><div><button type="button" data-pdf-format="visual" aria-pressed="false">Visual</button><button type="button" data-pdf-format="ats" aria-pressed="false">ATS · candidaturas</button></div>
             </div>
+            <div class="cv-pdf-naming">
+                <label class="cv-pdf-naming-label" for="cv-pdf-filename">Nombre del archivo</label>
+                <output id="cv-pdf-filename" aria-live="polite"></output>
+                <div class="cv-pdf-date-options" role="group" aria-label="Fecha en el nombre del archivo">
+                    <button type="button" data-pdf-date="none" aria-pressed="false">Sin fecha</button>
+                    <button type="button" data-pdf-date="year" aria-pressed="true">Año</button>
+                    <button type="button" data-pdf-date="full" aria-pressed="false">Fecha completa</button>
+                </div>
+                <label id="cv-pdf-role-row" class="cv-pdf-role-row" hidden><input type="checkbox" id="cv-pdf-role"> Añadir puesto objetivo</label>
+            </div>
             <p id="cv-pdf-message" role="status"></p>
             <a id="cv-pdf-download" class="cv-pdf-primary" role="button" download aria-disabled="true" tabindex="-1">Guardar PDF</a>
         </div>

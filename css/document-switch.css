@@ -171,3 +171,15 @@
 .cv-pdf-primary{background:#245b96;color:white;border:1px solid #245b96;}
 .cv-pdf-secondary{background:#f5f8fc;color:#345772;border:1px solid #dfe5ec;}
 @media print{.cv-pdf-dialog{display:none!important;}}
+
+
+/* Filename options share the export dialog, with a live filename preview.
+   The choices never resize or reload the document itself. */
+.cv-pdf-naming{display:grid;gap:6px;min-width:0;padding:10px 11px;background:#f6f8fb;border:1px solid #e1e7ef;border-radius:9px;}
+.cv-pdf-naming-label{font:650 11px Inter,sans-serif;color:#65758a;}
+#cv-pdf-filename{font:650 12px/1.35 Inter,sans-serif;color:#253951;overflow-wrap:anywhere;display:block;}
+.cv-pdf-date-options{display:grid;grid-template-columns:1fr .8fr 1.4fr;gap:3px;background:#e8edf3;padding:3px;border-radius:7px;}
+.cv-pdf-date-options button{min-width:0;border:0;background:transparent;color:#607186;font:650 11px/1.2 Inter,sans-serif;min-height:34px;padding:5px 3px;border-radius:5px;cursor:pointer;}
+.cv-pdf-date-options button[aria-pressed=true]{background:white;color:#245b96;box-shadow:0 1px 3px #1c304817;}
+.cv-pdf-role-row{display:flex;align-items:center;gap:7px;min-height:30px;font:550 12px Inter,sans-serif;color:#40546c;cursor:pointer;}
+.cv-pdf-role-row input{width:17px;height:17px;margin:0;accent-color:#245b96;flex:none;}

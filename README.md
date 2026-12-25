@@ -76,3 +76,5 @@ El impacto editorial reúne cada cifra y un gráfico pequeño en una medalla de 
 La columna editorial de competencias, iniciativas e idiomas utiliza categorías sin tarjetas repetidas, etiquetas legibles y escalas alineadas. El ajuste mide la altura real de la columna y aumenta de forma acotada la tipografía y los espacios de lectura cuando hay hueco, sin añadir contenido, modificar datos ni afectar a ATS.
 
 Los PDF se guardan automáticamente con el nombre de la persona del CV y el documento seleccionado (p. ej. `Example Person - CV.pdf`, `Example Person - Cover Letter.pdf`), sin nombres internos de perfil ni etiquetas ATS/Visual. Se conserva la ortografía del nombre y se excluyen caracteres no válidos en nombres de archivo.
+
+En el mismo modal de exportación se muestra el nombre final del archivo. Por defecto incluye el año local de exportación; se puede seleccionar Sin fecha, Año o Fecha completa (AAAA-MM-DD), y añadir opcionalmente el puesto objetivo del perfil. Cambiar solo el nombre reutiliza el PDF ya generado, sin esperar una nueva renderización ni introducir revisiones internas.
