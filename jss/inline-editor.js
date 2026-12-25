@@ -571,7 +571,7 @@ function sectionPresentationControls(sectionId,root) {
         const b=document.createElement('button');b.type='button';b.dataset.densityChoice=id;b.textContent=label;b.setAttribute('aria-pressed',String((sec.mode==='compact'?'compact':'detailed')===id));
         b.onclick=()=>{sec.mode=id;densityModes.querySelectorAll('button').forEach(el=>el.setAttribute('aria-pressed',String(el===b)));saveConfig();};densityModes.append(b);
     }
-    density.append(densityTitle,densityModes);root.append(density);
+    const fitHint=document.createElement('small');fitHint.className='cv-control-hint';fitHint.textContent='El ajuste A4 conserva los elementos seleccionados; puede resumir detalles secundarios sin modificar tus datos.';density.append(densityTitle,densityModes,fitHint);root.append(density);
     const advanced=document.createElement('details');advanced.className='cv-display-advanced';
     const summary=document.createElement('summary');summary.textContent='Espacio, ubicación y contenido visible';advanced.append(summary);root.append(advanced);
     const space=document.createElement('div');space.className='cv-editor-card';space.append(weightControl(sec));advanced.append(space);

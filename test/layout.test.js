@@ -81,3 +81,9 @@ test('editorial sidebar improves legibility only within measured available heigh
     assert.ok(comfort>4.4&&comfort<=4.5);
     assert.ok(300+comfort*20<=390);
 });
+
+test('content-aware fitting protects complete short sections even with a heavily weighted neighbour',()=>{
+    const entries=[{natural:780,minimum:310,weight:14,expandable:false},{natural:140,minimum:140,weight:1,expandable:false}];
+    const h=allocate(entries,760);
+    assert.equal(h[1],140);assert.equal(h[0],620);
+});

@@ -49,7 +49,10 @@ function omitted(list,selected,label){
     const n=list.length-selected.length;
     return n>0?node('div','sd-more',`+${n} more ${n===1?label[0]:label[1]}`):null;
 }
-function tags(parent,items){if(!items.length)return;const wrap=node('div','sd-tags');for(const t of items)wrap.append(node('span','sd-tag',t));parent.append(wrap);}
+function tags(parent,items,optional=false){if(!items.length)return;const wrap=node('div','sd-tags');if(optional)wrap.dataset.sdDetail='tags';for(const t of items)wrap.append(node('span','sd-tag',t));parent.append(wrap);}
+function detail(parent,value,defaultHidden=false){
+    if(!txt(value))return;const p=node('p','sd-description',value);p.dataset.sdDetail='description';if(defaultHidden)p.dataset.sdDefaultHidden='true';parent.append(p);
+}
 function line(parent,name,meta,date){
     const header=node('div','sd-row-head'),text=node('div','sd-row-title');appendText(text,'h3','sd-title',name);appendText(text,'div','sd-meta',meta);header.append(text);appendText(header,'span','sd-date',date);parent.append(header);return header;
 }
@@ -80,14 +83,18 @@ function renderExperience(root,cfg,data,mode){
             row.append(track);const months=r.end-r.start,years=Math.floor(months/12),rest=months%12;
             appendText(row,'span','sd-small',[(years?years+' yr':''),(rest?rest+' mo':'')].filter(Boolean).join(' '));
         }
-        appendText(row,'p','sd-description',item.description);tags(row,skillItems(item.tags));list.append(row);
+        const recentLimit=Number.isFinite(Number(cfg.infographicDetailCount))&&cfg.infographicDetailCount!=null?Math.max(0,Number(cfg.infographicDetailCount)):3;
+        const concise=cfg.mode==='compact'&&i>=recentLimit;
+        detail(row,item.description,concise);tags(row,skillItems(item.tags),true);
+        if(concise||cfg.mode==='compact'&&cfg.infographicShowRoleTags===false){const t=row.querySelector('.sd-tags');if(t)t.dataset.sdDefaultHidden='true';}
+        list.append(row);
     }
     root.append(list);const more=omitted(full,items,['professional role','professional roles']);if(more)root.append(more);
 }
 function renderEducation(root,cfg,data,mode){
     const full=array(data.education),shown=selectedList(cfg,full),items=mode==='timeline'?educationChronology(shown):shown;
     const list=node('div','sd-stack '+(mode==='cards'?'sd-grid':mode==='timeline'?'sd-timeline':''));
-    for(const item of items){const row=node('article','sd-entry');line(row,item.degree,item.school,item.year);tags(row,skillItems(item.tags));list.append(row);}
+    for(const item of items){const row=node('article','sd-entry');line(row,item.degree,item.school,item.year);tags(row,skillItems(item.tags),true);list.append(row);}
     root.append(list);const more=omitted(full,shown,['qualification','qualifications']);if(more)root.append(more);
 }
 function renderHighlights(root,cfg,data,mode){
@@ -104,7 +111,7 @@ function renderHighlights(root,cfg,data,mode){
             else countDots(row,metric.primary.value);
         }else appendText(row,'h3','sd-title',item.label);
         const brief=array(cfg.infographicMetricBriefs).find(x=>x.label===item.label)?.text||item.visualText;
-        appendText(row,'p','sd-description',mode==='metrics'&&txt(brief)?brief:item.text);list.append(row);
+        detail(row,txt(brief)?brief:item.text);list.append(row);
     }
     root.append(list);const more=omitted(full,items,['highlight','highlights']);if(more)root.append(more);
 }
@@ -126,7 +133,7 @@ function renderInitiatives(root,cfg,data,mode){
         const row=node('article','sd-entry'),m=mode==='metrics'?parseInitiativeMetric(item.role):null;
         if(m){const head=node('div','sd-metric-head');head.append(node('strong','sd-metric-value',m.metric.display));const copy=node('div','sd-metric-copy');appendText(copy,'h3','sd-title',m.name);appendText(copy,'span','sd-small',m.metric.unit);head.append(copy);row.append(head);appendText(row,'p','sd-meta',item.organization);}
         else line(row,item.role,item.organization,'');
-        appendText(row,'p','sd-description',item.description);list.append(row);
+        detail(row,item.description,cfg.mode==='compact'||cfg.mode==='visual');list.append(row);
     }
     root.append(list);const more=omitted(full,items,['initiative','initiatives']);if(more)root.append(more);
 }
@@ -166,17 +173,45 @@ export function applySectionDisplay(section,cfg,data){
     else if(cfg.id==='methods-tools')renderSkills(root,cfg,data,mode);
     else if(cfg.id==='iniciatives')renderInitiatives(root,cfg,data,mode);
     else if(cfg.id==='languages')renderLanguages(root,cfg,data,mode);
+    const optional=[...root.querySelectorAll('[data-sd-detail]')],descriptions=optional.filter(n=>n.dataset.sdDetail==='description');
+    const originals=new Map(descriptions.map(n=>[n,n.textContent]));
+    const reset=()=>{
+        section.style.setProperty('--sd-fit','1');delete section.dataset.fitCondensed;
+        optional.forEach(n=>{n.hidden=n.dataset.sdDefaultHidden==='true';if(originals.has(n))n.textContent=originals.get(n);});
+    };
+    const height=()=>window.cvSectionContentHeight(section);
+    section.__measureMinimum=()=>{
+        reset();section.style.setProperty('--sd-fit','.84');optional.forEach(n=>n.hidden=true);
+        const minimum=Math.ceil(height())+2;reset();return minimum;
+    };
     section.__fitContent=()=>{
-        // Reversible type/spacing adaptation, never discard records or words.
-        section.style.setProperty('--sd-fit','1');
+        reset();
         if(section.__measuring)return;
-        const height=()=>window.cvSectionContentHeight(section);
-        if(height()<=section.clientHeight+1)return;
-        for(let factor=.96;factor>=.75;factor-=.04){
-            section.style.setProperty('--sd-fit',factor.toFixed(2));
-            if(height()<=section.clientHeight+1)return;
+        const fits=()=>height()<=section.clientHeight+1;
+        if(fits())return;
+        // Tighten type and padding first, prioritising the full visible text.
+        for(const factor of [.96,.92,.88,.84]){
+            section.style.setProperty('--sd-fit',String(factor));if(fits())return;
+        }
+        // Optional tags and verbatim first-sentence summaries give space back
+        // to the actual roles, qualifications, labels and dates. Never erase
+        // source text or hide a whole selected item.
+        for(const n of [...optional].reverse().filter(n=>n.dataset.sdDetail==='tags'&&!n.hidden)){
+            n.hidden=true;section.dataset.fitCondensed='true';if(fits())return;
+        }
+        for(const n of [...descriptions].reverse().filter(n=>!n.hidden)){
+            const first=summarySentences(originals.get(n))[0];if(first&&first.length<n.textContent.length){n.textContent=first;section.dataset.fitCondensed='true';if(fits())return;}
+        }
+        for(const n of [...descriptions].reverse().filter(n=>!n.hidden)){
+            n.hidden=true;section.dataset.fitCondensed='true';if(fits())return;
+        }
+        // Last resort for core content: limited extra reduction, with a real
+        // overflow warning still possible if even essential records cannot fit.
+        for(const factor of [.80,.76,.72]){
+            section.style.setProperty('--sd-fit',String(factor));if(fits())return;
         }
     };
+    reset();
     return true;
 }
 if(typeof window!=='undefined')window.CVDisplays={options:displayOptions,mode:displayMode,apply:applySectionDisplay};

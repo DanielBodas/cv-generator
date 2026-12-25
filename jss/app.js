@@ -169,7 +169,7 @@ async function populateSection(cfg, el, areaWeights = null) {
     const renderer=window.CVSections.sectionRenderer(cfg);
     if(!renderer)return;
     const templatePath=renderer.path;
-    el.__fitContent=null;el.style.removeProperty('--sd-fit');
+    el.__fitContent=null;el.__measureMinimum=null;el.style.removeProperty('--sd-fit');delete el.dataset.fitCondensed;
 
     try {
         const htmlRes = await fetch(`${templatePath}/template.html`);
@@ -474,12 +474,28 @@ function chooseSidebarComfort(available,measure,max=6){
     return Math.floor(low*100)/100;
 }
 
+/** Measure the existing section renderer at its tightest settings without
+ * retaining that state. Legacy skill lists do not have a 40px "minimum":
+ * their real text has to stay visible just like the new formats. */
+function measureLegacySectionMinimum(entry){
+    const el=entry.el;
+    el.style.flex='0 0 1px';
+    el.__fitContent?.();
+    el.style.flex='0 0 auto';
+    const min=Math.ceil(Math.max(el.offsetHeight,window.cvSectionContentHeight(el)))+2;
+    el.__measuring=true;el.__fitContent?.();el.__measuring=false;
+    return Math.min(entry.natural,min);
+}
+
 function fitDocumentSections() {
     if(window.CVATS?.isActive()){window.CVATS.fit();return;}
     const config = window.CVConfig;
     if (!config) return;
     const page=document.getElementById('cv-page');
     const editorial=config.layout.visualStyle==='infographic'&&page?.dataset.layout==='header';
+    const adaptive=!!window.CVDisplays&&config.sections.some(sec=>!sec.disabled&&window.CVDisplays.mode(sec)!=='auto');
+    // Reset measured spacing before measuring the next document fit.
+    page.querySelectorAll('.cv-section').forEach(el=>el.style.removeProperty('margin-top'));
     if(editorial)fitEditorialHeader(page,config);
     document.querySelectorAll('#cv-page .area-container').forEach(area => {
         area.style.rowGap = '0px';
@@ -505,7 +521,15 @@ function fitDocumentSections() {
             return total + (parseFloat(css.marginTop)||0) + (parseFloat(css.marginBottom)||0);
         }, 0);
         const safety = config.layout.visualStyle==='infographic'?8:2;
-        const available = Math.max(0, area.clientHeight - vertical - margins - safety);
+        let available = Math.max(0, area.clientHeight - vertical - margins - safety);
+        if(adaptive&&entries.reduce((sum,e)=>sum+e.natural,0)>available&&sections.length>1){
+            let released=0;
+            sections.slice(1).forEach(el=>{
+                const previous=parseFloat(getComputedStyle(el).marginTop)||0;
+                const next=Math.min(previous,10);released+=previous-next;el.style.marginTop=next+'px';
+            });
+            available+=released;
+        }
         if(editorial&&area.classList.contains('area-sidebar')){
             const measure=comfort=>{
                 area.style.setProperty('--info-sidebar-comfort',comfort+'px');
@@ -526,12 +550,24 @@ function fitDocumentSections() {
             measure(comfort);
             entries.forEach(e=>{e.natural=Math.ceil(Math.max(e.el.offsetHeight,window.cvSectionContentHeight(e.el)));});
         }
+        // Fixed sections retain their full natural height whenever possible.
+        // On shortage, content-aware formats (even fixed) can condense instead
+        // of pushing the last section beyond A4.
+        if(adaptive&&entries.reduce((sum,e)=>sum+e.natural,0)>available){
+            entries.forEach(e=>{if(e.el.__fitContent&&e.el.classList.contains('sd-section'))e.fixed=false;});
+        }
         const fixed = entries.filter(e => e.fixed);
         const flexible = entries.filter(e => !e.fixed);
         const budget = Math.max(0, available - fixed.reduce((sum,e) => sum+e.natural,0));
         const totalNatural = flexible.reduce((sum,e)=>sum+e.natural,0);
         // A small content floor protects headings; explicit weights govern the rest.
-        const floors = flexible.map(e => Math.min(e.natural, Math.max(40, Math.min(80, e.natural*.35))));
+        const floors = flexible.map(e => {
+            if(totalNatural<=budget)return e.natural;
+            if(!adaptive)return Math.min(e.natural, Math.max(40, Math.min(80, e.natural*.35)));
+            if(e.natural<=180)return e.natural;
+            if(e.el.__measureMinimum)return Math.min(e.natural,e.el.__measureMinimum());
+            return measureLegacySectionMinimum(e);
+        });
         const floorTotal = floors.reduce((sum,n)=>sum+n,0);
         flexible.forEach((e,i) => {e.minimum = totalNatural <= budget ? e.natural :
             floors[i]*Math.min(1,budget/Math.max(1,floorTotal));});
