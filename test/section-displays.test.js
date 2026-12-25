@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {displayOptions,displayMode,validDisplay,summarySentences,skillItems,languageLevel,educationChronology,groupRecords} from '../jss/section-displays.js';
+import {sectionVisualKind} from '../jss/infographic.js';
 import {SECTION_IDS,validDraft} from '../server/model.js';
 test('every configured section has distinct meaningful options and legacy automatic fallback',()=>{
     for(const id of SECTION_IDS){
@@ -36,4 +37,12 @@ test('grouped views preserve all records and their exact original indices withou
     assert.equal(groups.flatMap(g=>g.entries).length,entries.length);
     assert.equal(entries[2].role,'Earlier');
     assert.ok(validDisplay('experience','company'));assert.ok(validDisplay('education','institution'));
+});
+
+test('visual symbols describe actual category labels and use neutral fallback when unclear',()=>{
+    assert.equal(sectionVisualKind('Data & AI'),'ai');
+    assert.equal(sectionVisualKind('Change Enablement & Communities'),'people');
+    assert.equal(sectionVisualKind('Cloud-Native Labs'),'cloud');
+    assert.equal(sectionVisualKind('Transformation & Product'),'strategy');
+    assert.equal(sectionVisualKind('Unknown','initiative'),'initiative');
 });
