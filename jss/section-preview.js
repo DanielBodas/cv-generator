@@ -18,10 +18,14 @@ function layout(state){
     const target=paper.querySelector('[data-section-id="'+state.sectionId+'"]');
     if(state.focused&&target){
         const p=paper.getBoundingClientRect(),r=target.getBoundingClientRect(),scale=p.width/pw||1;
-        x=Math.max(0,(r.left-p.left)/scale-8);y=Math.max(0,(r.top-p.top)/scale-8);
-        w=Math.min(pw-x,r.width/scale+16);h=Math.min(ph-y,r.height/scale+16);
+        // Crop exactly the selected section of the real A4. Exclude neighbouring
+        // sections and unused allocation, while retaining the actual typography.
+        x=Math.max(0,(r.left-p.left)/scale);y=Math.max(0,(r.top-p.top)/scale);
+        w=Math.min(pw-x,r.width/scale);
+        const ink=window.cvSectionContentHeight(target);
+        h=Math.min(ph-y,r.height/scale,ink>0?ink:r.height/scale);
     }
-    const scale=Math.min(1.3,(stage.clientWidth-12)/w,(stage.clientHeight-12)/h);
+    const scale=Math.min(state.focused?3:1.3,(stage.clientWidth-4)/w,(stage.clientHeight-4)/h);
     if(!(scale>0))return;
     holder.style.width=w*scale+'px';holder.style.height=h*scale+'px';
     paper.style.transform='translate('+(-x*scale)+'px,'+(-y*scale)+'px) scale('+scale+')';
@@ -32,21 +36,24 @@ async function open(sectionId,format,label,held=false,returnFocus=null){
     const root=el('div','cv-format-preview hide-on-print'+(held?' is-held':''));
     root.setAttribute('role',held?'status':'dialog');root.setAttribute('aria-label','Vista previa: '+label);
     if(!held)root.setAttribute('aria-modal','true');
-    const header=el('div','cv-format-preview-head'),titles=el('div');
-    titles.append(el('strong','','Vista previa · '+label),el('small','','Sin guardar cambios'));header.append(titles);
+    const header=el('div','cv-format-preview-head');
     const actions=el('div','cv-format-preview-actions');
-    const sectionToggle=el('button','','Ver sección');sectionToggle.type='button';sectionToggle.setAttribute('aria-pressed','false');
+    const sectionToggle=el('button','','CV completo');sectionToggle.type='button';sectionToggle.setAttribute('aria-pressed','true');sectionToggle.setAttribute('aria-label','CV completo');
     const dismiss=el('button','cv-format-preview-close','×');dismiss.type='button';dismiss.setAttribute('aria-label','Cerrar vista previa');
-    if(!held){actions.append(sectionToggle,dismiss);header.append(actions);}
+    if(held)header.append(el('span','cv-format-preview-caption','Suelta para volver'));
+    else{
+        header.append(el('span','cv-format-preview-caption',label));
+        actions.append(sectionToggle,dismiss);header.append(actions);
+    }
     const stage=el('div','cv-format-preview-stage'),holder=el('div','cv-format-preview-holder'),paper=el('div','page-a4 cv-display-preview-paper');
     paper.setAttribute('aria-hidden','true');paper.inert=true;holder.append(paper);stage.append(holder);
     const notice=el('div','cv-format-preview-notice','Preparando tu CV…');
     root.append(header,stage,notice);document.body.append(root);
     const panel=held?null:document.getElementById('general-settings-modal'),panelWasInert=panel?.inert;
     if(panel)panel.inert=true;
-    const state={root,stage,holder,paper,sectionId,held,returnFocus,ready:false,focused:false,panel,panelWasInert};
+    const state={root,stage,holder,paper,sectionId,held,returnFocus,ready:false,focused:true,panel,panelWasInert};
     active=state;
-    sectionToggle.onclick=()=>{state.focused=!state.focused;sectionToggle.textContent=state.focused?'CV completo':'Ver sección';sectionToggle.setAttribute('aria-pressed',String(state.focused));layout(state);};
+    sectionToggle.onclick=()=>{state.focused=!state.focused;sectionToggle.textContent=state.focused?'CV completo':'Ver sección';sectionToggle.setAttribute('aria-pressed',String(state.focused));sectionToggle.setAttribute('aria-label',sectionToggle.textContent);layout(state);};
     dismiss.onclick=close;
     if(!held)root.addEventListener('keydown',event=>{
         if(event.key!=='Tab')return;
@@ -57,10 +64,11 @@ async function open(sectionId,format,label,held=false,returnFocus=null){
     try{
         const rendered=await window.renderCVFormatPreview(paper,sectionId,format);
         if(active!==state||!rendered)return;
-        state.ready=true;layout(state);holder.classList.add('is-ready');
         const overflow=window.cvVisualOverflow(paper);
-        notice.textContent=overflow?'Esta combinación necesita más espacio en A4.':held?'Suelta para volver · Toca el formato para aplicarlo.':'Solo vista previa · Cierra para volver a la galería.';
+        notice.hidden=!overflow;
+        notice.textContent=overflow?'Necesita más espacio en A4.':'';
         notice.classList.toggle('is-warning',overflow);
+        state.ready=true;layout(state);holder.classList.add('is-ready');
         if(typeof ResizeObserver==='function'){state.observer=new ResizeObserver(()=>layout(state));state.observer.observe(stage);}
     }catch{if(active===state){notice.textContent='No se pudo preparar la vista previa. Vuelve a intentarlo.';notice.classList.add('is-warning');}}
 }
