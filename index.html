@@ -22,6 +22,7 @@
     <link rel="stylesheet" href="css/editor-ui.css">
     <link rel="stylesheet" href="css/document-switch.css">
     <link rel="stylesheet" href="css/ats.css">
+    <link rel="stylesheet" href="css/infographic.css">
     <meta name="robots" content="noindex,nofollow">
 </head>
 
@@ -41,6 +42,19 @@
                 <button type="button" class="cv-pdf-choice" data-pdf-document="cv" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 3h7l4 4v14H7zM14 3v5h4M10 12h5m-5 4h5"/></svg><strong>CV</strong><small>Currículum</small></button>
                 <button type="button" class="cv-pdf-choice" data-pdf-document="letter" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m4 7 8 6 8-6"/></svg><strong>Carta</strong><small>Presentación</small></button>
                 <button type="button" class="cv-pdf-choice" data-pdf-document="both" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="3" width="12" height="15" rx="2"/><path d="M15 21H6a2 2 0 0 1-2-2V8M11 8h6m-6 4h6"/></svg><strong>Ambos</strong><small>Un PDF</small></button>
+            </div>
+            <div id="cv-pdf-format" class="cv-pdf-format" role="group" aria-label="Formato del currículum">
+                <span>Formato del CV</span><div><button type="button" data-pdf-format="visual" aria-pressed="false">Visual</button><button type="button" data-pdf-format="ats" aria-pressed="false">ATS · candidaturas</button></div>
+            </div>
+            <div class="cv-pdf-naming">
+                <label class="cv-pdf-naming-label" for="cv-pdf-filename">Nombre del archivo</label>
+                <output id="cv-pdf-filename" aria-live="polite"></output>
+                <div class="cv-pdf-date-options" role="group" aria-label="Fecha en el nombre del archivo">
+                    <button type="button" data-pdf-date="none" aria-pressed="false">Sin fecha</button>
+                    <button type="button" data-pdf-date="year" aria-pressed="true">Año</button>
+                    <button type="button" data-pdf-date="full" aria-pressed="false">Fecha completa</button>
+                </div>
+                <label id="cv-pdf-role-row" class="cv-pdf-role-row" hidden><input type="checkbox" id="cv-pdf-role"> Añadir puesto objetivo</label>
             </div>
             <p id="cv-pdf-message" role="status"></p>
             <a id="cv-pdf-download" class="cv-pdf-primary" role="button" download aria-disabled="true" tabindex="-1">Guardar PDF</a>
@@ -145,13 +159,15 @@
     </script>
     <script src="jss/install.js"></script>
     <script src="jss/cloud.js"></script>
-    <script src="jss/pdf-export.js"></script>
+    <script type="module" src="jss/pdf-export.js"></script>
     <script type="module" src="jss/layouts.js"></script>
     <script type="module" src="jss/section-registry.js"></script>
     <script type="module" src="jss/ats.js"></script>
+    <script type="module" src="jss/infographic.js"></script>
     <script src="jss/app.js" onerror="handleScriptError('jss/app.js')"></script>
     <script src="jss/inline-editor.js" onerror="handleScriptError('jss/inline-editor.js')"></script>
     <script src="jss/profiles.js"></script>
+    <script src="jss/evidence.js"></script>
 </body>
 
 </html>

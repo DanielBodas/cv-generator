@@ -272,3 +272,10 @@ body {background-color:var(--cv-shell-bg);background-image:radial-gradient(#bac6
     #general-settings-modal select,#general-settings-modal textarea {font-size:16px!important;}
     .cv-access-card button,.cv-app-header button,.cv-tool-shell button,#general-settings-modal button {touch-action:manipulation;}
 }
+
+.cv-pdf-format{display:grid;gap:5px;margin:10px 0;}
+.cv-pdf-format[hidden]{display:none!important;}
+.cv-pdf-format>span{font-size:11px;font-weight:650;color:#65758a;}
+.cv-pdf-format>div{display:grid;grid-template-columns:1fr 1.3fr;gap:4px;padding:4px;background:#edf2f6;border-radius:9px;}
+.cv-pdf-format button{border:0;background:transparent;color:#607186;font:650 12px Inter,sans-serif;border-radius:6px;padding:9px 5px;cursor:pointer;}
+.cv-pdf-format button[aria-pressed=true]{background:#fff;color:#245b96;box-shadow:0 1px 3px #1c304817;}

@@ -49,3 +49,35 @@ test('direct pan uses unused margins even when the page fits',()=>{
     const edge=context.computeCVZoomLayout(794,1123,1000,700,null,99999,0);
     assert.equal(edge.x,edge.maxX);
 });
+
+test('open dock uses available blank margin before shrinking the fitted paper',()=>{
+    const full=context.computeCVZoomLayout(794,1123,390,602,null,0,0);
+    const safe=context.computeDockSafeHeight(794,1123,390,602,{left:35,right:355,top:548});
+    const next=context.computeCVZoomLayout(794,1123,390,safe,null,0,0);
+    assert.ok((safe+next.h)/2<=542+.01);assert.ok(next.scale<=full.scale);
+    const roomy=context.computeDockSafeHeight(794,1123,390,796,{left:35,right:355,top:742});
+    assert.equal(roomy,796);
+});
+test('collapsed dock can occupy blank margin without covering any document content',()=>{
+    const dock={left:7,right:45,top:548},open=context.computeDockSafeHeight(794,1123,390,602,dock);
+    const hidden=context.computeDockSafeHeight(794,1123,390,602,dock,1070);
+    const h=context.computeCVZoomLayout(794,1123,390,hidden,null,0,0);
+    assert.ok(hidden>open);assert.ok((hidden-h.h)/2+1070*h.scale<=542+.01);
+    assert.equal(context.computeDockSafeHeight(794,1123,1000,700,{left:7,right:45,top:646}),700);
+});
+
+test('education always reports the exact number of omitted qualifications',()=>{
+    assert.equal(context.sectionOverflowLabel('education','education',2,undefined),'+2 more qualifications');
+    assert.equal(context.sectionOverflowLabel('education','education',1,undefined),'+1 more qualification');
+    assert.equal(context.sectionOverflowLabel('education','education',0,'indicator'),'');
+    assert.equal(context.sectionOverflowLabel('experience','experience',2,undefined),'');
+    assert.equal(context.sectionOverflowLabel('experience','experience',2,'indicator'),'+2 additional professional roles');
+});
+
+test('editorial sidebar improves legibility only within measured available height',()=>{
+    assert.equal(context.chooseSidebarComfort(300,n=>320+20*n),0);
+    assert.equal(context.chooseSidebarComfort(500,n=>300+20*n),6);
+    const comfort=context.chooseSidebarComfort(390,n=>300+20*n);
+    assert.ok(comfort>4.4&&comfort<=4.5);
+    assert.ok(300+comfort*20<=390);
+});

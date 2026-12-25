@@ -58,3 +58,22 @@ test('language components use the same canonical section data',()=>{
         assert.match(html,/{{code}}/);
     }
 });
+
+test('editorial infographic header has light content zones and space for the metric band',()=>{
+    const c=example();selectDesign(c,'header');setDimension(c,'topHeight',320);
+    c.layout.visualStyle='infographic';const plan=resolveLayout(c);
+    assert.equal(plan.rows,'320px minmax(0,1fr)');
+    assert.ok(plan.areas.every(a=>a.tone==='light'));
+    c.layout.visualStyle='classic';assert.equal(resolveLayout(c).areas.find(a=>a.id==='sidebar').tone,'dark');
+    setDimension(c,'topHeight',500);assert.equal(resolveLayout(c).topHeight,340);
+});
+
+test('infographic layout and dimensions are independent of classic and preserve older clients',()=>{
+    const c=example();selectDesign(c,'single');c.layout.visualStyle='infographic';
+    selectDesign(c,'header');setDimension(c,'topHeight',320);moveSection(c,'about','top');
+    assert.equal(c.layout.variant,'single');assert.equal(resolveLayout(c).topHeight,320);
+    assert.equal(resolveLayout(c).variant.id,'header');assert.equal(resolveLayout(c).sections.find(e=>e.section.id==='about').area,'top');
+    c.layout.visualStyle='classic';assert.equal(resolveLayout(c).variant.id,'single');
+    assert.equal(c.layout.designs?.header,undefined);
+    c.layout.visualStyle='infographic';assert.equal(resolveLayout(c).variant.id,'header');
+});

@@ -283,7 +283,7 @@ function openGeneralSettingsModal(tab='layout') {
             <strong>${d.name}</strong><small>${d.description}</small></button>`;
     }).join('');
     const dimension=(id,label,value,min,max)=>`<label>${label}<input type="number" id="cv-dim-${id}" min="${min}" max="${max}" step="1" value="${value}" aria-label="${label}"><input type="range" min="${min}" max="${max}" step="1" value="${value}" id="cv-range-${id}" aria-label="${label}"></label>`;
-    const dimensions=(plan.areaNames.includes('sidebar')?dimension('width','Ancho lateral (px)',plan.width,160,320):'')+(plan.variant.id==='header'?dimension('topHeight','Altura cabecera (px)',plan.topHeight,115,230):'');
+    const dimensions=(plan.areaNames.includes('sidebar')?dimension('width','Ancho lateral (px)',plan.width,160,320):'')+(plan.variant.id==='header'?dimension('topHeight','Altura cabecera (px)',plan.topHeight,115,340):'');
     const html = `
         <div class="modal-header">
             <h2>${letterMode?'Estilo de la carta':'Diseño del CV'}</h2>
@@ -294,13 +294,14 @@ function openGeneralSettingsModal(tab='layout') {
             ${letterMode?'':atsModeSelector(false)}
             <div class="cv-editor-section-label">Plantilla visual</div>
             <div class="cv-layout-gallery">${gallery}</div>
+            ${letterMode?'':`<div class="cv-editor-section-label">Estilo visual</div><div class="cv-visual-styles" role="group" aria-label="Estilo visual"><button type="button" class="cv-ats-mode" data-visual-style="classic" aria-pressed="${config.layout.visualStyle!=='infographic'}"><span>Clásico</span><small>Tipografía y tarjetas</small></button><button type="button" class="cv-ats-mode" data-visual-style="infographic" aria-pressed="${config.layout.visualStyle==='infographic'}"><span>Infográfico</span><small>Métricas y gráficos</small></button></div>`}
             <p id="cv-layout-fit" class="modal-help-text cv-layout-fit" hidden aria-live="polite"></p>
             <button type="button" class="cv-editor-link" onclick="openStructureModal(true)"><span><strong>Organizar secciones</strong><small>Posición, orden y espacio</small></span><span aria-hidden="true">›</span></button>
         </div>
         <div class="modal-body" data-panel-page="size" ${tab==='size'?'':'hidden'}>
             <div class="cv-editor-section-label">Tamaño de las zonas</div>
             <div class="cv-layout-dimensions">${dimensions || '<p class="cv-control-hint">Este diseño utiliza todo el ancho disponible.</p>'}
-                ${dimension('gap','Separación entre secciones',parseFloat(config.layout.sectionGap)||18,4,24)}
+                ${dimension('gap','Separación entre secciones',parseFloat(window.CVInfographic?.enabled(config.layout)?config.layout.infographicSectionGap||config.layout.sectionGap:config.layout.sectionGap)||18,4,24)}
             </div>
             <p class="cv-control-hint">Las medidas no cambian el tamaño del PDF; ajustan cómo se reparte el espacio.</p>
         </div>
@@ -362,6 +363,7 @@ function openGeneralSettingsModal(tab='layout') {
     const modal=document.getElementById('general-settings-modal');
     updateLayoutFitFeedback();
     bindATSMode(modal);
+    modal.querySelectorAll('[data-visual-style]').forEach(button=>button.onclick=()=>{config.layout.visualStyle=button.dataset.visualStyle;saveConfig();openGeneralSettingsModal('layout');});
     modal.querySelectorAll('[data-design-choice]').forEach(button=>button.addEventListener('click',()=>{
         if(window.CVLayouts.selectDesign(config,button.dataset.designChoice)) {
             saveConfig();
@@ -378,7 +380,7 @@ function openGeneralSettingsModal(tab='layout') {
         if(!input||!range)continue;
         range.oninput=()=>{input.value=range.value;};
         const apply=source=>{
-            if(key==='gap'){const gap=Math.min(24,Math.max(4,Math.round(Number(source.value)||12)));config.layout.sectionGap=gap+'px';input.value=range.value=gap;}
+            if(key==='gap'){const gap=Math.min(24,Math.max(4,Math.round(Number(source.value)||12)));config.layout[window.CVInfographic?.enabled(config.layout)?'infographicSectionGap':'sectionGap']=gap+'px';input.value=range.value=gap;}
             else {window.CVLayouts.setDimension(config,key,source.value);const resolved=window.CVLayouts.resolveLayout(config);input.value=range.value=resolved[key];}
             saveConfig();
         };
@@ -391,7 +393,7 @@ function updateLayoutFitFeedback(){
     const label=document.getElementById('cv-layout-fit');if(!label)return;
     const page=document.getElementById('cv-page');
     const summarized=page.querySelectorAll('.is-minimized,.is-micro,.overflow-indicator').length;
-    const overflow=[...page.querySelectorAll('.cv-section')].some(el=>window.cvSectionContentHeight(el)>el.clientHeight+2);
+    const overflow=window.cvVisualOverflow?.()||false;
     label.hidden=!summarized&&!overflow;
     label.textContent=overflow?'Hay secciones que necesitan más espacio. Ajusta la distribución antes de exportar.':
         summarized?('Se han resumido '+summarized+(summarized===1?' elemento':' elementos')+' para encajar. No se eliminan datos.'):'';
@@ -580,8 +582,32 @@ function sectionPresentationControls(sectionId,root) {
     }
     if(sectionId==='experience'){
         const timeline=document.createElement('label');timeline.className='cv-editor-check';
-        const check=document.createElement('input');check.type='checkbox';check.checked=sec.showJourney!==false;check.onchange=()=>{sec.showJourney=check.checked;saveConfig();};
+        const field=window.CVInfographic?.enabled(window.CVConfig.layout)?'infographicTimeline':'showJourney';
+        const check=document.createElement('input');check.type='checkbox';check.checked=sec[field]!==false;check.onchange=()=>{sec[field]=check.checked;saveConfig();};
         timeline.append(check,document.createTextNode('Mostrar línea temporal'));placement.append(timeline);
+        if(window.CVInfographic?.enabled(window.CVConfig.layout)&&window.CVLayouts.resolveLayout(window.CVConfig).variant.id==='header'){
+            const detail=document.createElement('label');detail.className='cv-struct-location';
+            const title=document.createElement('span');title.textContent='Puestos con descripción (modo compacto)';
+            const count=document.createElement('input');count.type='number';count.inputMode='numeric';count.min=0;count.max=99;count.value=sec.infographicDetailCount??3;count.className='dynamic-input';
+            count.onchange=()=>{sec.infographicDetailCount=Math.max(0,Math.min(99,Math.round(Number(count.value)||0)));count.value=sec.infographicDetailCount;saveConfig();};
+            detail.append(title,count);placement.append(detail);
+            const tags=document.createElement('label');tags.className='cv-editor-check';
+            const showTags=document.createElement('input');showTags.type='checkbox';showTags.checked=sec.infographicShowRoleTags===true;
+            showTags.onchange=()=>{sec.infographicShowRoleTags=showTags.checked;saveConfig();};
+            tags.append(showTags,document.createTextNode('Mostrar etiquetas de cada puesto (modo compacto)'));placement.append(tags);
+        }
+
+    }
+    if(sectionId==='executive-highlights'&&window.CVInfographic?.enabled(window.CVConfig.layout)){
+        const title=document.createElement('div');title.className='cv-editor-section-label';title.textContent='Texto breve del impacto visual';placement.append(title);
+        const items=window.CVSectionsData?.['executive-highlights']?.highlights||[];
+        items.forEach(item=>{
+            const label=document.createElement('label');label.className='cv-evidence-field';label.textContent=item.label;
+            const input=document.createElement('textarea');input.className='dynamic-input';input.rows=2;input.maxLength=180;input.placeholder=item.text||'';
+            input.value=(sec.infographicMetricBriefs||[]).find(x=>x.label===item.label)?.text||'';
+            input.onchange=()=>{sec.infographicMetricBriefs=(sec.infographicMetricBriefs||[]).filter(x=>x.label!==item.label);if(input.value.trim())sec.infographicMetricBriefs.push({label:item.label,text:input.value.trim()});saveConfig();};
+            label.append(input);placement.append(label);
+        });
     }
     root.append(placement);
 }
@@ -619,7 +645,7 @@ function openDataEditorModal(sectionId,tab='data',openPath=null,previousScroll=0
 }
 const fieldNames={
     name:'Nombre',roles:'Perfiles profesionales',role:'Puesto o función',company:'Empresa',dates:'Periodo',description:'Descripción',
-    text:'Texto',label:'Título',degree:'Titulación',school:'Centro',year:'Año',tags:'Etiquetas',category:'Categoría',items:'Elementos',
+    text:'Texto completo',visualText:'Texto breve (diseño infográfico)',label:'Título',degree:'Titulación',school:'Centro',year:'Año',tags:'Etiquetas',category:'Categoría',items:'Elementos',
     skills:'Competencias',experience:'Trayectoria',education:'Formación',initiatives:'Iniciativas',highlights:'Hitos',languages:'Idiomas',
     code:'Nivel',pct:'Dominio (%)',organization:'Organización',email:'Correo',phone:'Teléfono',location:'Ubicación',linkedin:'LinkedIn',
     github:'GitHub',photo:'Ruta de la foto',headline:'Titular',title:'Título',institution:'Institución'
@@ -659,7 +685,24 @@ function generatePremiumFormFields(obj,parent,pathKeys,sectionId,openPath=null,f
             else input.type=typeof val==='number'?'number':typeof val==='boolean'?'checkbox':key==='email'?'email':key==='phone'?'tel':'text';
             if(typeof val==='boolean')input.checked=val;else input.value=val;
             input.className='dynamic-input';
-            input.onchange=()=>{const value=typeof val==='number'?Number(input.value):typeof val==='boolean'?input.checked:input.value;if(typeof value==='number'&&!Number.isFinite(value))return;updateNestedValue(window.CVSectionsData[sectionId],path,value);const card=input.closest('.array-item');if(card){const head=card.querySelector(':scope > .array-item-header .array-item-title');if(head)head.textContent=extractItemHeaderTitle(obj,head.textContent);if(atsRole&&key==='description')card.querySelector('.cv-ats-role-editor')?.dispatchEvent(new Event('cv-ats-source-changed'));}save();};
+            input.onchange=()=>{
+                const value=typeof val==='number'?Number(input.value):typeof val==='boolean'?input.checked:input.value;
+                if(typeof value==='number'&&!Number.isFinite(value))return;
+                const identity=atsRole&&['role','company','dates'].includes(key);
+                if(identity&&window.CVATS?.editJobIdentity){
+                    if(!window.CVATS.editJobIdentity(obj,key,value)){
+                        input.setCustomValidity('Otro puesto usa esos mismos datos ATS. Modifica el puesto o periodo antes de volver a intentarlo.');
+                        input.reportValidity();input.value=obj[key];input.setCustomValidity('');return;
+                    }
+                }else updateNestedValue(window.CVSectionsData[sectionId],path,value);
+                const card=input.closest('.array-item');
+                if(card){
+                    const head=card.querySelector(':scope > .array-item-header .array-item-title');
+                    if(head)head.textContent=extractItemHeaderTitle(obj,head.textContent);
+                    if(atsRole&&(identity||key==='description'))card.querySelector('.cv-ats-role-editor')?.dispatchEvent(new Event('cv-ats-source-changed'));
+                }
+                save();
+            };
             group.append(label,input);parent.append(group);
         }else if(Array.isArray(val)){
             const label=document.createElement('div');label.className='cv-editor-section-label';label.textContent=labelText;
@@ -702,6 +745,26 @@ function generatePremiumFormFields(obj,parent,pathKeys,sectionId,openPath=null,f
 }
 function atsRoleEditor(item,index,save){
     const root=document.createElement('div');root.className='cv-ats-role-editor';
+    const fields=document.createElement('div');fields.className='cv-ats-job-fields';
+    const jobInputs={};
+    for(const [fieldName,labelText] of [['title','Puesto ATS'],['employer','Empresa ATS'],['location','Ubicación (opcional)'],['context','Especialización / contexto']]){
+        const wrap=document.createElement('label');wrap.className='field-label';wrap.textContent=labelText;
+        const input=document.createElement('input');input.className='dynamic-input';input.type='text';input.maxLength=180;jobInputs[fieldName]=input;
+        // Look up the current identity at save time, even if the source fields
+        // were just edited while this same modal stayed open.
+        input.onchange=()=>{window.CVATS.setJobOverride(item,fieldName,input.value);save();};
+        wrap.append(input);fields.append(wrap);
+    }
+    const dates=document.createElement('small');dates.className='cv-control-hint';fields.append(dates);root.append(fields);
+    const refreshIdentity=()=>{
+        const job=window.CVATS.jobFields(item),key=window.CVATS.jobKey(item);
+        const current=(window.CVATS.settings().jobs||[]).find(x=>x.key===key)||{};
+        for(const [fieldName,input] of Object.entries(jobInputs))input.value=typeof current[fieldName]==='string'?current[fieldName]:job[fieldName]||'';
+        dates.textContent='Fechas ATS: '+(job.dates||'sin periodo');
+    };
+    refreshIdentity();
+    root.addEventListener('cv-ats-source-changed',refreshIdentity);
+
     const label=document.createElement('label');label.className='field-label';label.textContent='Descripción breve ATS';
     const field=document.createElement('textarea');field.className='dynamic-input';field.rows=3;field.id='cv-ats-description-'+index;label.htmlFor=field.id;
     field.value=typeof item.atsDescription==='string'?item.atsDescription:'';

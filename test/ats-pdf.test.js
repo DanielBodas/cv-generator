@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {PDFDocument,PDFArray,PDFName,decodePDFRawStream} from 'pdf-lib';
-import {makeATSNativePdf} from '../server/ats-pdf.js';
+import {makeATSNativePdf,mergeATSLineRuns} from '../server/ats-pdf.js';
 const line={x:34,y:40,width:420,height:16,size:13,bold:false,color:'rgb(30,40,55)',ascent:12};
 const words='Eurofighter workflows official configuration restructuring François José España';
 test('ATS native PDF uses standard WinAnsi fonts and complete text runs',async()=>{
@@ -24,4 +24,13 @@ test('ATS native PDF uses standard WinAnsi fonts and complete text runs',async()
 });
 test('non-Latin script uses Unicode fallback, never silently substitutes',async()=>{
     assert.equal(await makeATSNativePdf({width:794,height:1123,rules:[],runs:[{...line,text:'中文 Русский'}]}),null);
+});
+
+test('same-style adjacent hyphen spans preserve spaces in a single PDF text run',async()=>{
+    const fragments=[{...line,x:20,width:50,text:'Aircraft '},{...line,x:70,width:52,text:'Mock-Up'},{...line,x:122,width:60,text:'. The end-to-end'}];
+    const merged=mergeATSLineRuns(fragments);
+    assert.equal(merged.length,1);assert.equal(merged[0].text,'Aircraft Mock-Up. The end-to-end');
+    const pdf=await PDFDocument.load(await makeATSNativePdf({width:794,height:1123,runs:fragments}));
+    const stream=Buffer.concat(pdf.getPage(0).node.Contents().asArray().map(ref=>Buffer.from(decodePDFRawStream(pdf.context.lookup(ref)).decode()))).toString('ascii');
+    assert.match(stream,new RegExp(Buffer.from(merged[0].text,'latin1').toString('hex')+'[>] Tj','i'));
 });

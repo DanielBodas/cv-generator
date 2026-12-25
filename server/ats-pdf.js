@@ -55,15 +55,30 @@ const color=value=>{
     const numbers=String(value).match(/[\d.]+/g)?.slice(0,3).map(Number)||[30,40,55];
     return rgb(...numbers.map(v=>Math.max(0,Math.min(255,v))/255));
 };
+// DOM word-protection spans and adjacent text nodes have the same appearance.
+// Unite their contiguous line runs before PDF emission; otherwise some ATS/PDF
+// readers discard the trailing space of one Tj and concatenate the next word.
+export function mergeATSLineRuns(runs){
+    const merged=[];
+    for(const input of runs){
+        const r={...input},p=merged.at(-1),gap=p?r.x-(p.x+p.width):Infinity;
+        if(p&&Math.abs(p.y-r.y)<.65&&Math.abs(p.size-r.size)<.05&&p.bold===r.bold&&p.color===r.color&&
+            (p.link||null)===(r.link||null)&&Math.abs(p.ascent-r.ascent)<.1&&gap>=-1&&gap<=Math.max(1,r.size*.30)){
+            p.text+=r.text;p.width=Math.max(p.width,r.x+r.width-p.x);p.height=Math.max(p.height,r.height);
+        }else merged.push(r);
+    }
+    return merged;
+}
 export async function makeATSNativePdf(snapshot){
     if(!snapshot?.runs?.length||!(snapshot.width>0&&snapshot.height>0))return null;
+    const runs=mergeATSLineRuns(snapshot.runs);
     const doc=await PDFDocument.create();
     const regular=await doc.embedFont(StandardFonts.Helvetica);
     const bold=await doc.embedFont(StandardFonts.HelveticaBold);
     // Standard PDF fonts deliberately avoid CID/ligature glyph maps for Latin
     // resumes. For scripts outside WinAnsi, use the Chromium Unicode fallback
     // rather than transliterating or dropping any professional information.
-    try{for(const r of snapshot.runs)(r.bold?bold:regular).encodeText(r.text);}
+    try{for(const r of runs)(r.bold?bold:regular).encodeText(r.text);}
     catch{return null;}
     const width=595.28,height=841.89,page=doc.addPage([width,height]);
     const sx=width/snapshot.width,sy=height/snapshot.height;
@@ -73,7 +88,7 @@ export async function makeATSNativePdf(snapshot){
     for(const r of snapshot.rules||[]){
         page.drawLine({start:{x:r.x*sx,y:height-r.y*sy},end:{x:(r.x+r.width)*sx,y:height-r.y*sy},thickness:r.thickness*sy,color:color(r.color)});
     }
-    for(const run of snapshot.runs){
+    for(const run of runs){
         const font=run.bold?bold:regular,size=run.size*sy;
         const natural=font.widthOfTextAtSize(run.text,size);
         if(!natural||!run.width)continue;
