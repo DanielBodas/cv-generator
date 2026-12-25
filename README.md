@@ -84,3 +84,5 @@ En Contenido → sección → Presentación, la galería permite elegir un forma
 El ajuste de la rama Preview se puede configurar con `CV_PREVIEW_BRANCH` (exactamente una rama feature y solo en Preview), conservando el origen autorizado y las credenciales separadas de producción.
 
 El ajuste A4 mide las necesidades mínimas de los formatos nuevos y anteriores antes de repartir el espacio: primero comprime espaciado y tipografía, después resume literalmente o retira detalles secundarios de la vista, manteniendo puestos, empresas, fechas, títulos, centros, niveles y competencias seleccionadas. No modifica datos guardados ni ATS. Si ni siquiera los elementos esenciales caben, se mantiene un aviso real y no se genera un PDF recortado con formatos nuevos.
+
+Mantener pulsado un formato (o pulsar su ojo) muestra una hoja A4 provisional con el contenido del perfil. Usa el mismo motor y ajuste de página sobre una copia aislada de la configuración; al soltar o cerrar no guarda ni cambia la selección. La vista persistente alterna CV completo y sección ampliada; el toque normal sigue aplicando el formato.

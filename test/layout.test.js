@@ -87,3 +87,17 @@ test('content-aware fitting protects complete short sections even with a heavily
     const h=allocate(entries,760);
     assert.equal(h[1],140);assert.equal(h[0],620);
 });
+
+test('format preview creates a separate configuration and leaves workspace unchanged',async()=>{
+    context.structuredClone=structuredClone;
+    context.window.CVConfig={layout:{atsMode:false,debugLayout:0},sections:[{id:'experience',display:'list',disabled:false},{id:'education',display:'cards'}]};
+    context.window.CVSectionsData={experience:{experience:[{role:'Example role'}]}};
+    const original=structuredClone(context.window.CVConfig),source=structuredClone(context.window.CVSectionsData);
+    let args;
+    const previous=context.renderVisualPaper;
+    context.renderVisualPaper=async (...values)=>{args=values;values[1].sections[0].display='temporary';values[2].experience.experience[0].role='temporary';return true;};
+    try{
+        await context.window.renderCVFormatPreview({},'experience','duration');
+        assert.equal(args[3],true);assert.deepEqual(context.window.CVConfig,original);assert.deepEqual(context.window.CVSectionsData,source);
+    }finally{context.renderVisualPaper=previous;}
+});

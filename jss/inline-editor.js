@@ -126,6 +126,7 @@ function setEditorTab(id){
     const scroll=modal.querySelector('.cv-panel-scroll');if(scroll)scroll.scrollTop=0;
 }
 function showModal(contentHtml, panel = '', options={}) {
+    window.CVFormatPreview?.close();
     const { modal, overlay } = getGenericModal();
     clearTimeout(modalTransitionTimer);
     if (!panelOpen){panelReturnFocus=document.activeElement;panelBaseline=window.visualViewport?.height||innerHeight;}
@@ -166,6 +167,7 @@ function showModal(contentHtml, panel = '', options={}) {
 }
 
 window.closeModal = function () {
+    window.CVFormatPreview?.close();
     const modal=document.getElementById('general-settings-modal'),overlay=document.querySelector('.modal-overlay');
     clearTimeout(modalTransitionTimer);
     if(modal?.contains(document.activeElement))document.activeElement?.blur();
@@ -553,17 +555,24 @@ function sectionPresentationControls(sectionId,root) {
     const options=document.createElement('div');options.className='cv-section-variants cv-display-gallery';
     const current=()=>window.CVDisplays.mode(sec);
     const variants=window.CVDisplays.options(sectionId);
-    const updateButtons=()=>options.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.display===current())));
+    const updateButtons=()=>options.querySelectorAll('[data-display]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.display===current())));
     for(const variant of variants){
-        const button=document.createElement('button');button.type='button';button.dataset.display=variant.id;button.setAttribute('aria-pressed',String(current()===variant.id));
+        const tile=document.createElement('div');tile.className='cv-display-tile';
+        const button=document.createElement('button');button.type='button';button.className='cv-display-select';button.dataset.display=variant.id;button.setAttribute('aria-pressed',String(current()===variant.id));
         const diagram=document.createElement('span');diagram.className='cv-display-mini';diagram.dataset.diagram=variant.diagram;diagram.setAttribute('aria-hidden','true');
         for(let i=0;i<4;i++)diagram.append(document.createElement('i'));
         const label=document.createElement('strong');label.textContent=variant.label;
         const description=document.createElement('small');description.textContent=variant.description;
-        button.append(diagram,label,description);
-        button.onclick=()=>{if(variant.id==='auto')delete sec.display;else sec.display=variant.id;updateButtons();root.querySelectorAll('[data-auto-only]').forEach(n=>n.hidden=current()!=='auto');saveConfig();};options.append(button);
+        button.append(diagram,label,description);button.setAttribute('aria-description','Mantén pulsado o Mayús+Enter para ver sin aplicar');
+        window.CVFormatPreview?.bind(button,sectionId,variant.id,variant.label);
+        button.onclick=()=>{if(variant.id==='auto')delete sec.display;else sec.display=variant.id;updateButtons();root.querySelectorAll('[data-auto-only]').forEach(n=>n.hidden=current()!=='auto');saveConfig();};
+        const eye=document.createElement('button');eye.type='button';eye.className='cv-display-eye';eye.setAttribute('aria-label','Vista previa de '+variant.label);
+        eye.title='Ver sin aplicar';eye.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s4-6 10-6 10 6 10 6-4 6-10 6S2 12 2 12Z"/><circle cx="12" cy="12" r="2.7"/></svg>';
+        eye.onclick=()=>window.CVFormatPreview.open(sectionId,variant.id,variant.label,false,eye);
+        tile.append(button,eye);options.append(tile);
     }
-    appearance.append(title,options);root.append(appearance);
+    const previewHint=document.createElement('small');previewHint.className='cv-display-peek-hint';previewHint.textContent='Mantén pulsado o toca el ojo para ver sin guardar.';
+    appearance.append(title,options,previewHint);root.append(appearance);
     const density=document.createElement('div');density.className='cv-editor-card';
     const densityTitle=document.createElement('div');densityTitle.className='cv-control-label';densityTitle.textContent='Densidad';
     const densityModes=document.createElement('div');densityModes.className='cv-weight-modes';

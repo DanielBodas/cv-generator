@@ -93,7 +93,7 @@ function editorialGraph(metric,max){
 function decorateHighlights(section,data,cfg){
     const metrics=(data.highlights||[]).map(h=>parseMetricLabel(h.label));
     const cards=[...section.querySelectorAll('.highlight-card')];
-    const editorial=section.closest('#cv-page')?.dataset.layout==='header'&&!!section.closest('.area-top');
+    const editorial=section.closest('#cv-page,.cv-display-preview-paper')?.dataset.layout==='header'&&!!section.closest('.area-top');
     const units=new Map();
     metrics.forEach(m=>{if(m?.primary.kind==='count'){const key=m.primary.unit.toLowerCase();const values=units.get(key)||[];values.push(m.primary.value);units.set(key,values);}});
     cards.forEach((card,index)=>{
@@ -101,7 +101,7 @@ function decorateHighlights(section,data,cfg){
         const p=metric.primary,values=units.get(p.unit.toLowerCase()),max=values?.length>1?Math.max(...values):undefined;
         const short=(Array.isArray(cfg.infographicMetricBriefs)?cfg.infographicMetricBriefs.find(x=>x.label===data.highlights[index]?.label)?.text:undefined)??data.highlights[index]?.visualText;
         const description=card.querySelector('.card-text');
-        if(section.closest('#cv-page')?.dataset.layout==='header'&&typeof short==='string'&&short.trim()&&description)description.textContent=short.trim();
+        if(section.closest('#cv-page,.cv-display-preview-paper')?.dataset.layout==='header'&&typeof short==='string'&&short.trim()&&description)description.textContent=short.trim();
         const value=el('b','metric-value',p.display),unit=el('span','metric-unit',p.unit),
             secondary=metric.secondary.map(second=>el('span','metric-secondary',second.display+' '+second.unit));
         card.classList.add('info-metric-card');
@@ -126,7 +126,7 @@ function decorateCareer(section,data,cfg){
     track.setAttribute('role','img');track.setAttribute('aria-label',timeline.ranges.map(r=>r.role+' '+r.dates).join('; '));chart.append(track);const existing=section.querySelector('.experience-journey');if(existing)existing.replaceWith(chart);else section.querySelector('.experience-list')?.before(chart);
 }
 export function decorateSectionHeading(id,section){
-    const heading=section.querySelector(':scope > h2'),headIcon={about:'profile','executive-highlights':'impact',experience:'briefcase','methods-tools':'competencies',iniciatives:'initiative',education:'education',languages:'language'}[id];if(heading&&headIcon){if(id==='methods-tools'&&section.closest('#cv-page')?.dataset.layout==='header')heading.textContent='Core Competencies';heading.prepend(icon(headIcon));}
+    const heading=section.querySelector(':scope > h2'),headIcon={about:'profile','executive-highlights':'impact',experience:'briefcase','methods-tools':'competencies',iniciatives:'initiative',education:'education',languages:'language'}[id];if(heading&&headIcon){if(id==='methods-tools'&&section.closest('#cv-page,.cv-display-preview-paper')?.dataset.layout==='header')heading.textContent='Core Competencies';heading.prepend(icon(headIcon));}
 }
 export function decorateInfographic(id,section,data,cfg){
     decorateSectionHeading(id,section);
@@ -134,7 +134,7 @@ export function decorateInfographic(id,section,data,cfg){
     if(id==='experience'){
         // For the editorial composition earlier history is deliberately condensed,
         // never clipped: all titles, employers and dates remain visible.
-        if(section.closest('#cv-page')?.dataset.layout==='header'&&cfg.mode==='compact'){
+        if(section.closest('#cv-page,.cv-display-preview-paper')?.dataset.layout==='header'&&cfg.mode==='compact'){
             const entries=[...section.querySelectorAll('.exp-item')];
             const configured=Number(cfg.infographicDetailCount);
             const count=cfg.infographicDetailCount==null||!Number.isFinite(configured)?3:Math.max(0,Math.min(99,Math.round(configured)));

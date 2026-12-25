@@ -155,7 +155,7 @@ function renderLanguages(root,cfg,data,mode){
 const headings={about:'Professional Summary',experience:'Professional Experience',education:'Education & Training','executive-highlights':'Strategic Impact Highlights','methods-tools':'Core Competencies',iniciatives:'Initiatives & Awards',languages:'Languages'};
 /** Returns true only for independent formats. Identity/reference styles retain
  * the existing semantic templates and simply adapt their layout. */
-export function applySectionDisplay(section,cfg,data){
+export function applySectionDisplay(section,cfg,data,layout=window.CVConfig?.layout){
     const mode=displayMode(cfg);
     section.dataset.sectionDisplay=mode;
     if(mode==='auto')return false;
@@ -163,7 +163,7 @@ export function applySectionDisplay(section,cfg,data){
     const heading=node('h2','',headings[cfg.id]),root=node('div','sd-content');
     section.replaceChildren(...Array.from(section.children).filter(x=>x.classList.contains('inline-toolbar')),heading,root);
     section.classList.add('sd-section');section.style.removeProperty('--sd-fit');
-    if(infographicEnabled(window.CVConfig?.layout))decorateSectionHeading(cfg.id,section);
+    if(infographicEnabled(layout))decorateSectionHeading(cfg.id,section);
     if(cfg.id==='about'){
         if(mode==='bullets'){const list=node('ul','sd-summary-list');summarySentences(data.description).forEach(s=>list.append(node('li','',s)));root.append(list);}
         else appendText(root,'p','sd-summary '+(mode==='callout'?'sd-callout':''),data.description);
