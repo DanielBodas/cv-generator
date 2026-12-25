@@ -101,3 +101,14 @@ test('format preview creates a separate configuration and leaves workspace uncha
         assert.equal(args[3],true);assert.deepEqual(context.window.CVConfig,original);assert.deepEqual(context.window.CVSectionsData,source);
     }finally{context.renderVisualPaper=previous;}
 });
+
+test('each visual section has exactly one edit entry point',()=>{
+    for(const id of ['experience','education','languages','profile']){
+        const html=context.sectionEditorToolbar(id);
+        assert.equal((html.match(/<button\b/g)||[]).length,1);
+        assert.match(html,/btn-edit-section/);
+        assert.ok(html.includes('data-section="'+id+'"'));
+        assert.match(html,/aria-label="Editar sección"/);
+        assert.doesNotMatch(html,/toolbar-divider|btn-change-layout/);
+    }
+});

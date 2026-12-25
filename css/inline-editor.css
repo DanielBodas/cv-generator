@@ -39,24 +39,16 @@
     border-radius: 6px;
     padding: 3px;
     display: flex;
-    flex-direction: row;
-    gap: 3px;
     z-index: 100;
     opacity: 0;
     transition: all 0.2s ease;
     box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
 }
 
-.cv-section:hover .inline-toolbar {
+.cv-section:hover .inline-toolbar,
+.cv-section:focus-within .inline-toolbar {
     opacity: 1;
     transform: translateY(0);
-}
-
-.toolbar-divider {
-    width: 1px;
-    height: 14px;
-    background: #e4e4e7;
-    margin: auto 2px;
 }
 
 .toolbar-btn {
@@ -67,12 +59,15 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    padding: 6px;
+    width: 32px;
+    height: 32px;
+    padding: 0;
     border-radius: 4px;
     transition: all 0.15s ease;
 }
 
-.toolbar-btn:hover {
+.toolbar-btn:hover,
+.toolbar-btn:focus-visible {
     background: #f4f4f5;
     color: #18181b;
 }

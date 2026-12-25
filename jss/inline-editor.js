@@ -6,16 +6,10 @@ document.addEventListener('DOMContentLoaded', () => {
     // EVENT DELEGATION para toolbar inline (evita duplicados en cada re-render)
     // Un solo listener en el document captura todos los clics en botones de toolbar
     document.addEventListener('click', (e) => {
-        const editBtn = e.target.closest('.btn-edit-data');
+        const editBtn = e.target.closest('.btn-edit-section');
         if (editBtn) {
             e.stopPropagation();
             openDataEditorModal(editBtn.dataset.section);
-            return;
-        }
-        const layoutBtn = e.target.closest('.btn-change-layout');
-        if (layoutBtn) {
-            e.stopPropagation();
-            changeSectionComponent(layoutBtn.dataset.section);
             return;
         }
     });
@@ -882,12 +876,6 @@ window.resetToFactory = async function () {
     catch (err) { alert(err.message); }
 };
 
-/* ==========================================
-   CAMBIO DE COMPONENTES DE DISEÑO (CON VISUAL PREVIEWS)
-   ========================================== */
-function changeSectionComponent(sectionId) {
-    openDataEditorModal(sectionId,'presentation');
-}
 async function inputImport(file) {
     try {
         if (file.size > 1000000) throw new Error('Archivo demasiado grande.');

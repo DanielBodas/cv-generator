@@ -159,6 +159,15 @@ window.renderCVFormatPreview=async function(page,sectionId,format){
     return renderVisualPaper(page,config,structuredClone(window.CVSectionsData),true);
 };
 
+// One entry point per section; the editor itself contains the three tabs.
+function sectionEditorToolbar(sectionId) {
+    return `<div class="inline-toolbar hide-on-print">
+        <button type="button" class="toolbar-btn btn-edit-section" data-section="${sectionId}" title="Editar sección" aria-label="Editar sección">
+            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>
+        </button>
+    </div>`;
+}
+
 /**
  * Crea el caparazón HTML de una sección en el área de layout correspondiente de forma síncrona.
  */
@@ -255,19 +264,7 @@ async function populateSection(cfg,el,areaWeights=null,config=window.CVConfig,se
             el.style.flex = '0 0 auto';
         }
 
-        const toolbarHtml = `
-            <div class="inline-toolbar hide-on-print">
-                <button class="toolbar-btn btn-edit-data" data-section="${cfg.id}" title="Editar Datos">
-                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>
-                </button>
-                <div class="toolbar-divider"></div>
-                <button class="toolbar-btn btn-change-layout" data-section="${cfg.id}" title="Cambiar Componente">
-                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><line x1="3" y1="9" x2="21" y2="9"></line><line x1="9" y1="21" x2="9" y2="9"></line></svg>
-                </button>
-            </div>
-        `;
-
-        el.innerHTML = (preview?'':toolbarHtml) + tpl;
+        el.innerHTML = (preview?'':sectionEditorToolbar(cfg.id)) + tpl;
 
         // Solo intentar cargar script.js si está marcado explícitamente
         const explicit=window.CVDisplays?.apply(el,cfg,data,config.layout);
