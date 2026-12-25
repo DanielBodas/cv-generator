@@ -549,19 +549,32 @@ function sectionPresentationControls(sectionId,root) {
     const sec=window.CVConfig.sections.find(s=>s.id===sectionId);
     if(!sec)return;
     const appearance=document.createElement('div');appearance.className='cv-editor-card';
-    const title=document.createElement('div');title.className='cv-control-label';title.textContent='Presentación';
-    const options=document.createElement('div');options.className='cv-section-variants';
-    const language=sectionId==='languages';
-    const variants=language?[['bars','Barras de nivel','▰▰▱'],['pills','Etiquetas','Aa · Bb']]:[['detailed','Estándar','☰'],['compact','Compacto','≡']];
-    const current=()=>language?(sec.component||'bars'):(sec.mode==='compact'?'compact':'detailed');
-    for(const [id,label,icon] of variants){
-        const button=document.createElement('button');button.type='button';button.dataset.variant=id;button.setAttribute('aria-pressed',String(current()===id));
-        const diagram=document.createElement('span');diagram.className='cv-variant-symbol';diagram.textContent=icon;diagram.setAttribute('aria-hidden','true');
-        const text=document.createElement('strong');text.textContent=label;button.append(diagram,text);
-        button.onclick=()=>{if(language)sec.component=id;else sec.mode=id;options.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.variant===id)));saveConfig();};options.append(button);
+    const title=document.createElement('div');title.className='cv-control-label';title.textContent='Formato visual';
+    const options=document.createElement('div');options.className='cv-section-variants cv-display-gallery';
+    const current=()=>window.CVDisplays.mode(sec);
+    const variants=window.CVDisplays.options(sectionId);
+    const updateButtons=()=>options.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.display===current())));
+    for(const variant of variants){
+        const button=document.createElement('button');button.type='button';button.dataset.display=variant.id;button.setAttribute('aria-pressed',String(current()===variant.id));
+        const diagram=document.createElement('span');diagram.className='cv-display-mini';diagram.dataset.diagram=variant.diagram;diagram.setAttribute('aria-hidden','true');
+        for(let i=0;i<4;i++)diagram.append(document.createElement('i'));
+        const label=document.createElement('strong');label.textContent=variant.label;
+        const description=document.createElement('small');description.textContent=variant.description;
+        button.append(diagram,label,description);
+        button.onclick=()=>{if(variant.id==='auto')delete sec.display;else sec.display=variant.id;updateButtons();root.querySelectorAll('[data-auto-only]').forEach(n=>n.hidden=current()!=='auto');saveConfig();};options.append(button);
     }
     appearance.append(title,options);root.append(appearance);
-    const space=document.createElement('div');space.className='cv-editor-card';space.append(weightControl(sec));root.append(space);
+    const density=document.createElement('div');density.className='cv-editor-card';
+    const densityTitle=document.createElement('div');densityTitle.className='cv-control-label';densityTitle.textContent='Densidad';
+    const densityModes=document.createElement('div');densityModes.className='cv-weight-modes';
+    for(const [id,label] of [['detailed','Estándar'],['compact','Compacto']]){
+        const b=document.createElement('button');b.type='button';b.dataset.densityChoice=id;b.textContent=label;b.setAttribute('aria-pressed',String((sec.mode==='compact'?'compact':'detailed')===id));
+        b.onclick=()=>{sec.mode=id;densityModes.querySelectorAll('button').forEach(el=>el.setAttribute('aria-pressed',String(el===b)));saveConfig();};densityModes.append(b);
+    }
+    density.append(densityTitle,densityModes);root.append(density);
+    const advanced=document.createElement('details');advanced.className='cv-display-advanced';
+    const summary=document.createElement('summary');summary.textContent='Espacio, ubicación y contenido visible';advanced.append(summary);root.append(advanced);
+    const space=document.createElement('div');space.className='cv-editor-card';space.append(weightControl(sec));advanced.append(space);
     const placement=document.createElement('div');placement.className='cv-editor-card';
     const plan=window.CVLayouts.resolveLayout(window.CVConfig),area=plan.sections.find(e=>e.section.id===sectionId)?.area;
     if(plan.areas.length>1){
@@ -581,17 +594,17 @@ function sectionPresentationControls(sectionId,root) {
         input.onchange=()=>{if(!input.value)delete sec.maxItems;else sec.maxItems=Math.max(1,Math.min(99,Math.round(Number(input.value)||1)));input.value=sec.maxItems||'';saveConfig();};limit.append(label,input);placement.append(limit);
     }
     if(sectionId==='experience'){
-        const timeline=document.createElement('label');timeline.className='cv-editor-check';
+        const timeline=document.createElement('label');timeline.className='cv-editor-check';timeline.dataset.autoOnly='';timeline.hidden=current()!=='auto';
         const field=window.CVInfographic?.enabled(window.CVConfig.layout)?'infographicTimeline':'showJourney';
         const check=document.createElement('input');check.type='checkbox';check.checked=sec[field]!==false;check.onchange=()=>{sec[field]=check.checked;saveConfig();};
         timeline.append(check,document.createTextNode('Mostrar línea temporal'));placement.append(timeline);
         if(window.CVInfographic?.enabled(window.CVConfig.layout)&&window.CVLayouts.resolveLayout(window.CVConfig).variant.id==='header'){
-            const detail=document.createElement('label');detail.className='cv-struct-location';
+            const detail=document.createElement('label');detail.className='cv-struct-location';detail.dataset.autoOnly='';detail.hidden=current()!=='auto';
             const title=document.createElement('span');title.textContent='Puestos con descripción (modo compacto)';
             const count=document.createElement('input');count.type='number';count.inputMode='numeric';count.min=0;count.max=99;count.value=sec.infographicDetailCount??3;count.className='dynamic-input';
             count.onchange=()=>{sec.infographicDetailCount=Math.max(0,Math.min(99,Math.round(Number(count.value)||0)));count.value=sec.infographicDetailCount;saveConfig();};
             detail.append(title,count);placement.append(detail);
-            const tags=document.createElement('label');tags.className='cv-editor-check';
+            const tags=document.createElement('label');tags.className='cv-editor-check';tags.dataset.autoOnly='';tags.hidden=current()!=='auto';
             const showTags=document.createElement('input');showTags.type='checkbox';showTags.checked=sec.infographicShowRoleTags===true;
             showTags.onchange=()=>{sec.infographicShowRoleTags=showTags.checked;saveConfig();};
             tags.append(showTags,document.createTextNode('Mostrar etiquetas de cada puesto (modo compacto)'));placement.append(tags);
@@ -609,7 +622,7 @@ function sectionPresentationControls(sectionId,root) {
             label.append(input);placement.append(label);
         });
     }
-    root.append(placement);
+    advanced.append(placement);
 }
 function openDataEditorModal(sectionId,tab='data',openPath=null,previousScroll=0,fromATSDesign=false) {
     window.CVDocuments?.showCV();

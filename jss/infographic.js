@@ -125,8 +125,11 @@ function decorateCareer(section,data,cfg){
     for(const range of timeline.ranges){const color=careerColors[Math.min(range.index,careerColors.length-1)];const segment=el('span','info-career-segment');segment.style.left=(range.left*100)+'%';segment.style.width=(range.width*100)+'%';segment.style.top=(range.lane*9+1)+'px';segment.style.backgroundColor=color;segment.title=range.role+' · '+range.dates;track.append(segment);rows[range.index]?.style.setProperty('--info-role-color',color);}
     track.setAttribute('role','img');track.setAttribute('aria-label',timeline.ranges.map(r=>r.role+' '+r.dates).join('; '));chart.append(track);const existing=section.querySelector('.experience-journey');if(existing)existing.replaceWith(chart);else section.querySelector('.experience-list')?.before(chart);
 }
-export function decorateInfographic(id,section,data,cfg){
+export function decorateSectionHeading(id,section){
     const heading=section.querySelector(':scope > h2'),headIcon={about:'profile','executive-highlights':'impact',experience:'briefcase','methods-tools':'competencies',iniciatives:'initiative',education:'education',languages:'language'}[id];if(heading&&headIcon){if(id==='methods-tools'&&section.closest('#cv-page')?.dataset.layout==='header')heading.textContent='Core Competencies';heading.prepend(icon(headIcon));}
+}
+export function decorateInfographic(id,section,data,cfg){
+    decorateSectionHeading(id,section);
     if(id==='executive-highlights')decorateHighlights(section,data,cfg);
     if(id==='experience'){
         // For the editorial composition earlier history is deliberately condensed,

@@ -169,7 +169,7 @@ async function populateSection(cfg, el, areaWeights = null) {
     const renderer=window.CVSections.sectionRenderer(cfg);
     if(!renderer)return;
     const templatePath=renderer.path;
-    el.__fitContent=null;
+    el.__fitContent=null;el.style.removeProperty('--sd-fit');
 
     try {
         const htmlRes = await fetch(`${templatePath}/template.html`);
@@ -249,10 +249,11 @@ async function populateSection(cfg, el, areaWeights = null) {
         el.innerHTML = toolbarHtml + tpl;
 
         // Solo intentar cargar script.js si está marcado explícitamente
-        if (renderer.script) {
-            await loadSectionScript(cfg.id, templatePath, data, cfg, el);
+        const explicit=window.CVDisplays?.apply(el,cfg,data);
+        if(!explicit){
+            if (renderer.script) await loadSectionScript(cfg.id, templatePath, data, cfg, el);
+            if(window.CVInfographic?.enabled(window.CVConfig.layout))window.CVInfographic.decorate(sectionId,el,data,cfg);
         }
-        if(window.CVInfographic?.enabled(window.CVConfig.layout))window.CVInfographic.decorate(sectionId,el,data,cfg);
 
         const debugLvl = window.CVConfig.layout.debugLayout || 0;
         if (debugLvl > 0) {
@@ -483,6 +484,7 @@ function fitDocumentSections() {
     document.querySelectorAll('#cv-page .area-container').forEach(area => {
         area.style.rowGap = '0px';
         area.style.removeProperty('--info-sidebar-comfort');
+        area.style.removeProperty('--sd-comfort');
         const sections = [...area.querySelectorAll(':scope > .cv-section')].filter(el => getComputedStyle(el).position !== 'absolute');
         const entries = sections.map(el => {
             const cfg = config.sections.find(sec => el.id === 'section-' + sec.id);
@@ -510,6 +512,17 @@ function fitDocumentSections() {
                 return entries.reduce((sum,e)=>sum+Math.ceil(Math.max(e.el.offsetHeight,window.cvSectionContentHeight(e.el))),0);
             };
             const comfort=chooseSidebarComfort(available,measure);
+            measure(comfort);
+            entries.forEach(e=>{e.natural=Math.ceil(Math.max(e.el.offsetHeight,window.cvSectionContentHeight(e.el)));});
+        }
+        // Explicit formats share spare paper space through bounded legibility
+        // scaling, rather than stretching empty cards or inventing content.
+        if(!area.classList.contains('area-top')&&entries.some(e=>e.el.classList.contains('sd-section'))){
+            const measure=comfort=>{
+                area.style.setProperty('--sd-comfort',String(1+comfort));
+                return entries.reduce((sum,e)=>sum+Math.ceil(Math.max(e.el.offsetHeight,window.cvSectionContentHeight(e.el))),0);
+            };
+            const comfort=chooseSidebarComfort(available,measure,.26);
             measure(comfort);
             entries.forEach(e=>{e.natural=Math.ceil(Math.max(e.el.offsetHeight,window.cvSectionContentHeight(e.el)));});
         }
