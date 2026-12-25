@@ -149,7 +149,7 @@
     }
     function printCV(){
         const active=window.CVDocuments?.isLetter()?'letter':'cv';
-        window.CVPdf.open({draft:snapshot(),letter:{...letter},document:active,profileName:profile.name,
+        window.CVPdf.open({draft:snapshot(),letter:{...letter},document:active,
             confirmSelection:(kind,format)=> !(kind==='both'||kind===active)||(active==='cv'&&format!==(window.CVATS?.isActive()?'ats':'visual'))||!checkFit()||confirm('Hay contenido que podría quedar fuera de A4. ¿Exportar el PDF de todos modos?')});
     }
 

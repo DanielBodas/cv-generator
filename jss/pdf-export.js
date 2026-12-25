@@ -1,3 +1,4 @@
+import {pdfFilename} from './pdf-filename.js';
 /* One modal, one save action. Prepare the selected PDF privately in the
    background so that the final tap has a fresh browser/iOS user gesture. */
 (() => {
@@ -14,11 +15,6 @@
         objectURL=null;file=null;
         if(url){if(delay)setTimeout(()=>URL.revokeObjectURL(url),delay);else URL.revokeObjectURL(url);}
         const button=saveButton();button.removeAttribute('href');button.removeAttribute('download');
-    }
-    function filename(data){
-        const name=String(data.profileName||'').normalize('NFKD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-zA-Z0-9_-]+/g,'-').replace(/^-|-$/g,'').slice(0,70);
-        const cv=data.draft?.masterConfig?.layout?.atsMode===true?'CV_ATS':'CV';
-        return (data.document==='letter'?'Carta':data.document==='both'?cv+'_y_Carta':cv)+(name?'_'+name:'')+'.pdf';
     }
     function status(message,error=false){
         const node=element('cv-pdf-message');node.dataset.error=String(error);node.textContent=message;
@@ -63,7 +59,7 @@
             const blob=await response.blob();
             if(blob.type!=='application/pdf'||!blob.size)throw Error('No se recibió un PDF válido.');
             if(id!==generation||!dialog().open)return;
-            file=new File([blob],filename(data),{type:'application/pdf'});
+            file=new File([blob],pdfFilename(data.draft,data.document),{type:'application/pdf'});
             objectURL=URL.createObjectURL(file);
             const button=saveButton();button.href=objectURL;button.download=file.name;
             primary('Guardar PDF',false);
