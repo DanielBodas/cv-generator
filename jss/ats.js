@@ -1,4 +1,4 @@
-import {buildATS,atsContentIds,isLanguageDecoration,experienceDetailMode,suggestATSDescription,atsOptionsFromLayout,atsRecentRoleLimit,suggestATSHeadline,atsJobKey,atsJobFields,editATSJobIdentity,setATSJobOverride} from './ats-model.js';
+import {buildATS,atsContentIds,isLanguageDecoration,suggestATSDescription,atsOptionsFromLayout,atsRecentRoleLimit,suggestATSHeadline,atsJobKey,atsJobFields,editATSJobIdentity,setATSJobOverride} from './ats-model.js';
 
 import {visibleCVData} from './content-visibility.js';
 
@@ -62,7 +62,7 @@ async function render(){
     const host=page();
     host.className='page-a4 cv-ats-page';host.removeAttribute('data-layout');
     for(const property of ['grid-template-columns','grid-template-rows','grid-template-areas'])host.style.removeProperty(property);
-    const content=document.createElement('article');content.className='ats-content';content.dataset.scope=settings().scope;
+    const content=document.createElement('article');content.className='ats-content';content.dataset.scope=settings().scope;content.dataset.application=String(settings().application);
     const tags={name:'h1',headline:'p',contact:'p',section:'h2',entry:'h3',paragraph:'p','section-detail':'p',keywords:'p'};
     let section=document.createElement('header'),entry=null;
     section.className='ats-header';content.append(section);
@@ -95,4 +95,4 @@ async function render(){
     requestAnimationFrame(()=>window.adjustCVScale?.());
 }
 function contentIds(){return atsContentIds(window.CVSectionsData||{},settings());}
-window.CVATS={isActive,render,fit,contentIds,settings,jobKey:atsJobKey,jobFields:item=>atsJobFields(item,settings().jobs),editJobIdentity:(item,field,value)=>editATSJobIdentity(window.CVConfig.layout,item,field,value,window.CVSectionsData?.experience?.experience||[]),setJobOverride:(item,field,value)=>setATSJobOverride(window.CVConfig.layout,item,field,value),suggestHeadline:()=>suggestATSHeadline(visibleCVData(window.CVConfig,window.CVSectionsData)),recentRoleLimit:atsRecentRoleLimit,isLanguageDecoration,suggestDescription:suggestATSDescription,experienceDetail:()=>experienceDetailMode(window.CVConfig?.layout?.atsExperienceDetail),info:()=>fitted};
+window.CVATS={isActive,render,fit,contentIds,settings,jobKey:atsJobKey,jobFields:item=>atsJobFields(item,settings().jobs),editJobIdentity:(item,field,value)=>editATSJobIdentity(window.CVConfig.layout,item,field,value,window.CVSectionsData?.experience?.experience||[]),setJobOverride:(item,field,value)=>setATSJobOverride(window.CVConfig.layout,item,field,value),suggestHeadline:()=>suggestATSHeadline(visibleCVData(window.CVConfig,window.CVSectionsData)),recentRoleLimit:atsRecentRoleLimit,isLanguageDecoration,suggestDescription:suggestATSDescription,experienceDetail:()=>settings().experienceDetail,info:()=>fitted};

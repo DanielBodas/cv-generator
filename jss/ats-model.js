@@ -105,7 +105,7 @@ export const atsExcludedSections=new Set(['references']);
 export const atsScopeMode=value=>value==='complete'?'complete':'essential';
 export const atsRecentRoleLimit=3;
 const includesSection=(id,options)=>!atsExcludedSections.has(id)&&(id!=='iniciatives'||options.scope!=='essential'||options.showInitiatives===true);
-export function atsContentIds(data={},options={}){return [...new Set([...atsOrder,...Object.keys(data)])].filter(id=>Object.hasOwn(data,id)&&includesSection(id,options));}
+export function atsContentIds(data={},options={}){const order=options.application?['profile','header','about','experience','education','methods-tools','languages','executive-highlights','iniciatives']:atsOrder;return [...new Set([...order,...Object.keys(data)])].filter(id=>Object.hasOwn(data,id)&&includesSection(id,options));}
 export const atsNames={profile:'Professional Profile',header:'Contact Information',about:'Professional Summary',experience:'Professional Experience',education:'Education and Training','methods-tools':'Skills','executive-highlights':'Key Achievements',iniciatives:'Initiatives and Awards',languages:'Languages'};
 
 // The brief option uses a verbatim extract, never invented responsibilities.
@@ -113,7 +113,10 @@ export const atsExperienceModes=['brief','full','none'];
 export const experienceDetailMode=value=>atsExperienceModes.includes(value)?value:'brief';
 // The editor preview and native export use the exact same configured records.
 export function atsOptionsFromLayout(layout={}){
-    return {scope:atsScopeMode(layout.atsScope),experienceDetail:experienceDetailMode(layout.atsExperienceDetail),
+    // Existing drafts may have the old default Essential/Brief persisted.
+    // The automatic application mode is now the default, without a DB migration.
+    const application=layout.atsApplicationMode!==false;
+    return {application,scope:application?'complete':atsScopeMode(layout.atsScope),experienceDetail:application?'full':experienceDetailMode(layout.atsExperienceDetail),
         showInitiatives:layout.atsShowInitiatives===true,headline:typeof layout.atsHeadline==='string'?layout.atsHeadline:'',
         jobs:Array.isArray(layout.atsJobFields)?layout.atsJobFields:[]};
 }
@@ -142,7 +145,18 @@ const professionalTitles=(data={})=>{
 };
 export function suggestATSHeadline(data={}){return professionalTitles(data)[0]||'';}
 
+const applicationNames={experience:'Work Experience',education:'Education',certifications:'Certifications and Training',about:'Professional Summary',...Object.fromEntries(Object.entries(atsNames).filter(([id])=>!['experience','education','about'].includes(id)))};
+const fullMonthNames=['January','February','March','April','May','June','July','August','September','October','November','December'];
+export function applicationDates(value){return normalizeATSJobDates(value).replace(/\b(0[1-9]|1[0-2])\/(\d{4})\b/g,(_,m,y)=>fullMonthNames[Number(m)-1]+' '+y);}
+// Treat explicitly named non-degree credentials as training, not university degrees.
+const isCredential=item=>{
+    if(!item||typeof item!=='object')return false;
+    const credential=/\b(?:nanodegree|certificate|certification|certificado|certificación|microcredential|microcredencial)\b/i;
+    if(credential.test(text(item.degree))||credential.test(text(item.type)))return true;
+    return !/\b(?:degree|bachelor|master|doctorate|phd|grado|máster|licenciatura)\b/i.test(text(item.degree))&&credential.test(text(item.tags));
+};
 export function buildATS(data={},options={}){
+    const application=options.application===true;
     const detailMode=experienceDetailMode(options.experienceDetail),essential=options.scope==='essential';
     const records=[];
     const add=(kind,value,parts)=>{const t=text(value);if(t)records.push({kind,text:t,...(parts?.length?{parts}: {})});};
@@ -165,7 +179,7 @@ export function buildATS(data={},options={}){
     const section=(id,work)=>{
         if(!includesSection(id,options))return;
         const start=records.length;work();
-        if(records.length>start)records.splice(start,0,{kind:'section',text:atsNames[id],sectionId:id});
+        if(records.length>start)records.splice(start,0,{kind:'section',text:(application?applicationNames:atsNames)[id],sectionId:id});
     };
     const profile=data.profile||{},header=data.header||{};
     // The alternate header is a legacy presentation of the same identity.
@@ -177,7 +191,9 @@ export function buildATS(data={},options={}){
     // Keep alternative professional keywords without repeating multiple
     // titles in the header. They belong with the skills, not the identity.
     const contactKeys=['email','phone','location'];
-    styled('contact',contactKeys.map(k=>[singleLine(profile[k])||singleLine(header[k]),'detail']),', ');
+    if(application){
+        for(const key of contactKeys)add('contact',singleLine(profile[key])||singleLine(header[key]));
+    }else styled('contact',contactKeys.map(k=>[singleLine(profile[k])||singleLine(header[k]),'detail']),', ');
     // Keep web addresses complete, independently selectable and clickable.
     for(const key of ['linkedin','github','website']){
         const url=canonicalUrl(singleLine(profile[key])||singleLine(header[key]));
@@ -198,7 +214,7 @@ export function buildATS(data={},options={}){
         extras(data.about,['description']).forEach(v=>add('paragraph',v));
         if(essential)addHighlights();
     });
-    if(!essential)section('executive-highlights',addHighlights);
+    if(!essential&&!application)section('executive-highlights',addHighlights);
     const roleSkills=titles.filter(title=>skillKey(title)!==skillKey(headline));
     section('experience',()=>{
         rows(data.experience?.experience).forEach((item,index)=>itemRecord(()=>{
@@ -216,10 +232,11 @@ export function buildATS(data={},options={}){
             // Each appears exactly once, in normal left-to-right reading order.
             add('job-company',job.employer);
             add('job-location',job.location);
-            add('job-date',job.dates);
+            add('job-date',application?applicationDates(item.dates):job.dates);
             const context=job.context?'Focus: '+job.context.replace(/[.!?]$/,'')+'.':'';
             add('paragraph',[context,description].filter(Boolean).join(' '));
             if(!essential||index<atsRecentRoleLimit||text(item.atsDescription))roleSkills.push(...skillValues(item.tags));
+            if(application&&text(item.tags))add('keywords','Tools and competencies: '+skillValues(item.tags).join('; '));
             if(detailed)extras(item,['role','company','dates','location','description','tags','atsDescription','atsOmitDescription']).forEach(v=>add('paragraph',v));
         }));
         sectionExtras(data.experience,['experience']);
@@ -239,24 +256,27 @@ export function buildATS(data={},options={}){
         if(additional.length)styled('paragraph',[['Role-related competencies','label'],[additional.join('; '),'detail']],': ');
         extras(data['methods-tools'],['skills']).forEach(v=>add('paragraph',v));
     });
-    section('education',()=>{
-        rows(data.education?.education).forEach(item=>itemRecord(()=>{
+    const educationRecord=item=>itemRecord(()=>{
             if(typeof item!=='object'||!item){add('paragraph',item);return;}
             const start=records.length;
             // Workday also maps education into separate fields. Do not mix a
             // course title, school and completion year on one line.
             styled('entry',[[singleLine(item.degree),'title']]);
             add('education-school',singleLine(item.school));
-            add('education-date',singleLine(item.year));
+            add('education-date',application?applicationDates(item.year):singleLine(item.year));
             if(essential&&records.length>start)records[start].compactEntry=true;
             if(!essential){
                 add('paragraph',item.description);
                 if(text(item.tags))add('keywords','Topics: '+text(item.tags));
                 extras(item,['degree','school','year','description','tags']).forEach(v=>add('paragraph',v));
             }
-        }));
+        });
+    section('education',()=>{
+        rows(data.education?.education).filter(item=>!application||!isCredential(item)).forEach(educationRecord);
         sectionExtras(data.education,['education']);
     });
+    if(application)section('certifications',()=>rows(data.education?.education).filter(isCredential).forEach(educationRecord));
+    if(application&&!essential)section('executive-highlights',addHighlights);
     section('iniciatives',()=>{
         rows(data.iniciatives?.initiatives).forEach(item=>itemRecord(()=>{
             if(typeof item!=='object'||!item){add('paragraph',item);return;}
@@ -269,12 +289,25 @@ export function buildATS(data={},options={}){
         const languages=rows(data.languages?.languages).map(item=>typeof item==='object'&&item
             ?join([languageText(item.name),languageText(item.code)||languageText(item.level)||languageText(item.pct===undefined?'':item.pct+'%'),...languageExtras(item,['name','code','level','pct'])],' - ')
             :languageText(item));
-        add('paragraph',languages.filter(Boolean).join('; '));
+        if(application)languages.filter(Boolean).forEach(value=>add('paragraph',value));
+        else add('paragraph',languages.filter(Boolean).join('; '));
         languageExtras(data.languages,['languages']).forEach(v=>add('paragraph',v));
     });
     // Future section keys are never silently dropped from the export.
     for(const [id,value] of Object.entries(data))if(!atsOrder.includes(id)&&!atsExcludedSections.has(id)){
         const content=text(value);if(content){add('section',fieldLabel(id));add('paragraph',content);}
+    }
+    if(application){
+        const order=['about','experience','education','certifications','methods-tools','languages','executive-highlights','iniciatives'];
+        const first=records.findIndex(r=>r.kind==='section');
+        if(first>=0){
+            const groups=[];for(const r of records.slice(first)){
+                if(r.kind==='section')groups.push({id:r.sectionId,records:[r]});else groups.at(-1).records.push(r);
+            }
+            const rank=id=>order.includes(id)?order.indexOf(id):order.length;
+            groups.sort((a,b)=>rank(a.id)-rank(b.id));
+            return [...records.slice(0,first),...groups.flatMap(g=>g.records)];
+        }
     }
     return records;
 }

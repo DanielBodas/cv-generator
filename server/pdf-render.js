@@ -28,8 +28,11 @@ export async function renderPdf({draft,letter,document}){
     if(running){const e=new Error('Ya se está preparando un PDF. Inténtalo en un momento.');e.code='BUSY';throw e;}
     running=true;let browser;
     try{
-        const nativeCV=document!=='letter'&&draft.masterConfig.layout?.atsMode===true
-            ?await makeATSNativePdf(atsRecordsForDraft(draft)):null;
+        const ats=document!=='letter'&&draft.masterConfig.layout?.atsMode===true;
+        const records=ats?atsRecordsForDraft(draft):null;
+        const auditATSPdf=ats?(await import('./ats-audit.js')).auditATSPdf:null;
+        const nativeCV=ats?await makeATSNativePdf(records,{application:draft.masterConfig.layout.atsApplicationMode!==false}):null;
+        if(nativeCV)await auditATSPdf(nativeCV,records);
         if(nativeCV&&document==='cv')return nativeCV;
         // No browser is needed for an ordinary ATS-only PDF; launch it only
         // for the original visual CV, cover letter or Unicode fallback.
@@ -94,6 +97,7 @@ export async function renderPdf({draft,letter,document}){
             // Each selected sheet is exactly one page. Never return another
             // document or an accidental blank page caused by print geometry.
             if(pdf.getPageCount()!==1)throw Error('Document page count');
+            if(kind==='cv'&&ats)await auditATSPdf(bytes,records);
             return bytes;
         }
         if(document==='both'){

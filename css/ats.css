@@ -151,3 +151,10 @@
 #cv-page.cv-ats-page .ats-content .ats-contact-link{font-size:.94em;color:#315877;line-height:1.13;}
 #cv-page.cv-ats-page .ats-content .ats-education-school{font-size:.98em;font-weight:650;color:#355975;line-height:1.13;}
 #cv-page.cv-ats-page .ats-content .ats-education-date{font-size:.91em;font-weight:500;line-height:1.13;color:#415b73;}
+
+/* Automatic application layout: conventional left-to-right reading order. */
+.cv-ats-scope-options{grid-template-columns:repeat(3,minmax(0,1fr));}
+#cv-page.cv-ats-page .ats-content[data-application="true"]{color:#202020;}
+#cv-page.cv-ats-page .ats-content[data-application="true"] .ats-header{text-align:left;border-bottom:0;padding:0;}
+#cv-page.cv-ats-page .ats-content[data-application="true"] :is(h1,h2,h3,.ats-headline,.ats-job-company,.ats-job-location,.ats-job-date,.ats-education-school,.ats-education-date,.ats-run-title,.ats-run-organization,.ats-run-label,.ats-contact,.ats-keywords){color:#202020;letter-spacing:normal;}
+#cv-page.cv-ats-page .ats-content[data-application="true"] h2{background:none;border:0;padding:0;}

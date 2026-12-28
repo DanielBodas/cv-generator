@@ -75,3 +75,53 @@ test('long ATS descriptions fit one page and retain the complete field text in o
     const {lines}=await recordsFor(await makeATSNativePdf([{kind:'name',text:'Example Candidate'},{kind:'section',text:'Professional Experience'},{kind:'entry',text:'A specialist title'},{kind:'job-company',text:'Employer Name'},{kind:'job-date',text:'2020 - Present'},{kind:'paragraph',text}]));
     const index=lines.indexOf('2020 - Present');assert.equal(lines.slice(index+1).join(' '),text);
 });
+
+test('automatic Workday-oriented export recovers independent job and education fields from the actual PDF, even on legacy saved defaults',async()=>{
+    const {extractATSPdfText,auditATSPdf}=await import('../server/ats-audit.js');
+    const data=structuredClone(fixture);
+    data.experience.experience.push({role:'Fifth Engineer',company:'Example Defence and Space',dates:'Jun 2014 - Sep 2016',description:'Original fifth job full detail; responsibility and outcomes.'},{role:'Sixth Research Engineer',company:'Third Employer',dates:'06/2013 - 06/2014',description:'Prior research description remains visible.'});
+    data.education.education.push({degree:'Data Analyst Nanodegree',school:'Example Training Provider',year:'2022',tags:'Data analysis'},{degree:'Fundamentals of Agents',school:'Example Certificate Provider',year:'2026',tags:'Unit 1 certificate'},{degree:'Bachelor in Aerospace Engineering',school:'Example Technical University',year:'2016'});
+    data['methods-tools']={skills:[{category:'Programming',items:['Python','SQL']}]};
+    data.iniciatives={initiatives:[{role:'Community event',organization:'Example club',description:'Full initiative text.'}]};
+    data.languages.languages.push({name:'French',code:'A1'});
+    const draft={masterConfig:{layout:{atsMode:true,atsScope:'essential',atsExperienceDetail:'brief'},sections:[]},sectionsData:data};
+    const original=structuredClone(draft),records=atsRecordsForDraft(draft);
+    const {renderPdf}=await import('../server/pdf-render.js');
+    const bytes=await renderPdf({draft,letter:{body:'LETTER MUST NOT APPEAR'},document:'cv'});
+    const extracted=await extractATSPdfText(bytes),lines=extracted.split('\n').map(l=>l.trim()).filter(Boolean);
+    // Deliberately assert the extracted line order against literal field values,
+    // not the renderer's semantic record kinds. Repeated employers stay separate.
+    const expected=[
+        ['Technical Product Owner','Example Defence and Space','Example City, Spain','April 2024 - Present'],
+        ['Digital Transformation Leader','Example Defence and Space','January 2022 - April 2024'],
+        ['In-Service Structural Support Engineer','Example Defence and Space','September 2020 - January 2022'],
+        ['Other Engineer','Another employer','2016 - 2020'],
+        ['Fifth Engineer','Example Defence and Space','June 2014 - September 2016'],
+        ['Sixth Research Engineer','Third Employer','June 2013 - June 2014'],
+    ];
+    let last=lines.indexOf('WORK EXPERIENCE');assert.ok(last>=0);
+    for(const entry of expected){const i=lines.indexOf(entry[0],last+1);assert.ok(i>last,entry[0]);assert.deepEqual(lines.slice(i,i+entry.length),entry);last=i;}
+    assert.match(extracted,/Focus: Digital Twin \/ Aircraft Mock-Up\./);
+    assert.match(extracted.replace(/\s+/g,' '),/Original fifth job full detail; responsibility and outcomes\./);
+    assert.match(extracted.replace(/\s+/g,' '),/Prior research description remains visible\./);
+    const education=lines.indexOf('EDUCATION'),certificates=lines.indexOf('CERTIFICATIONS AND TRAINING');
+    assert.ok(education>last&&certificates>education);
+    assert.deepEqual(lines.slice(education+1,education+4),['Master in Digital Transformation 4.0','Example University','2018']);
+    assert.ok(lines.slice(education,certificates).includes('Bachelor in Aerospace Engineering'));
+    assert.ok(lines.slice(certificates).includes('Data Analyst Nanodegree'));
+    assert.ok(lines.slice(certificates).includes('Fundamentals of Agents'));
+    for(const v of ['person@example.test','+00 12345','Example City, Spain','https://linkedin.com/in/example-person','English - C1','French - A1'])assert.ok(lines.includes(v),v);
+    assert.doesNotMatch(extracted,/LETTER MUST NOT APPEAR/);
+    assert.deepEqual(draft,original);
+    assert.ok(await auditATSPdf(bytes,records));
+    const wrong=records.filter(r=>r.text!=='Technical Product Owner');
+    await assert.rejects(auditATSPdf(bytes,wrong),{code:'ATS_TEXT_MISMATCH'});
+});
+
+test('PDF audit fails closed if a page includes a wrong company or missing description',async()=>{
+    const {auditATSPdf}=await import('../server/ats-audit.js');
+    const records=buildATS(fixture,{application:true,scope:'complete',experienceDetail:'full'});
+    const corrupted=records.map(r=>r.kind==='job-company'?{...r,text:'Wrong company'}:r);
+    const bytes=await makeATSNativePdf(corrupted,{application:true});
+    await assert.rejects(auditATSPdf(bytes,records),{code:'ATS_TEXT_MISMATCH'});
+});

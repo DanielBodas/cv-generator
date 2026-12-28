@@ -32,7 +32,7 @@ function wrap(text,font,size,width,single){
     if(row)lines.push(row);
     return lines;
 }
-function arrange(records,fonts,base,density){
+function arrange(records,fonts,base,density,application=false){
     const lines=[],bands=[],rules=[];
     const width=PAGE.width-PAGE.left-PAGE.right;
     const space=density==='compact'?{section:.70,entry:.43,paragraph:.10,band:.16,leading:.95}:{section:1.0,entry:.65,paragraph:.16,band:.24,leading:1};
@@ -43,11 +43,11 @@ function arrange(records,fonts,base,density){
         const style=styleFor(record),font=style.bold?fonts.bold:fonts.regular,nominal=base*style.size;
         if(record.kind==='section'){
             y-=base*space.section;
-            if(!sectionSeen&&previous){rules.push({x:PAGE.left,y:y+base*.35,width});y-=base*.2;}
+            if(!application&&!sectionSeen&&previous){rules.push({x:PAGE.left,y:y+base*.35,width});y-=base*.2;}
             sectionSeen=true;
         }else if(record.entryStart&&previous&&previous.kind!=='section')y-=base*space.entry;
         else if(record.kind==='paragraph'&&previous?.kind==='paragraph')y-=base*space.paragraph;
-        const isBand=record.kind==='section';
+        const isBand=!application&&record.kind==='section';
         const inset=isBand?base*.46:0;
         const available=width-inset*2;
         const rows=wrap(text,font,nominal,available,fullLine.has(record.kind));
@@ -59,10 +59,10 @@ function arrange(records,fonts,base,density){
             const natural=font.widthOfTextAtSize(row,nominal);
             const size=natural>available?nominal*available/natural:nominal;
             const actual=font.widthOfTextAtSize(row,size);
-            const x=style.center?(PAGE.width-actual)/2:PAGE.left+inset;
+            const x=style.center&&!application?(PAGE.width-actual)/2:PAGE.left+inset;
             const baseline=y-size*.88;
             const link=record.kind==='contact-link'&&record.parts?.[0]?.style==='link'&&/^https?:\/\//i.test(row)?row:null;
-            lines.push({text:row,kind:record.kind,x,y:baseline,size,bold:!!style.bold,color:style.color,width:actual,link});
+            lines.push({text:row,kind:record.kind,x,y:baseline,size,bold:!!style.bold,color:application&&record.kind!=='contact-link'?'#202020':style.color,width:actual,link});
             y-=nominal*style.leading*space.leading;
         }
         if(isBand){y-=base*space.band;bands.push({x:PAGE.left,y,width,height:bandTop-y});y-=base*.32;}
@@ -70,12 +70,12 @@ function arrange(records,fonts,base,density){
     }
     return {lines,bands,rules,bottom:y,base,density};
 }
-function fit(records,fonts){
+function fit(records,fonts,application){
     const best=density=>{
-        let lo=3,hi=12,result=arrange(records,fonts,lo,density);
+        let lo=3,hi=12,result=arrange(records,fonts,lo,density,application);
         if(result.bottom<PAGE.bottom)return null;
         for(let i=0;i<18;i++){
-            const size=(lo+hi)/2,layout=arrange(records,fonts,size,density);
+            const size=(lo+hi)/2,layout=arrange(records,fonts,size,density,application);
             if(layout.bottom>=PAGE.bottom){lo=size;result=layout;}else hi=size;
         }
         return result;
@@ -92,13 +92,13 @@ export function atsRecordsForDraft(draft){
 // Write directly from semantic records in source order. Never re-extract from
 // the rendered HTML or rely on text box coordinates, glyph transforms, flex
 // layout, or a PDF-to-Word conversion to decide which text represents a job.
-export async function makeATSNativePdf(records){
+export async function makeATSNativePdf(records,{application=false}={}){
     if(!Array.isArray(records)||!records.some(r=>lineText(r.text)))return null;
     const doc=await PDFDocument.create();
     const fonts={regular:await doc.embedFont(StandardFonts.Helvetica),bold:await doc.embedFont(StandardFonts.HelveticaBold)};
     try{for(const r of records)(styleFor(r).bold?fonts.bold:fonts.regular).encodeText(lineText(r.kind==='section'?r.text.toUpperCase():r.text));}
     catch{return null;} // Preserve non-WinAnsi content using the Unicode HTML fallback.
-    const layout=fit(records,fonts),page=doc.addPage([PAGE.width,PAGE.height]);
+    const layout=fit(records,fonts,application),page=doc.addPage([PAGE.width,PAGE.height]);
     doc.setTitle('Curriculum Vitae');doc.setCreator('CV Studio');
     // Background artwork is exclusively non-text; it cannot pollute parsing.
     for(const band of layout.bands){

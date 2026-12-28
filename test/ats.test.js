@@ -200,3 +200,14 @@ test('legacy curated titles cannot put the specialization back into the job titl
     const fields=atsJobFields(role,[{key:atsJobKey(role),title:'Technical Product Owner – Digital Twin / Aircraft Mock-Up',context:'Digital Twin / Aircraft Mock-Up'}]);
     assert.deepEqual(fields,{title:'Technical Product Owner',employer:'Example Company',location:'',dates:'04/2024 - Present',context:'Digital Twin / Aircraft Mock-Up'});
 });
+
+test('application defaults are automatic for existing saved drafts; explicit custom mode remains available',async()=>{
+    const {atsOptionsFromLayout,applicationDates}=await import('../jss/ats-model.js');
+    const old={atsScope:'essential',atsExperienceDetail:'brief'};
+    assert.deepEqual(atsOptionsFromLayout(old),{application:true,scope:'complete',experienceDetail:'full',showInitiatives:false,headline:'',jobs:[]});
+    const opt=atsOptionsFromLayout({...old,atsApplicationMode:false});
+    assert.equal(opt.scope,'essential');assert.equal(opt.experienceDetail,'brief');assert.equal(opt.application,false);
+    assert.equal(applicationDates('Abr 2024 - Actualidad'),'April 2024 - Present');
+    assert.equal(applicationDates('2024-04 - 2025-03'),'April 2024 - March 2025');
+    assert.equal(applicationDates('2016 - 2017'),'2016 - 2017');
+});
