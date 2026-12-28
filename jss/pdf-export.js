@@ -1,4 +1,5 @@
 import {pdfFilename,localExportDate} from './pdf-filename.js';
+import {atsPresentationFormat} from './ats-model.js';
 /* One modal, one save action. Prepare the selected PDF privately in the
    background so that the final tap has a fresh browser/iOS user gesture. */
 (() => {
@@ -11,8 +12,7 @@ import {pdfFilename,localExportDate} from './pdf-filename.js';
     const hasLetter=()=>!!String(current?.letter?.body||'').trim();
     const available=()=>!!current&&(selected==='cv'||hasLetter());
     const pageCount=kind=>kind==='both'?2:1;
-    const formatName=mode=>mode==='ats-editorial'?'ATS editorial':mode==='ats'?'ATS':'visual';
-    const saveLabel=(kind,mode)=>kind==='letter'?'Guardar solo carta · 1 pág.':kind==='both'?`Guardar CV ${formatName(mode)} y carta · 2 págs.`:`Guardar solo CV ${formatName(mode)} · 1 pág.`;
+    const saveLabel=kind=>kind==='letter'?'Guardar carta':kind==='both'?'Guardar CV y carta':'Guardar CV';
     const matchesSelection=job=>!!job&&dialog().open&&job.id===generation&&job.document===selected&&job.format===format;
     const mobile=()=>matchMedia('(pointer:coarse)').matches||/iPhone|iPad|iPod/i.test(navigator.userAgent);
     function release(delay=0){
@@ -46,8 +46,6 @@ import {pdfFilename,localExportDate} from './pdf-filename.js';
         if(!current||!['cv','letter','both'].includes(kind))return;
         ++generation;clearTimeout(timer);pending=null;release(30000);
         selected=kind;failed=false;preferDownload=false;
-        element('cv-pdf-format').hidden=kind==='letter';
-        for(const button of dialog().querySelectorAll('[data-pdf-format]'))button.setAttribute('aria-pressed',String(button.dataset.pdfFormat===format));
         for(const button of dialog().querySelectorAll('[data-pdf-document]')){
             button.setAttribute('aria-pressed',String(button.dataset.pdfDocument===kind));
             // A missing letter blocks only export, never changing the choice.
@@ -60,8 +58,8 @@ import {pdfFilename,localExportDate} from './pdf-filename.js';
         }
         status(kind==='both'?'CV y carta se guardarán juntos en un único PDF.':'');
         primary('Preparando PDF…',true,true);
-        const draft={...current.draft,masterConfig:{...current.draft.masterConfig,layout:{...current.draft.masterConfig.layout,atsMode:format!=='visual',atsPresentation:format==='ats-editorial'?'editorial':'linear'}}};
-        pending={id:generation,document:kind,format,data:{...current,draft,letter:kind==='cv'?{}:current.letter,document:kind}};
+        // Export the exact design snapshot from the editor, never change its layout here.
+        pending={id:generation,document:kind,format,data:{...current,letter:kind==='cv'?{}:current.letter,document:kind}};
         // Coalesce rapid taps; never send two concurrent rendering requests
         // from the same dialog or save a previously selected file.
         timer=setTimeout(pump,120);
@@ -82,7 +80,7 @@ import {pdfFilename,localExportDate} from './pdf-filename.js';
             if(!matchesSelection(job))return;
             ready={id:job.id,document:job.document,format:job.format,blob,url:URL.createObjectURL(blob)};
             updateFilename();
-            primary(saveLabel(job.document,job.format),false);
+            primary(saveLabel(job.document),false);
         }catch(e){
             if(!matchesSelection(job))return;
             failed=true;status(e.message||'No se pudo generar el PDF.',true);primary('Reintentar',false);
@@ -92,7 +90,7 @@ import {pdfFilename,localExportDate} from './pdf-filename.js';
         }
     }
     function open(data){
-        current=data;dateMode='year';exportDate=localExportDate();includeRole=false;format=data.draft?.masterConfig?.layout?.atsMode===true?(data.draft.masterConfig.layout.atsPresentation==='editorial'?'ats-editorial':'ats'):'visual';
+        current=data;dateMode='year';exportDate=localExportDate();includeRole=false;format=atsPresentationFormat(data.draft?.masterConfig?.layout);
         if(!dialog().open)dialog().showModal();
         select(data.document==='letter'?'letter':'cv');
     }
@@ -103,7 +101,6 @@ import {pdfFilename,localExportDate} from './pdf-filename.js';
         element('cv-pdf-role').addEventListener('change',event=>{
             includeRole=event.target.checked;updateFilename();
         });
-        dialog().querySelectorAll('[data-pdf-format]').forEach(button=>button.onclick=()=>{if(format!==button.dataset.pdfFormat){format=button.dataset.pdfFormat;select(selected);}});
         dialog().querySelectorAll('[data-pdf-document]').forEach(button=>button.onclick=()=>{
             if(button.dataset.pdfDocument!==selected)select(button.dataset.pdfDocument);
         });
@@ -129,7 +126,7 @@ import {pdfFilename,localExportDate} from './pdf-filename.js';
                         preferDownload=true;status('Pulsa de nuevo para descargar el archivo directamente.');
                     }
                 }finally{
-                    if(matchesSelection(prepared))primary(saveLabel(prepared.document,prepared.format),false);
+                    if(matchesSelection(prepared))primary(saveLabel(prepared.document),false);
                 }
                 return;
             }

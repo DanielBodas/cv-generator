@@ -144,7 +144,7 @@ function showModal(contentHtml, panel = '', options={}) {
     const scroller=document.createElement('div');scroller.className='cv-panel-scroll';
     const footer=Array.from(modal.children).find(el=>el.classList.contains('modal-footer'));
     for(const node of [...modal.children]){
-        if(node===header||node===footer||node.classList.contains('cv-panel-nav'))continue;
+        if(node===header||node===footer||(node.classList.contains('cv-panel-nav')||node.classList.contains('cv-design-family')))continue;
         scroller.appendChild(node);
     }
     modal.insertBefore(scroller,footer||null);
@@ -189,51 +189,77 @@ document.addEventListener('keydown',event=>{
 /* ==========================================
    MODAL 1: AJUSTES GENERALES
    ========================================== */
-function atsModeSelector(active){
-    const editorial=active&&window.CVConfig.layout.atsPresentation==='editorial';
-    return `<div class="cv-editor-section-label">Formato del CV</div><div class="cv-ats-modes" role="group" aria-label="Formato del CV">
-      <button type="button" class="cv-ats-mode" data-ats-mode="visual" aria-pressed="${!active}"><span>Visual</span><small>Personalizable</small></button>
-      <button type="button" class="cv-ats-mode" data-ats-mode="ats" aria-pressed="${active&&!editorial}"><span>ATS lineal</span><small>Una columna</small></button>
-      <button type="button" class="cv-ats-mode" data-ats-mode="ats-editorial" aria-pressed="${editorial}"><span>ATS editorial</span><small>Dos columnas</small></button>
-    </div>`;
+// CV family and its selected template are independent, persisted design choices.
+// Switching back to Complete restores every visual setting; returning to ATS
+// restores its last template rather than silently selecting a new one.
+function cvDesignFamily(layout){return layout.atsMode===true?'ats':'complete';}
+function atsTemplate(layout){return layout.atsPresentation==='editorial'?'editorial':'linear';}
+function selectCVDesign(layout,family,template){
+    if(!['complete','ats'].includes(family)||template!==undefined&&(family!=='ats'||!['linear','editorial'].includes(template)))return false;
+    if(cvDesignFamily(layout)===family&&(template===undefined||atsTemplate(layout)===template))return false;
+    layout.atsMode=family==='ats';
+    if(template!==undefined)layout.atsPresentation=template;
+    return true;
 }
-function bindATSMode(modal){
-    modal.querySelectorAll('[data-ats-mode]').forEach(button=>button.onclick=async()=>{
-        const layout=window.CVConfig.layout,mode=button.dataset.atsMode,active=mode!=='visual';
-        const previous=layout.atsMode===true?(layout.atsPresentation==='editorial'?'ats-editorial':'ats'):'visual';
-        if(mode===previous)return;
-        layout.atsMode=active;
-        if(active)layout.atsPresentation=mode==='ats-editorial'?'editorial':'linear';
+function cvDesignFamilySelector(layout){
+    const family=cvDesignFamily(layout);
+    return `<div class="cv-design-family"><div class="cv-editor-section-label">Tipo de CV</div><div class="cv-design-types" role="group" aria-label="Tipo de CV">
+      <button type="button" data-cv-family="complete" aria-pressed="${family==='complete'}">Completo</button>
+      <button type="button" data-cv-family="ats" aria-pressed="${family==='ats'}">ATS</button>
+    </div></div>`;
+}
+function atsTemplateGallery(layout){
+    const current=atsTemplate(layout);
+    return `<div class="cv-editor-section-label">Modelo ATS</div><div class="cv-layout-gallery cv-ats-templates" role="group" aria-label="Modelo ATS">${[
+        ['linear','Lineal','Una columna','<i></i><i></i>'],
+        ['editorial','Editorial','Dos columnas','<i></i><i></i><i></i>']
+    ].map(([id,name,description,shape])=>`<button type="button" class="cv-layout-choice" data-ats-template="${id}" aria-pressed="${current===id}"><span class="cv-layout-mini" data-design="ats-${id}" aria-hidden="true">${shape}</span><strong>${name}</strong><small>${description}</small></button>`).join('')}</div>`;
+}
+function bindCVDesign(modal){
+    const marker=modal.querySelector('[data-cv-family]');
+    const change=async(family,template)=>{
+        if(!selectCVDesign(window.CVConfig.layout,family,template))return;
         window.CVCloud.queueSave();
         await window.refreshCV();
-        openGeneralSettingsModal('layout');
-    });
+        // Do not reopen a different panel if the user closed or left Design
+        // while the paper was refreshing.
+        if(marker?.isConnected&&panelOpen&&cvDesignFamily(window.CVConfig.layout)===family&&(template===undefined||atsTemplate(window.CVConfig.layout)===template))openGeneralSettingsModal('layout');
+    };
+    modal.querySelectorAll('[data-cv-family]').forEach(button=>button.onclick=()=>change(button.dataset.cvFamily));
+    modal.querySelectorAll('[data-ats-template]').forEach(button=>button.onclick=()=>change('ats',button.dataset.atsTemplate));
 }
 function updateATSFeedback(){
     const size=document.getElementById('cv-ats-font-size'),warning=document.getElementById('cv-ats-warning'),info=window.CVATS?.info();
     if(!size||!warning||!info)return;
     size.textContent=info.pointSize.toLocaleString('es-ES',{minimumFractionDigits:1,maximumFractionDigits:1})+' pt';
     warning.hidden=!info.small;
-    warning.textContent=info.small?'El CV cabe en una página, pero la letra es pequeña para leerla a simple vista. Prueba con descripciones más breves.':'';
+    warning.textContent=info.small?'El CV cabe en una página, pero la letra es pequeña para leerla a simple vista.': '';
 }
-function openATSDesign(){
+function openATSDesign(tab='layout'){
+    if(!['layout','settings'].includes(tab))tab='layout';
     const roles=window.CVSectionsData?.experience?.experience;
     const count=Array.isArray(roles)?roles.length:0;
     const mode=window.CVATS.experienceDetail(),scope=window.CVATS.settings().scope,editorial=window.CVATS.settings().editorial===true;
     const options=[['brief','Breve','Resumen'],['full','Completa','Texto íntegro'],['none','Sin texto','Solo puesto']];
     showModal(`<div class="modal-header"><h2>Diseño del CV</h2><button class="btn-close" onclick="closeModal()">×</button></div>
-        <div class="modal-body">${atsModeSelector(true)}
+        ${cvDesignFamilySelector(window.CVConfig.layout)}
+        ${editorTabs([['layout','Plantilla'],['settings','Ajustes ATS']],tab)}
+        <div class="modal-body" data-panel-page="layout" ${tab==='layout'?'':'hidden'}>
+          ${atsTemplateGallery(window.CVConfig.layout)}
           <div class="cv-ats-summary">
-            <div class="cv-ats-stats"><div class="cv-ats-stat"><b>1 página</b><small>${count} puestos incluidos</small></div><div class="cv-ats-stat"><b id="cv-ats-font-size">—</b><small>Tamaño de letra</small></div></div>
+            <div class="cv-ats-stats"><div class="cv-ats-stat"><b>1 página</b><small>${count} ${count===1?'puesto':'puestos'} en el perfil</small></div><div class="cv-ats-stat"><b id="cv-ats-font-size">—</b><small>Tamaño de letra</small></div></div>
             <p id="cv-ats-warning" class="cv-ats-warning" role="status" hidden></p>
           </div>
-          ${editorial?'<p class="cv-control-hint">Experiencia e iniciativas a la izquierda; competencias, formación, idiomas y logros a la derecha. Incluye todos los datos visibles y ajusta automáticamente ambas columnas.</p>':''}
+          <p class="cv-control-hint">${editorial?'Experiencia a la izquierda, competencias y formación a la derecha.':'Lectura de arriba abajo, adecuada para autocompletado de candidaturas.'}</p>
+        </div>
+        <div class="modal-body" data-panel-page="settings" ${tab==='settings'?'':'hidden'}>
+          ${editorial?'<p class="cv-control-hint">Este modelo incluye todos los datos visibles y ajusta automáticamente ambas columnas.</p>':''}
           <div ${editorial?'hidden':''}>
           <div class="cv-editor-section-label cv-ats-experience-label">Contenido ATS</div>
           <div class="cv-ats-scope-options" role="group" aria-label="Contenido ATS">
             <button type="button" class="cv-ats-mode" data-ats-scope="auto" aria-pressed="${window.CVATS.settings().application}"><span>Automático</span><small>Workday / ATS · completo</small></button>
             <button type="button" class="cv-ats-mode" data-ats-scope="essential" aria-pressed="${!window.CVATS.settings().application&&scope==='essential'}"><span>Esencial</span><small>Personalizado</small></button>
-            <button type="button" class="cv-ats-mode" data-ats-scope="complete" aria-pressed="${!window.CVATS.settings().application&&scope==='complete'}"><span>Completo</span><small>Personalizado</small></button>
+            <button type="button" class="cv-ats-mode" data-ats-scope="complete" aria-pressed="${!window.CVATS.settings().application&&scope==='complete'}"><span>Todos</span><small>Personalizado</small></button>
           </div>
           <p id="cv-ats-scope-hint" class="cv-control-hint cv-ats-scope-hint"></p>
           <label class="cv-editor-check cv-ats-initiative-check" id="cv-ats-initiative-row"><input type="checkbox" id="cv-ats-show-initiatives"> Incluir iniciativas y premios</label>
@@ -247,7 +273,7 @@ function openATSDesign(){
           <button type="button" class="cv-editor-link" onclick="openStructureModal(true)"><span><strong>Orden de lectura</strong><small>Secciones ATS</small></span><span aria-hidden="true">›</span></button>
         </div><div class="modal-footer cv-panel-footer"><span class="cv-panel-autosave">Guardado automático</span><button type="button" class="modal-btn" onclick="closeModal()">Ver CV</button></div>`,'btn-general-settings');
     const modal=document.getElementById('general-settings-modal');
-    bindATSMode(modal);updateATSFeedback();
+    bindCVDesign(modal);updateATSFeedback();
     const hint=modal.querySelector('#cv-ats-detail-hint');
     const updateMode=()=>{
         const selected=window.CVATS.experienceDetail(),settings=window.CVATS.settings(),essential=settings.scope==='essential';
@@ -276,7 +302,7 @@ document.addEventListener('cv-ats-fitted',updateATSFeedback);
 function openGeneralSettingsModal(tab='layout') {
     const letterMode=window.CVDocuments?.isLetter();
     if(letterMode)tab='style';else window.CVDocuments?.showCV();
-    if(!letterMode&&window.CVATS?.isActive()){openATSDesign();return;}
+    if(!letterMode&&window.CVATS?.isActive()){openATSDesign(tab);return;}
     const config = window.CVConfig;
     const debugLevel = config.layout?.debugLayout || 0;
     const plan = window.CVLayouts.resolveLayout(config);
@@ -293,10 +319,10 @@ function openGeneralSettingsModal(tab='layout') {
             <h2>${letterMode?'Estilo de la carta':'Diseño del CV'}</h2>
             <button class="btn-close" onclick="closeModal()">×</button>
         </div>
+        ${letterMode?'':cvDesignFamilySelector(config.layout)}
         ${letterMode?'':editorTabs([['layout','Plantilla'],['size','Medidas'],['style','Estilo']],tab)}
         <div class="modal-body" data-panel-page="layout" ${tab==='layout'?'':'hidden'}>
-            ${letterMode?'':atsModeSelector(false)}
-            <div class="cv-editor-section-label">Plantilla visual</div>
+            <div class="cv-editor-section-label">Modelo de CV completo</div>
             <div class="cv-layout-gallery">${gallery}</div>
             ${letterMode?'':`<div class="cv-editor-section-label">Estilo visual</div><div class="cv-visual-styles" role="group" aria-label="Estilo visual"><button type="button" class="cv-ats-mode" data-visual-style="classic" aria-pressed="${config.layout.visualStyle!=='infographic'}"><span>Clásico</span><small>Tipografía y tarjetas</small></button><button type="button" class="cv-ats-mode" data-visual-style="infographic" aria-pressed="${config.layout.visualStyle==='infographic'}"><span>Infográfico</span><small>Métricas y gráficos</small></button></div>`}
             <p id="cv-layout-fit" class="modal-help-text cv-layout-fit" hidden aria-live="polite"></p>
@@ -366,7 +392,7 @@ function openGeneralSettingsModal(tab='layout') {
     showModal(html, 'btn-general-settings');
     const modal=document.getElementById('general-settings-modal');
     updateLayoutFitFeedback();
-    bindATSMode(modal);
+    bindCVDesign(modal);
     modal.querySelectorAll('[data-visual-style]').forEach(button=>button.onclick=()=>{config.layout.visualStyle=button.dataset.visualStyle;saveConfig();openGeneralSettingsModal('layout');});
     modal.querySelectorAll('[data-design-choice]').forEach(button=>button.addEventListener('click',()=>{
         if(window.CVLayouts.selectDesign(config,button.dataset.designChoice)) {
@@ -668,7 +694,7 @@ function openDataEditorModal(sectionId,tab='data',openPath=null,previousScroll=0
         </div>
         ${atsMode?'':'<div class="modal-body" data-panel-page="settings" '+(tab==='settings'?'':'hidden')+'><div id="section-placement-controls"></div></div>'}
         <div class="modal-footer cv-panel-footer"><span class="cv-panel-autosave">Guardado automático</span><button type="button" class="modal-btn" onclick="closeModal()">Ver CV</button></div>`;
-    showModal(html,'btn-content',{back:fromATSDesign?()=>openATSDesign():()=>window.CVCloud.showContent(),backLabel:fromATSDesign?'Volver a Diseño':'Volver a Contenido'});
+    showModal(html,'btn-content',{back:fromATSDesign?()=>openATSDesign('settings'):()=>window.CVCloud.showContent(),backLabel:fromATSDesign?'Volver a Diseño':'Volver a Contenido'});
     document.getElementById('general-settings-modal').classList.add('cv-section-editor');
     const form=document.getElementById('section-data-fields-container'),data=window.CVSectionsData[sectionId];
     if(atsMode&&sectionId==='experience'){const hint=document.createElement('p');hint.className='cv-control-hint';hint.textContent=window.CVATS.settings().scope==='essential'?'En Esencial, los primeros puestos llevan resumen automático; escribe uno propio para destacar también un puesto anterior. Tu texto completo no cambia.':'Los resúmenes se usan en modo Breve y no cambian tu descripción completa. Si no escribes uno, se usa una frase del original.';form.append(hint);}
