@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {PDFDocument} from 'pdf-lib';
 import {createPdfHandler} from '../api/pdf.js';
 import {config,token,hash} from '../server/auth.js';
 import {validDraft} from '../server/model.js';
@@ -7,10 +8,11 @@ import {pdfFilename,pdfContentDisposition,localExportDate} from '../jss/pdf-file
 const c=config({CV_ALLOWED_EMAIL:'owner@example.test',CV_ORIGIN:'https://test.example',CV_AUTH_SECRET:'x'.repeat(48),CV_MONGODB_URI:'mongodb://invalid',CV_DB_NAME:'cvstudio_data',CV_PREVIEW_KEY_HASH:hash('example'),VERCEL_ENV:'preview',VERCEL_GIT_COMMIT_REF:'feature/cv-profiles'});
 const draft={masterConfig:{theme:{primaryColor:'#123456'},layout:{columns:'200px 1fr',gridAreas:['sidebar main'],sectionGap:'12px'},sections:[{id:'about',area:'main',weight:true}]},sectionsData:{about:{description:'Texto de CV seleccionable'}}};
 const res=()=>({code:null,data:null,headers:{},setHeader(k,v){this.headers[k]=v},status(code){this.code=code;return this;},json(data){this.data=data;return this;},send(data){this.data=data;return this;}});
+async function pdfBytes(count){const pdf=await PDFDocument.create();for(let i=0;i<count;i++)pdf.addPage();return Buffer.from(await pdf.save());}
 test('PDF export is private, validates same-origin and document, and returns real PDF bytes',async()=>{
     assert.ok(validDraft(draft));
     let calls=0;
-    const handler=createPdfHandler({getConfig:()=>c,render:async value=>{calls++;assert.deepEqual(value.draft,draft);return Buffer.from('%PDF-1.7 sample');}});
+    const handler=createPdfHandler({getConfig:()=>c,render:async value=>{calls++;assert.deepEqual(value.draft,draft);assert.equal(value.letter.body,value.document==='cv'?'':'Carta');return pdfBytes(value.document==='both'?2:1);}});
     const hdr={origin:c.origin,cookie:'__Host-cvlegacy='+token(c,Date.now(),{method:'code',sessionId:'test'})};
     const payload={draft,letter:{body:'Carta'},document:'cv'};
     for(const [request,expected] of [
@@ -23,8 +25,9 @@ test('PDF export is private, validates same-origin and document, and returns rea
     ]){const r=res();await handler(request,r);assert.equal(r.code,expected);}
     assert.equal(calls,0);
     const good=res();await handler({method:'POST',headers:hdr,body:payload},good);
-    assert.equal(good.code,200);assert.equal(good.headers['Content-Type'],'application/pdf');assert.match(good.headers['Cache-Control'],/no-store/);assert.equal(calls,1);
-    const combined=res();await handler({method:'POST',headers:hdr,body:{...payload,document:'both'}},combined);assert.equal(combined.code,200);assert.match(combined.headers['Content-Disposition'],/CV and Cover Letter/);assert.equal(calls,2);
+    assert.equal(good.code,200);assert.equal(good.headers['Content-Type'],'application/pdf');assert.match(good.headers['Cache-Control'],/no-store/);assert.equal(calls,1);assert.equal(good.headers['X-CV-PDF-Document'],'cv');assert.equal(good.headers['X-CV-PDF-Pages'],'1');assert.equal(good.headers['X-CV-PDF-Format'],'visual');assert.equal((await PDFDocument.load(good.data)).getPageCount(),1);
+    const combined=res();await handler({method:'POST',headers:hdr,body:{...payload,document:'both'}},combined);assert.equal(combined.code,200);assert.match(combined.headers['Content-Disposition'],/CV and Cover Letter/);assert.equal(calls,2);assert.equal(combined.headers['X-CV-PDF-Document'],'both');assert.equal(combined.headers['X-CV-PDF-Pages'],'2');assert.equal((await PDFDocument.load(combined.data)).getPageCount(),2);
+    const onlyLetter=res();await handler({method:'POST',headers:hdr,body:{...payload,document:'letter'}},onlyLetter);assert.equal(onlyLetter.code,200);assert.equal(onlyLetter.headers['X-CV-PDF-Format'],'letter');assert.equal((await PDFDocument.load(onlyLetter.data)).getPageCount(),1);
 });
 
 test('the offline PDF renderer cannot access arbitrary files or internet URLs',async()=>{
@@ -71,4 +74,14 @@ test('a visual presentation with genuine A4 overflow cannot be exported cropped'
     const hdr={origin:c.origin,cookie:'__Host-cvlegacy='+token(c,Date.now(),{method:'code',sessionId:'test'})};
     const result=res();await handler({method:'POST',headers:hdr,body:{draft,letter:{body:''},document:'cv'}},result);
     assert.equal(result.code,422);assert.match(result.data.error,/A4/);
+});
+
+
+test('PDF API refuses a combined or blank-extra-page PDF for a CV-only selection',async()=>{
+    const handler=createPdfHandler({getConfig:()=>c,render:async value=>{
+        assert.equal(value.letter.body,'');return pdfBytes(2);
+    }});
+    const hdr={origin:c.origin,cookie:'__Host-cvlegacy='+token(c,Date.now(),{method:'code',sessionId:'test'})};
+    const result=res();await handler({method:'POST',headers:hdr,body:{draft,letter:{body:'MUST_NOT_LEAK'},document:'cv'}},result);
+    assert.equal(result.code,503);assert.equal(result.headers['Content-Type'],undefined);
 });
