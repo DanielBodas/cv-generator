@@ -125,3 +125,58 @@ test('PDF audit fails closed if a page includes a wrong company or missing descr
     const bytes=await makeATSNativePdf(corrupted,{application:true});
     await assert.rejects(auditATSPdf(bytes,records),{code:'ATS_TEXT_MISMATCH'});
 });
+
+test('serverless ATS export still verifies real PDF text when optional native canvas is missing',async()=>{
+    const {spawnSync}=await import('node:child_process');
+    const script=`
+        import {registerHooks} from 'node:module';
+        import assert from 'node:assert/strict';
+        registerHooks({resolve(specifier,context,next){
+            // Reproduce the Vercel trace failure without changing the app's
+            // dependencies or leaking any real candidate data.
+            if(specifier==='@napi-rs/canvas')throw Object.assign(Error('Missing optional canvas binding'),{code:'MODULE_NOT_FOUND'});
+            return next(specifier,context);
+        }});
+        const {makeATSNativePdf}=await import('./server/ats-pdf.js');
+        const {extractATSPdfText,auditATSPdf}=await import('./server/ats-audit.js');
+        const records=[{kind:'name',text:'Example Person'},{kind:'section',text:'Work Experience'},{kind:'entry',text:'Technical Product Owner'},{kind:'company',text:'Example Employer'},{kind:'paragraph',text:'España — José € “quote”'}];
+        const bytes=await makeATSNativePdf(records,{application:true});
+        const text=await extractATSPdfText(bytes);
+        assert.match(text,/Example Employer/);
+        assert.match(text,/España/);
+        assert.equal(await auditATSPdf(bytes,records,{native:true}),true);
+        console.log('exact PDF.js text extraction works without optional native canvas');
+    `;
+    const result=spawnSync(process.execPath,['--input-type=module','-e',script],{encoding:'utf8',timeout:30000});
+    assert.equal(result.status,0,result.stderr||result.stdout);
+    assert.match(result.stdout,/exact PDF.js text extraction works/);
+});
+
+test('when the independent PDF engine cannot load, native export verifies all bytes and rejects a mismatch',async()=>{
+    const {spawnSync}=await import('node:child_process');
+    const script=`
+        import {registerHooks} from 'node:module';
+        import assert from 'node:assert/strict';
+        registerHooks({resolve(specifier,context,next){
+            if(specifier.startsWith('pdfjs-dist')||specifier==='@napi-rs/canvas/geometry.js')throw Object.assign(Error('Missing serverless PDF engine'),{code:'ERR_MODULE_NOT_FOUND'});
+            return next(specifier,context);
+        }});
+        const {renderPdf}=await import('./server/pdf-render.js');
+        const {atsRecordsForDraft,makeATSNativePdf}=await import('./server/ats-pdf.js');
+        const {auditATSPdf,extractNativeATSPdfText}=await import('./server/ats-audit.js');
+        const draft={masterConfig:{layout:{atsMode:true},sections:[]},sectionsData:{profile:{name:'Example Candidate',email:'example@example.test'},experience:{experience:[{role:'Technical Product Owner',company:'Example Company',dates:'Apr 2024 – Current',description:'Español: José € “quote”.'}]}}};
+        const records=atsRecordsForDraft(draft);
+        const bytes=await renderPdf({draft,letter:{body:'COVER LETTER MARKER'},document:'cv'});
+        const actual=await extractNativeATSPdfText(bytes);
+        assert.match(actual,/Example Company/);
+        assert.doesNotMatch(actual,/COVER LETTER MARKER/);
+        assert.equal(await auditATSPdf(bytes,records,{native:true}),true);
+        const wrong=records.map(record=>record.text==='Example Company'?{...record,text:'Wrong Company'}:record);
+        await assert.rejects(auditATSPdf(await makeATSNativePdf(wrong,{application:true}),records,{native:true}),{code:'ATS_TEXT_MISMATCH'});
+        await assert.rejects(auditATSPdf(bytes,records),{code:'ERR_MODULE_NOT_FOUND'});
+        console.log('verified native recovery with no PDF.js engine');
+    `;
+    const result=spawnSync(process.execPath,['--input-type=module','-e',script],{encoding:'utf8',timeout:30000});
+    assert.equal(result.status,0,result.stderr||result.stdout);
+    assert.match(result.stdout,/verified native recovery/);
+});

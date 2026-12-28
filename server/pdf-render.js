@@ -32,7 +32,7 @@ export async function renderPdf({draft,letter,document}){
         const records=ats?atsRecordsForDraft(draft):null;
         const auditATSPdf=ats?(await import('./ats-audit.js')).auditATSPdf:null;
         const nativeCV=ats?await makeATSNativePdf(records,{application:draft.masterConfig.layout.atsApplicationMode!==false}):null;
-        if(nativeCV)await auditATSPdf(nativeCV,records);
+        if(nativeCV)await auditATSPdf(nativeCV,records,{native:true});
         if(nativeCV&&document==='cv')return nativeCV;
         // No browser is needed for an ordinary ATS-only PDF; launch it only
         // for the original visual CV, cover letter or Unicode fallback.

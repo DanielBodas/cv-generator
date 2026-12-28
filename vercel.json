@@ -8,7 +8,7 @@
     },
     "api/pdf.js": {
       "maxDuration": 60,
-      "includeFiles": "{index.html,css/**,jss/**,sections/**,favicon.svg,node_modules/@sparticuz/chromium/bin/**,node_modules/@fontsource-variable/inter/files/*-wght-*.woff2,node_modules/pdfjs-dist/{legacy/build/pdf.worker.mjs,standard_fonts/**,cmaps/**}}"
+      "includeFiles": "{index.html,css/**,jss/**,sections/**,favicon.svg,node_modules/{@sparticuz/chromium/bin/**,@fontsource-variable/inter/files/*-wght-*.woff2,pdfjs-dist/{legacy/build/pdf.worker.mjs,standard_fonts/**,cmaps/**},@napi-rs/canvas/geometry.js}}"
     }
   },
   "headers": [
