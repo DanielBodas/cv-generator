@@ -105,7 +105,7 @@ export const atsExcludedSections=new Set(['references']);
 export const atsScopeMode=value=>value==='complete'?'complete':'essential';
 export const atsRecentRoleLimit=3;
 const includesSection=(id,options)=>!atsExcludedSections.has(id)&&(id!=='iniciatives'||options.scope!=='essential'||options.showInitiatives===true);
-export function atsContentIds(data={},options={}){const order=options.application?['profile','header','about','experience','education','methods-tools','languages','executive-highlights','iniciatives']:atsOrder;return [...new Set([...order,...Object.keys(data)])].filter(id=>Object.hasOwn(data,id)&&includesSection(id,options));}
+export function atsContentIds(data={},options={}){const order=options.editorial?['profile','header','about','experience','iniciatives','methods-tools','education','languages','executive-highlights']:options.application?['profile','header','about','experience','education','methods-tools','languages','executive-highlights','iniciatives']:atsOrder;return [...new Set([...order,...Object.keys(data)])].filter(id=>Object.hasOwn(data,id)&&includesSection(id,options));}
 export const atsNames={profile:'Professional Profile',header:'Contact Information',about:'Professional Summary',experience:'Professional Experience',education:'Education and Training','methods-tools':'Skills','executive-highlights':'Key Achievements',iniciatives:'Initiatives and Awards',languages:'Languages'};
 
 // The brief option uses a verbatim extract, never invented responsibilities.
@@ -113,10 +113,11 @@ export const atsExperienceModes=['brief','full','none'];
 export const experienceDetailMode=value=>atsExperienceModes.includes(value)?value:'brief';
 // The editor preview and native export use the exact same configured records.
 export function atsOptionsFromLayout(layout={}){
+    const editorial=layout.atsPresentation==='editorial';
     // Existing drafts may have the old default Essential/Brief persisted.
     // The automatic application mode is now the default, without a DB migration.
-    const application=layout.atsApplicationMode!==false;
-    return {application,scope:application?'complete':atsScopeMode(layout.atsScope),experienceDetail:application?'full':experienceDetailMode(layout.atsExperienceDetail),
+    const application=editorial||layout.atsApplicationMode!==false;
+    return {...(editorial?{editorial:true}:{}),application,scope:application?'complete':atsScopeMode(layout.atsScope),experienceDetail:application?'full':experienceDetailMode(layout.atsExperienceDetail),
         showInitiatives:layout.atsShowInitiatives===true,headline:typeof layout.atsHeadline==='string'?layout.atsHeadline:'',
         jobs:Array.isArray(layout.atsJobFields)?layout.atsJobFields:[]};
 }
@@ -191,7 +192,9 @@ export function buildATS(data={},options={}){
     // Keep alternative professional keywords without repeating multiple
     // titles in the header. They belong with the skills, not the identity.
     const contactKeys=['email','phone','location'];
-    if(application){
+    if(options.editorial){
+        add('contact',contactKeys.map(key=>singleLine(profile[key])||singleLine(header[key])).filter(Boolean).join(' | '));
+    }else if(application){
         for(const key of contactKeys)add('contact',singleLine(profile[key])||singleLine(header[key]));
     }else styled('contact',contactKeys.map(k=>[singleLine(profile[k])||singleLine(header[k]),'detail']),', ');
     // Keep web addresses complete, independently selectable and clickable.
@@ -247,13 +250,14 @@ export function buildATS(data={},options={}){
             if(typeof item!=='object'||!item){add('paragraph',item);return;}
             const localSeen=new Set();
             const items=skillValues(item.items).filter(v=>{const key=skillKey(v);seen.add(key);if(localSeen.has(key))return false;localSeen.add(key);return true;});
-            styled('paragraph',[[item.category,'label'],[items.join('; '),'detail']],': ');
+            if(options.editorial){add('skill-category',item.category?text(item.category)+':':'');add('paragraph',items.join('; '));}
+            else styled('paragraph',[[item.category,'label'],[items.join('; '),'detail']],': ');
             extras(item,['category','items']).forEach(v=>add('paragraph',v));
         });
         const skillBase=v=>skillKey(v).replace(/\s*\([^)]*\)\s*$/,'').trim();
         const bases=new Set([...seen].map(skillBase));
         const additional=roleSkills.filter(v=>{const key=skillKey(v),base=skillBase(v);if(seen.has(key)||(essential&&bases.has(base)))return false;seen.add(key);bases.add(base);return true;});
-        if(additional.length)styled('paragraph',[['Role-related competencies','label'],[additional.join('; '),'detail']],': ');
+        if(additional.length){if(options.editorial){add('skill-category','Role-related competencies:');add('paragraph',additional.join('; '));}else styled('paragraph',[['Role-related competencies','label'],[additional.join('; '),'detail']],': ');}
         extras(data['methods-tools'],['skills']).forEach(v=>add('paragraph',v));
     });
     const educationRecord=item=>itemRecord(()=>{
@@ -306,9 +310,29 @@ export function buildATS(data={},options={}){
             }
             const rank=id=>order.includes(id)?order.indexOf(id):order.length;
             groups.sort((a,b)=>rank(a.id)-rank(b.id));
-            return [...records.slice(0,first),...groups.flatMap(g=>g.records)];
+            const ordered=[...records.slice(0,first),...groups.flatMap(g=>g.records)];
+            if(options.editorial){
+                const regions=atsEditorialRegions(ordered);
+                return [...regions.header,...regions.left,...regions.right];
+            }
+            return ordered;
         }
     }
     return records;
 }
 export function atsText(data,options){return buildATS(data,options).map(row=>row.text).join('\n');}
+
+// The two-column design still emits one contiguous reading sequence: header,
+// entire left column, entire right column. Do not interleave rows across columns.
+export function atsEditorialRegions(records=[]){
+    const header=[],groups=[];let current=null;
+    for(const record of records){
+        if(record.kind==='section'){current={id:record.sectionId,records:[record]};groups.push(current);}
+        else if(current)current.records.push(record);else header.push(record);
+    }
+    const rightOrder=['methods-tools','education','certifications','languages','executive-highlights'];
+    const left=groups.filter(group=>!rightOrder.includes(group.id)).flatMap(group=>group.records);
+    const right=groups.filter(group=>rightOrder.includes(group.id)).sort((a,b)=>rightOrder.indexOf(a.id)-rightOrder.indexOf(b.id)).flatMap(group=>group.records);
+    return {header,left,right};
+}
+export function atsPresentationFormat(layout={}){return layout.atsMode===true?(layout.atsPresentation==='editorial'?'ats-editorial':'ats'):'visual';}

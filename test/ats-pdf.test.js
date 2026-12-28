@@ -180,3 +180,39 @@ test('when the independent PDF engine cannot load, native export verifies all by
     assert.equal(result.status,0,result.stderr||result.stdout);
     assert.match(result.stdout,/verified native recovery/);
 });
+
+test('editorial ATS fits two physically separate columns and preserves the whole CV in column reading order',async()=>{
+    const {extractATSPdfText,auditATSPdf}=await import('../server/ats-audit.js');
+    const {atsEditorialRegions,atsOptionsFromLayout}=await import('../jss/ats-model.js');
+    const data=structuredClone(fixture);
+    data.experience.experience.push({role:'Fifth Engineer',company:'Example Co',dates:'Jun 2014 - Sep 2016',description:'Original older job detail preserved.'},{role:'Sixth Research Engineer',company:'Third Employer',dates:'06/2013 - 06/2014',description:'Prior research remains visible.'});
+    data.education.education.push({degree:'Data Analyst Nanodegree',school:'Example Provider',year:'2022',tags:'Data analysis'},{degree:'Fundamentals of Agents',school:'Example Certificate Provider',year:'2026',tags:'Unit 1 certificate'},{degree:'Bachelor in Aerospace Engineering',school:'Example Technical University',year:'2016'});
+    data['methods-tools']={skills:[{category:'Programming',items:['Python','SQL']}]};
+    data.iniciatives={initiatives:[{role:'Community event',organization:'Example club',description:'Full initiative text.'}]};
+    data['executive-highlights']={highlights:[{label:'Impact',text:'Measurable impact retained.'}]};
+    const draft={masterConfig:{layout:{atsMode:true,atsPresentation:'editorial',atsApplicationMode:false,atsScope:'essential',atsExperienceDetail:'brief'},sections:[]},sectionsData:data};
+    const original=structuredClone(draft),records=atsRecordsForDraft(draft);
+    assert.equal(atsOptionsFromLayout(draft.masterConfig.layout).experienceDetail,'full');
+    const regions=atsEditorialRegions(records);
+    assert.deepEqual(regions.left.filter(x=>x.kind==='section').map(x=>x.sectionId),['about','experience','iniciatives']);
+    assert.deepEqual(regions.right.filter(x=>x.kind==='section').map(x=>x.sectionId),['methods-tools','education','certifications','languages','executive-highlights']);
+    const {renderPdf}=await import('../server/pdf-render.js');
+    const bytes=await renderPdf({draft,letter:{body:'LETTER MUST NOT APPEAR'},document:'cv'});
+    const actual=await extractATSPdfText(bytes),{pdf,stream,lines}=await recordsFor(bytes);
+    assert.equal(pdf.getPageCount(),1);
+    assert.ok(lines.indexOf('WORK EXPERIENCE')<lines.indexOf('Sixth Research Engineer'));
+    assert.ok(lines.indexOf('Sixth Research Engineer')<lines.indexOf('SKILLS'));
+    assert.ok(lines.indexOf('SKILLS')<lines.indexOf('EDUCATION'));
+    assert.ok(lines.includes('Original older job detail preserved.'));
+    assert.ok(lines.includes('Prior research remains visible.'));
+    assert.match(actual,/Example Certificate Provider/);
+    assert.doesNotMatch(actual,/LETTER MUST NOT APPEAR/);
+    assert.equal(await auditATSPdf(bytes,records,{native:true}),true);
+    const positions=[...stream.matchAll(/1 0 0 1 ([\d.]+) ([\d.]+) Tm\s*<([0-9a-f]+)> Tj/gi)].map(m=>({x:Number(m[1]),y:Number(m[2]),text:Buffer.from(m[3],'hex').toString('latin1')}));
+    const work=positions.find(p=>p.text==='WORK EXPERIENCE'),skills=positions.find(p=>p.text==='SKILLS');
+    assert.ok(work&&skills&&skills.x-work.x>250,'separate geometric columns');
+    assert.ok(positions.every(p=>p.x>=23&&p.x<570&&p.y>=20&&p.y<820),'within A4');
+    assert.deepEqual(draft,original);
+    // Selecting linear ATS afterward retains the existing customized options.
+    assert.equal(atsOptionsFromLayout({...draft.masterConfig.layout,atsPresentation:'linear'}).scope,'essential');
+});

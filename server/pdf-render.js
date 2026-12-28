@@ -31,7 +31,7 @@ export async function renderPdf({draft,letter,document}){
         const ats=document!=='letter'&&draft.masterConfig.layout?.atsMode===true;
         const records=ats?atsRecordsForDraft(draft):null;
         const auditATSPdf=ats?(await import('./ats-audit.js')).auditATSPdf:null;
-        const nativeCV=ats?await makeATSNativePdf(records,{application:draft.masterConfig.layout.atsApplicationMode!==false}):null;
+        const nativeCV=ats?await makeATSNativePdf(records,{application:draft.masterConfig.layout.atsApplicationMode!==false,editorial:draft.masterConfig.layout.atsPresentation==='editorial'}):null;
         if(nativeCV)await auditATSPdf(nativeCV,records,{native:true});
         if(nativeCV&&document==='cv')return nativeCV;
         // No browser is needed for an ordinary ATS-only PDF; launch it only

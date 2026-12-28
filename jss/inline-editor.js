@@ -190,16 +190,20 @@ document.addEventListener('keydown',event=>{
    MODAL 1: AJUSTES GENERALES
    ========================================== */
 function atsModeSelector(active){
+    const editorial=active&&window.CVConfig.layout.atsPresentation==='editorial';
     return `<div class="cv-editor-section-label">Formato del CV</div><div class="cv-ats-modes" role="group" aria-label="Formato del CV">
-      <button type="button" class="cv-ats-mode" data-ats-mode="false" aria-pressed="${!active}"><span>Visual</span><small>Diseño personalizable</small></button>
-      <button type="button" class="cv-ats-mode" data-ats-mode="true" aria-pressed="${active}"><span>ATS</span><small>Lectura automatizada</small></button>
+      <button type="button" class="cv-ats-mode" data-ats-mode="visual" aria-pressed="${!active}"><span>Visual</span><small>Personalizable</small></button>
+      <button type="button" class="cv-ats-mode" data-ats-mode="ats" aria-pressed="${active&&!editorial}"><span>ATS lineal</span><small>Una columna</small></button>
+      <button type="button" class="cv-ats-mode" data-ats-mode="ats-editorial" aria-pressed="${editorial}"><span>ATS editorial</span><small>Dos columnas</small></button>
     </div>`;
 }
 function bindATSMode(modal){
     modal.querySelectorAll('[data-ats-mode]').forEach(button=>button.onclick=async()=>{
-        const active=button.dataset.atsMode==='true';
-        if(active===window.CVATS.isActive())return;
-        window.CVConfig.layout.atsMode=active;
+        const layout=window.CVConfig.layout,mode=button.dataset.atsMode,active=mode!=='visual';
+        const previous=layout.atsMode===true?(layout.atsPresentation==='editorial'?'ats-editorial':'ats'):'visual';
+        if(mode===previous)return;
+        layout.atsMode=active;
+        if(active)layout.atsPresentation=mode==='ats-editorial'?'editorial':'linear';
         window.CVCloud.queueSave();
         await window.refreshCV();
         openGeneralSettingsModal('layout');
@@ -215,7 +219,7 @@ function updateATSFeedback(){
 function openATSDesign(){
     const roles=window.CVSectionsData?.experience?.experience;
     const count=Array.isArray(roles)?roles.length:0;
-    const mode=window.CVATS.experienceDetail(),scope=window.CVATS.settings().scope;
+    const mode=window.CVATS.experienceDetail(),scope=window.CVATS.settings().scope,editorial=window.CVATS.settings().editorial===true;
     const options=[['brief','Breve','Resumen'],['full','Completa','Texto íntegro'],['none','Sin texto','Solo puesto']];
     showModal(`<div class="modal-header"><h2>Diseño del CV</h2><button class="btn-close" onclick="closeModal()">×</button></div>
         <div class="modal-body">${atsModeSelector(true)}
@@ -223,6 +227,8 @@ function openATSDesign(){
             <div class="cv-ats-stats"><div class="cv-ats-stat"><b>1 página</b><small>${count} puestos incluidos</small></div><div class="cv-ats-stat"><b id="cv-ats-font-size">—</b><small>Tamaño de letra</small></div></div>
             <p id="cv-ats-warning" class="cv-ats-warning" role="status" hidden></p>
           </div>
+          ${editorial?'<p class="cv-control-hint">Experiencia e iniciativas a la izquierda; competencias, formación, idiomas y logros a la derecha. Incluye todos los datos visibles y ajusta automáticamente ambas columnas.</p>':''}
+          <div ${editorial?'hidden':''}>
           <div class="cv-editor-section-label cv-ats-experience-label">Contenido ATS</div>
           <div class="cv-ats-scope-options" role="group" aria-label="Contenido ATS">
             <button type="button" class="cv-ats-mode" data-ats-scope="auto" aria-pressed="${window.CVATS.settings().application}"><span>Automático</span><small>Workday / ATS · completo</small></button>
@@ -236,6 +242,7 @@ function openATSDesign(){
             ${options.map(([id,label,sub])=>`<button type="button" class="cv-ats-mode" data-ats-detail="${id}" aria-pressed="${mode===id}"><span>${label}</span><small>${sub}</small></button>`).join('')}
           </div>
           <p id="cv-ats-detail-hint" class="cv-control-hint"></p>
+          </div>
           <button type="button" class="cv-editor-link" id="cv-ats-edit-experience"><span><strong>Editar descripciones ATS</strong><small>Personaliza cada puesto</small></span><span aria-hidden="true">›</span></button>
           <button type="button" class="cv-editor-link" onclick="openStructureModal(true)"><span><strong>Orden de lectura</strong><small>Secciones ATS</small></span><span aria-hidden="true">›</span></button>
         </div><div class="modal-footer cv-panel-footer"><span class="cv-panel-autosave">Guardado automático</span><button type="button" class="modal-btn" onclick="closeModal()">Ver CV</button></div>`,'btn-general-settings');

@@ -10,7 +10,7 @@ function harness({mobile=false,share}={}){
     const make=()=>({dataset:{},attrs:{},disabled:false,textContent:'',handlers:{},setAttribute(k,v){this.attrs[k]=v;},addEventListener(k,v){this.handlers[k]=v;}});
     const elements=Object.fromEntries(['cv-pdf-dialog','cv-pdf-download','cv-pdf-format','cv-pdf-message','cv-pdf-filename','cv-pdf-role-row','cv-pdf-role'].map(id=>[id,make()]));
     const buttons=(key,values)=>Object.fromEntries(values.map(v=>[v,Object.assign(make(),{dataset:{[key]:v}})]));
-    const documents=buttons('pdfDocument',['cv','letter','both']),formats=buttons('pdfFormat',['visual','ats']),dates=buttons('pdfDate',['none','year','full']);
+    const documents=buttons('pdfDocument',['cv','letter','both']),formats=buttons('pdfFormat',['visual','ats','ats-editorial']),dates=buttons('pdfDate',['none','year','full']);
     const d=elements['cv-pdf-dialog'];d.open=false;d.showModal=()=>{d.open=true;};d.close=()=>{d.open=false;d.handlers.close();};
     d.querySelectorAll=selector=>Object.values({'[data-pdf-document]':documents,'[data-pdf-format]':formats,'[data-pdf-date]':dates}[selector]);
     const save=elements['cv-pdf-download'],requests=[],downloads=[],shares=[],urls=new Map(),timers=new Map();let next=0;
@@ -62,4 +62,17 @@ test('letter-only and combined downloads remain available and accurate',async()=
     const h=harness();h.open();h.flush();await h.respond(0,'cv');
     h.documents.letter.onclick();h.flush();await h.respond(1,'letter');await h.save.onclick();assert.match(h.downloads[0].name,/Cover Letter/);assert.equal(await h.downloads[0].blob.text(),'bytes:letter');
     h.documents.both.onclick();h.flush();await h.respond(2,'both');await h.save.onclick();assert.match(h.downloads[1].name,/CV and Cover Letter/);assert.equal(await h.downloads[1].blob.text(),'bytes:both');
+});
+
+
+test('ATS editorial is an independent PDF selection and rejects a linear ATS response',async()=>{
+    const h=harness();h.open();h.flush();await h.respond(0,'cv');
+    h.formats['ats-editorial'].onclick();h.flush();
+    const draft=h.requests[1].body.draft;assert.equal(draft.masterConfig.layout.atsMode,true);assert.equal(draft.masterConfig.layout.atsPresentation,'editorial');
+    assert.deepEqual(h.requests[1].body.letter,{});
+    await h.respond(1,'cv',{format:'ats'});assert.match(h.message.textContent,/no coincide/);
+    await h.save.onclick();h.flush();await h.respond(2,'cv',{format:'ats-editorial'});
+    assert.match(h.save.textContent,/ATS editorial/);await h.save.onclick();assert.equal(h.downloads.length,1);
+    h.formats.ats.onclick();h.flush();assert.equal(h.requests[3].body.draft.masterConfig.layout.atsPresentation,'linear');
+    await h.respond(3,'cv',{format:'ats'});
 });

@@ -85,3 +85,12 @@ test('PDF API refuses a combined or blank-extra-page PDF for a CV-only selection
     const result=res();await handler({method:'POST',headers:hdr,body:{draft,letter:{body:'MUST_NOT_LEAK'},document:'cv'}},result);
     assert.equal(result.code,503);assert.equal(result.headers['Content-Type'],undefined);
 });
+
+
+test('PDF API explicitly identifies editorial ATS instead of returning the linear format header',async()=>{
+    const handler=createPdfHandler({getConfig:()=>c,render:async value=>{assert.equal(value.draft.masterConfig.layout.atsPresentation,'editorial');return pdfBytes(1);}});
+    const headers={origin:c.origin,cookie:'__Host-cvlegacy='+token(c,Date.now(),{method:'code',sessionId:'test'})};
+    const editorial=structuredClone(draft);editorial.masterConfig.layout.atsMode=true;editorial.masterConfig.layout.atsPresentation='editorial';
+    const r=res();await handler({method:'POST',headers,body:{draft:editorial,letter:{body:''},document:'cv'}},r);
+    assert.equal(r.code,200);assert.equal(r.headers['X-CV-PDF-Format'],'ats-editorial');
+});

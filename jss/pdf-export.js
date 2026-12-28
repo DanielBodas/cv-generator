@@ -11,7 +11,8 @@ import {pdfFilename,localExportDate} from './pdf-filename.js';
     const hasLetter=()=>!!String(current?.letter?.body||'').trim();
     const available=()=>!!current&&(selected==='cv'||hasLetter());
     const pageCount=kind=>kind==='both'?2:1;
-    const saveLabel=(kind,mode)=>kind==='letter'?'Guardar solo carta · 1 pág.':kind==='both'?`Guardar CV ${mode==='ats'?'ATS':'visual'} y carta · 2 págs.`:`Guardar solo CV ${mode==='ats'?'ATS':'visual'} · 1 pág.`;
+    const formatName=mode=>mode==='ats-editorial'?'ATS editorial':mode==='ats'?'ATS':'visual';
+    const saveLabel=(kind,mode)=>kind==='letter'?'Guardar solo carta · 1 pág.':kind==='both'?`Guardar CV ${formatName(mode)} y carta · 2 págs.`:`Guardar solo CV ${formatName(mode)} · 1 pág.`;
     const matchesSelection=job=>!!job&&dialog().open&&job.id===generation&&job.document===selected&&job.format===format;
     const mobile=()=>matchMedia('(pointer:coarse)').matches||/iPhone|iPad|iPod/i.test(navigator.userAgent);
     function release(delay=0){
@@ -59,7 +60,7 @@ import {pdfFilename,localExportDate} from './pdf-filename.js';
         }
         status(kind==='both'?'CV y carta se guardarán juntos en un único PDF.':'');
         primary('Preparando PDF…',true,true);
-        const draft={...current.draft,masterConfig:{...current.draft.masterConfig,layout:{...current.draft.masterConfig.layout,atsMode:format==='ats'}}};
+        const draft={...current.draft,masterConfig:{...current.draft.masterConfig,layout:{...current.draft.masterConfig.layout,atsMode:format!=='visual',atsPresentation:format==='ats-editorial'?'editorial':'linear'}}};
         pending={id:generation,document:kind,format,data:{...current,draft,letter:kind==='cv'?{}:current.letter,document:kind}};
         // Coalesce rapid taps; never send two concurrent rendering requests
         // from the same dialog or save a previously selected file.
@@ -91,7 +92,7 @@ import {pdfFilename,localExportDate} from './pdf-filename.js';
         }
     }
     function open(data){
-        current=data;dateMode='year';exportDate=localExportDate();includeRole=false;format=data.draft?.masterConfig?.layout?.atsMode===true?'ats':'visual';
+        current=data;dateMode='year';exportDate=localExportDate();includeRole=false;format=data.draft?.masterConfig?.layout?.atsMode===true?(data.draft.masterConfig.layout.atsPresentation==='editorial'?'ats-editorial':'ats'):'visual';
         if(!dialog().open)dialog().showModal();
         select(data.document==='letter'?'letter':'cv');
     }

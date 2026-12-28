@@ -158,3 +158,25 @@
 #cv-page.cv-ats-page .ats-content[data-application="true"] .ats-header{text-align:left;border-bottom:0;padding:0;}
 #cv-page.cv-ats-page .ats-content[data-application="true"] :is(h1,h2,h3,.ats-headline,.ats-job-company,.ats-job-location,.ats-job-date,.ats-education-school,.ats-education-date,.ats-run-title,.ats-run-organization,.ats-run-label,.ats-contact,.ats-keywords){color:#202020;letter-spacing:normal;}
 #cv-page.cv-ats-page .ats-content[data-application="true"] h2{background:none;border:0;padding:0;}
+
+/* Editorial ATS: full-width heading, complete left column, then the right
+   column. These are semantic DOM sections in the same order as native PDF. */
+.cv-ats-modes{grid-template-columns:repeat(3,minmax(0,1fr));}
+#cv-page.cv-ats-page .ats-content[data-editorial="true"]{--ats-body-leading:1.19;color:#25323e;line-height:1.19;}
+#cv-page.cv-ats-page .ats-content[data-editorial="true"][data-density="compact"]{--ats-body-leading:1.11;line-height:1.11;}
+#cv-page.cv-ats-page .ats-content[data-editorial="true"] .ats-header{padding-bottom:.6em;margin-bottom:.85em;border-bottom:1.5px solid #28627a;}
+#cv-page.cv-ats-page .ats-content[data-editorial="true"] h1{color:#193143;font-size:2.28em;line-height:1.09;margin-bottom:0;font-weight:700;}
+#cv-page.cv-ats-page .ats-content[data-editorial="true"] .ats-headline{color:#28627a;font-size:1.15em;line-height:1.28;margin-bottom:0;}
+#cv-page.cv-ats-page .ats-content[data-editorial="true"] :is(.ats-contact,.ats-contact-link){font-size:.87em;line-height:1.23;color:#42515d;margin:0;}
+#cv-page.cv-ats-page .ats-content[data-editorial="true"] .ats-editorial-columns{display:grid;grid-template-columns:minmax(0,var(--ats-main-ratio,.6fr)) minmax(0,var(--ats-side-ratio,.4fr));gap:21px;align-items:start;}
+#cv-page.cv-ats-page .ats-content[data-editorial="true"] .ats-editorial-columns[data-single="true"]{grid-template-columns:minmax(0,1fr);}
+#cv-page.cv-ats-page .ats-content[data-editorial="true"] h2{color:#193143;font-size:1.10em;line-height:1.16;font-weight:700;border-bottom:1px solid #7293a2;padding:0 0 .11em;margin-bottom:.36em;}
+#cv-page.cv-ats-page .ats-content[data-editorial="true"] h3{color:#172f40;font-size:1.04em;font-weight:700;line-height:1.17;margin:0;}
+#cv-page.cv-ats-page .ats-content[data-editorial="true"] .ats-run-title{color:#172f40;}
+#cv-page.cv-ats-page .ats-content[data-editorial="true"] :is(.ats-job-company,.ats-education-school,.ats-skill-category,.ats-run-organization){color:#28627a;font-size:.98em;font-weight:700;line-height:1.14;}
+#cv-page.cv-ats-page .ats-content[data-editorial="true"] :is(.ats-job-date,.ats-job-location,.ats-education-date){font-size:.88em;color:#50616b;font-weight:400;line-height:1.15;}
+#cv-page.cv-ats-page .ats-content[data-editorial="true"] .ats-keywords{font-size:.92em;color:#42515d;line-height:var(--ats-body-leading);}
+#cv-page.cv-ats-page .ats-content[data-editorial="true"] .ats-skill-category:not(:first-child){margin-top:.32em;}
+#cv-page.cv-ats-page .ats-content[data-editorial="true"] .ats-section .ats-paragraph{margin:.06em 0;}
+#cv-page.cv-ats-page .ats-content[data-editorial="true"] .ats-entry-group+.ats-entry-group{margin-top:calc(var(--ats-entry-gap)*1.13);}
+#cv-page.cv-ats-page .ats-content[data-editorial="true"] .ats-section+.ats-section{margin-top:var(--ats-section-gap);}

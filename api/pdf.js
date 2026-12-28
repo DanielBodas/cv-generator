@@ -1,4 +1,5 @@
 import {PDFDocument} from 'pdf-lib';
+import {atsPresentationFormat} from '../jss/ats-model.js';
 import {pdfContentDisposition} from '../jss/pdf-filename.js';
 import {config,sessionInfo,originOK,headers,body} from '../server/auth.js';
 import {validDraft} from '../server/model.js';
@@ -25,7 +26,7 @@ export function createPdfHandler({getConfig=config,render=async value=>(await im
             if(pdf.getPageCount()!==pages)throw Error('Unexpected page count');
             res.setHeader('X-CV-PDF-Document',data.document);
             res.setHeader('X-CV-PDF-Pages',String(pages));
-            res.setHeader('X-CV-PDF-Format',data.document==='letter'?'letter':data.draft.masterConfig.layout?.atsMode===true?'ats':'visual');
+            res.setHeader('X-CV-PDF-Format',data.document==='letter'?'letter':atsPresentationFormat(data.draft.masterConfig.layout));
             res.setHeader('Content-Type','application/pdf');
             res.setHeader('Content-Disposition',pdfContentDisposition(data.draft,data.document,data.filenameOptions));
             return res.status(200).send(bytes);
