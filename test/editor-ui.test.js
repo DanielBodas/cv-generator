@@ -48,12 +48,46 @@ test('design separates CV family from templates and remembers each family on swi
 
 
 test('design navigation exposes concrete settings and a full-document preview without changing data',()=>{
-    const row=context.designRow('style','Colores y tipografía','Inter','appearance');
+    const row=context.designRow('style','Colores y tipografía','appearance');
     assert.match(row,/data-design-page="style"/);
     assert.match(row,/Colores y tipografía/);
-    assert.match(row,/Inter/);
+    assert.doesNotMatch(row,/<small/);
     const footer=context.designFooter();
     assert.match(footer,/data-design-preview/);
     assert.match(footer,/Vista previa/);
     assert.match(footer,/Listo/);
+});
+
+test('both design families share compact navigation and disclose help only on demand',()=>{
+    const family=context.cvDesignFamilySelector({atsMode:true});
+    const settings=context.designHomeSettings();
+    for(const html of [family,settings,context.atsTemplateGallery({})]){
+        assert.doesNotMatch(html,/<small/);
+        assert.match(html,/data-design-info="cv-design-info-[^"]+"/);
+        assert.match(html,/aria-expanded="false"/);
+        assert.match(html,/class="cv-design-info-box" hidden/);
+    }
+    assert.match(settings,/data-design-page="presentation"[\s\S]*Presentación[\s\S]*data-design-page="content"[\s\S]*Contenido/);
+});
+
+test('design help opens on tap, closes on second tap and only one explanation is open',()=>{
+    const buttons=['family','models'].map(id=>({
+        dataset:{designInfo:'cv-design-info-'+id},attrs:{'aria-expanded':'false'},
+        setAttribute(name,value){this.attrs[name]=value;}
+    }));
+    const boxes=Object.fromEntries(buttons.map(b=>[b.dataset.designInfo,{hidden:true}]));
+    const original=context.document.getElementById;
+    context.document.getElementById=id=>boxes[id];
+    try{
+        context.bindDesignInfo({querySelectorAll:()=>buttons});
+        buttons[0].onclick();
+        assert.equal(boxes[buttons[0].dataset.designInfo].hidden,false);
+        assert.equal(buttons[0].attrs['aria-expanded'],'true');
+        buttons[1].onclick();
+        assert.equal(boxes[buttons[0].dataset.designInfo].hidden,true);
+        assert.equal(buttons[0].attrs['aria-expanded'],'false');
+        assert.equal(boxes[buttons[1].dataset.designInfo].hidden,false);
+        buttons[1].onclick();
+        assert.equal(boxes[buttons[1].dataset.designInfo].hidden,true);
+    }finally{context.document.getElementById=original;}
 });
