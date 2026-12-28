@@ -3,7 +3,7 @@
 ## Flujo de trabajo
 
 - Trabaja en una rama de desarrollo de GitHub. Crea una si no existe; reutiliza la misma durante las iteraciones de una mejora, partiendo de la versión principal vigente.
-- Implementa los cambios solicitados de principio a fin. Ejecuta las pruebas, corrige errores de CI o de compilación, haz commit y push a la rama y verifica que el despliegue Preview correspondiente en Vercel termina en READY y coincide con el commit.
+- Implementa los cambios solicitados de principio a fin. Haz comprobaciones locales pequeñas cuando ayuden, haz commit y push a la rama, corrige los errores de GitHub Actions y verifica que el despliegue Preview correspondiente en Vercel termina en READY y coincide con el commit.
 - Entrega al propietario el enlace de Preview para que pueda validar la herramienta. No es necesario pedir confirmación para cada paso ordinario del desarrollo en esa rama.
 - No hagas merge a `main`, promociones un despliegue ni publiques en producción hasta recibir una instrucción expresa del propietario.
 - Solicita intervención únicamente ante decisiones relevantes que falten, acciones irreversibles o autorizaciones obligatorias.
@@ -18,4 +18,6 @@
 
 ## Verificación
 
-`npm ci` y `npm run preflight` (pruebas y compilación) antes de publicar cambios de código. Después del push, revisa el resultado de CI y Vercel; corrige los fallos en la rama y vuelve a comprobar.
+- Las pruebas se ejecutan en GitHub Actions, no dependen de la sesión del agente. En cada push de desarrollo se seleccionan las pruebas afectadas; cambios transversales o desconocidos ejecutan todas. La documentación aislada no requiere pruebas.
+- Mantén la pull request en borrador mientras se itera. Cuando el propietario autorice integrar, márcala como lista para revisión: `Integración completa` ejecuta `npm ci` y `npm run preflight` sobre la propuesta de merge. Verifica que ese check y Vercel han pasado para el commit correspondiente; no publiques producción antes de la autorización expresa.
+- No repitas toda la batería localmente por defecto. Si falla CI, consulta el log y reproduce únicamente el fallo necesario para corregirlo. Mantén todos los tests en la integración final. Los checks no reciben credenciales ni datos reales. Si no está habilitada la protección de main, comprueba los checks explícitamente y solicita configurar la regla; no fuerces el merge.

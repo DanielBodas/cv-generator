@@ -1,0 +1,36 @@
+name: CI · Desarrollo
+on:
+  push:
+    branches-ignore:
+      - main
+permissions:
+  contents: read
+concurrency:
+  group: ci-iteration-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  focused:
+    name: Pruebas de desarrollo
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      CI_BASE_SHA: ${{ github.event.before }}
+      CI_HEAD_SHA: ${{ github.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: package.json
+          cache: npm
+      - name: Seleccionar pruebas
+        id: plan
+        run: node scripts/ci-changed.mjs --plan
+      - name: Instalar dependencias
+        if: steps.plan.outputs.mode != 'skip'
+        run: npm ci --no-audit --no-fund
+      - name: Verificar cambios
+        if: steps.plan.outputs.mode != 'skip'
+        run: node scripts/ci-changed.mjs --run
