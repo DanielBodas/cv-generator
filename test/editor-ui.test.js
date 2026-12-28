@@ -29,8 +29,8 @@ test('panel tabs communicate the active selection and meaningful labels',()=>{
 test('design separates CV family from templates and remembers each family on switching',()=>{
     const layout={variant:'right',visualStyle:'infographic',infographicVariant:'header',designs:{right:{width:210}},atsScope:'essential'};
     const original=structuredClone(layout);
-    assert.match(context.cvDesignFamilySelector(layout),/data-cv-family="complete" aria-pressed="true">Completo/);
-    assert.match(context.cvDesignFamilySelector(layout),/data-cv-family="ats" aria-pressed="false">ATS/);
+    assert.match(context.cvDesignFamilySelector(layout),/data-cv-family="complete" aria-pressed="true"><strong>Completo/);
+    assert.match(context.cvDesignFamilySelector(layout),/data-cv-family="ats" aria-pressed="false"><strong>ATS/);
     assert.doesNotMatch(context.cvDesignFamilySelector(layout),/Lineal|Editorial/);
     assert.equal(context.selectCVDesign(layout,'ats'),true);
     assert.match(context.atsTemplateGallery(layout),/data-ats-template="linear" aria-pressed="true"/);
@@ -44,4 +44,16 @@ test('design separates CV family from templates and remembers each family on swi
     assert.equal(context.selectCVDesign(layout,'complete','linear'),false);
     const {atsMode,atsPresentation,...visual}=layout;
     assert.deepEqual(visual,original);
+});
+
+
+test('design navigation exposes concrete settings and a full-document preview without changing data',()=>{
+    const row=context.designRow('style','Colores y tipografía','Inter','appearance');
+    assert.match(row,/data-design-page="style"/);
+    assert.match(row,/Colores y tipografía/);
+    assert.match(row,/Inter/);
+    const footer=context.designFooter();
+    assert.match(footer,/data-design-preview/);
+    assert.match(footer,/Vista previa/);
+    assert.match(footer,/Listo/);
 });
