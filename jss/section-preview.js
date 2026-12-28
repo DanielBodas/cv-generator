@@ -72,6 +72,42 @@ async function open(sectionId,format,label,held=false,returnFocus=null){
         if(typeof ResizeObserver==='function'){state.observer=new ResizeObserver(()=>layout(state));state.observer.observe(stage);}
     }catch{if(active===state){notice.textContent='No se pudo preparar la vista previa. Vuelve a intentarlo.';notice.classList.add('is-warning');}}
 }
+/** Show the actual current A4 without leaving the design panel or saving a
+ * different template. Keep the original paper mounted and untouched. */
+async function openCurrent(returnFocus=null){
+    close();
+    const root=el('div','cv-format-preview hide-on-print cv-design-preview');
+    root.setAttribute('role','dialog');root.setAttribute('aria-modal','true');root.setAttribute('aria-label','Vista previa del CV');
+    const header=el('div','cv-format-preview-head'),caption=el('span','cv-format-preview-caption','Vista previa del CV');
+    const actions=el('div','cv-format-preview-actions'),back=el('button','','Volver a Diseño');back.type='button';actions.append(back);header.append(caption,actions);
+    const stage=el('div','cv-format-preview-stage'),holder=el('div','cv-format-preview-holder'),notice=el('div','cv-format-preview-notice','Preparando tu CV…');
+    stage.append(holder);root.append(header,stage,notice);document.body.append(root);
+    const panel=document.getElementById('general-settings-modal'),panelWasInert=panel?.inert;if(panel)panel.inert=true;
+    const state={root,stage,holder,sectionId:null,held:false,returnFocus,ready:false,focused:false,panel,panelWasInert};active=state;
+    back.onclick=close;back.focus({preventScroll:true});
+    root.addEventListener('keydown',event=>{if(event.key==='Tab'){event.preventDefault();back.focus();}});
+    try{
+        // Flush the paper renderer, not the database. All edits are already in
+        // the normal local design state and its existing autosave flow.
+        await window.refreshCV();if(active!==state)return;
+        const source=document.getElementById('cv-page');if(!source||source.hidden)throw Error('Missing paper');
+        const paper=source.cloneNode(true);paper.removeAttribute('id');paper.classList.add('cv-display-preview-paper');paper.inert=true;paper.setAttribute('aria-hidden','true');
+        // Remove editor-only controls; make copied IDs unique, including SVG
+        // definitions, so the preview never interferes with the live document.
+        paper.querySelectorAll('.btn-edit-section,.section-toolbar').forEach(n=>n.remove());
+        const ids=new Map();for(const n of paper.querySelectorAll('[id]')){ids.set(n.id,'cv-design-preview-'+n.id);n.id=ids.get(n.id);}
+        for(const n of paper.querySelectorAll('*'))for(const attr of [...n.attributes]){
+            let value=attr.value;if(value.startsWith('#')&&ids.has(value.slice(1)))value='#'+ids.get(value.slice(1));
+            value=value.replace(/url\(#([^)]*)\)/g,(m,id)=>ids.has(id)?'url(#'+ids.get(id)+')':m);
+            if(value!==attr.value)n.setAttribute(attr.name,value);
+        }
+        paper.style.removeProperty('transform');paper.style.removeProperty('margin');holder.append(paper);state.paper=paper;
+        const overflow=window.CVATS?.isActive()?false:window.cvVisualOverflow?.();
+        notice.hidden=!overflow;notice.textContent=overflow?'Necesita más espacio en A4.':'';notice.classList.toggle('is-warning',!!overflow);
+        state.ready=true;layout(state);holder.classList.add('is-ready');
+        if(typeof ResizeObserver==='function'){state.observer=new ResizeObserver(()=>layout(state));state.observer.observe(stage);}
+    }catch{if(active===state){notice.hidden=false;notice.textContent='No se pudo preparar la vista previa. Vuelve a intentarlo.';notice.classList.add('is-warning');}}
+}
 /** A vertical scroll gesture cancels the 380ms press; a completed peek
  * suppresses the subsequent synthetic click, so releasing cannot save. */
 export function bindFormatPeek(button,sectionId,format,label){
@@ -99,7 +135,7 @@ export function bindFormatPeek(button,sectionId,format,label){
     button.addEventListener('keydown',event=>{if(event.key==='Enter'&&event.shiftKey){event.preventDefault();open(sectionId,format,label,false,button);}});
 }
 if(typeof window!=='undefined'){
-    window.CVFormatPreview={open,close:dismiss,bind:bindFormatPeek};
+    window.CVFormatPreview={open,openCurrent,close:dismiss,bind:bindFormatPeek};
     document.addEventListener('keydown',event=>{if(event.key==='Escape'&&active){event.preventDefault();event.stopImmediatePropagation();close();}},true);
     window.addEventListener('blur',()=>{if(cancelPress||active?.held)dismiss();});
     document.addEventListener('visibilitychange',()=>{if(document.hidden)dismiss();});

@@ -144,7 +144,7 @@ function showModal(contentHtml, panel = '', options={}) {
     const scroller=document.createElement('div');scroller.className='cv-panel-scroll';
     const footer=Array.from(modal.children).find(el=>el.classList.contains('modal-footer'));
     for(const node of [...modal.children]){
-        if(node===header||node===footer||node.classList.contains('cv-panel-nav'))continue;
+        if(node===header||node===footer||(node.classList.contains('cv-panel-nav')||node.classList.contains('cv-design-family')))continue;
         scroller.appendChild(node);
     }
     modal.insertBefore(scroller,footer||null);
@@ -189,78 +189,155 @@ document.addEventListener('keydown',event=>{
 /* ==========================================
    MODAL 1: AJUSTES GENERALES
    ========================================== */
-function atsModeSelector(active){
-    return `<div class="cv-editor-section-label">Formato del CV</div><div class="cv-ats-modes" role="group" aria-label="Formato del CV">
-      <button type="button" class="cv-ats-mode" data-ats-mode="false" aria-pressed="${!active}"><span>Visual</span><small>Diseño personalizable</small></button>
-      <button type="button" class="cv-ats-mode" data-ats-mode="true" aria-pressed="${active}"><span>ATS</span><small>Lectura automatizada</small></button>
-    </div>`;
+// CV family and its selected template are independent, persisted design choices.
+// Switching back to Complete restores every visual setting; returning to ATS
+// restores its last template rather than silently selecting a new one.
+function cvDesignFamily(layout){return layout.atsMode===true?'ats':'complete';}
+function atsTemplate(layout){return layout.atsPresentation==='editorial'?'editorial':'linear';}
+function selectCVDesign(layout,family,template){
+    if(!['complete','ats'].includes(family)||template!==undefined&&(family!=='ats'||!['linear','editorial'].includes(template)))return false;
+    if(cvDesignFamily(layout)===family&&(template===undefined||atsTemplate(layout)===template))return false;
+    layout.atsMode=family==='ats';
+    if(template!==undefined)layout.atsPresentation=template;
+    return true;
 }
-function bindATSMode(modal){
-    modal.querySelectorAll('[data-ats-mode]').forEach(button=>button.onclick=async()=>{
-        const active=button.dataset.atsMode==='true';
-        if(active===window.CVATS.isActive())return;
-        window.CVConfig.layout.atsMode=active;
+function designHeading(id,label,help=''){
+    const target='cv-design-info-'+id;
+    return `<div class="cv-editor-section-label cv-design-heading"><span>${label}</span>${help?`<button type="button" class="cv-design-info-button" data-design-info="${target}" aria-label="Información sobre ${label}" aria-expanded="false" aria-controls="${target}">${designIcon('info')}</button>`:''}</div>${help?`<div id="${target}" class="cv-design-info-box" hidden>${help}</div>`:''}`;
+}
+function bindDesignInfo(modal){
+    modal.querySelectorAll('[data-design-info]').forEach(button=>button.onclick=()=>{
+        const box=document.getElementById(button.dataset.designInfo);if(!box)return;
+        const opening=box.hidden;
+        for(const other of modal.querySelectorAll('[data-design-info]')){const panel=document.getElementById(other.dataset.designInfo);if(panel)panel.hidden=true;other.setAttribute('aria-expanded','false');}
+        if(opening){box.hidden=false;button.setAttribute('aria-expanded','true');}
+    });
+}
+function cvDesignFamilySelector(layout){
+    const family=cvDesignFamily(layout);
+    return `<div class="cv-design-family">${designHeading('family','Tipo de CV','<b>Completo:</b> presentación visual personalizable.<br><b>ATS:</b> texto estructurado para candidaturas online. Ningún modelo garantiza el resultado de todos los extractores.') }<div class="cv-design-types" role="group" aria-label="Tipo de CV">
+      <button type="button" data-cv-family="complete" aria-pressed="${family==='complete'}"><strong>Completo</strong></button>
+      <button type="button" data-cv-family="ats" aria-pressed="${family==='ats'}"><strong>ATS</strong></button>
+    </div></div>`;
+}
+function atsTemplateGallery(layout){
+    const current=atsTemplate(layout);
+    return `${designHeading('models','Modelo','<b>Lineal:</b> una columna, preferible para el autocompletado.<br><b>Editorial:</b> dos columnas y distribución equilibrada.') }<div class="cv-layout-gallery cv-ats-templates" role="group" aria-label="Modelo">${[
+        ['linear','Lineal','<i></i><i></i>'],
+        ['editorial','Editorial','<i></i><i></i><i></i>']
+    ].map(([id,name,shape])=>`<button type="button" class="cv-layout-choice" data-ats-template="${id}" aria-pressed="${current===id}"><span class="cv-layout-mini" data-design="ats-${id}" aria-hidden="true">${shape}</span><span class="cv-design-model-copy"><strong>${name}</strong></span><span class="cv-design-check" aria-hidden="true"></span></button>`).join('')}</div>`;
+}
+const designIcons={
+    appearance:'<path d="M12 3a9 9 0 1 0 0 18h1a2 2 0 0 0 1.4-3.4 1.4 1.4 0 0 1 1-2.4H18a3 3 0 0 0 3-3A9 9 0 0 0 12 3Z"/><path d="M7 10h.01M10 7h.01M15 7h.01M18 10h.01"/>',
+    spacing:'<path d="M4 5h16M4 19h16M12 8v8m-3-3 3 3 3-3m-6-2 3-3 3 3"/>',
+    structure:'<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M10 4v16M10 11h10"/>',
+    content:'<path d="M5 4h14v16H5zM8 8h8M8 12h8M8 16h5"/>',
+    experience:'<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2M3 12h18M10 12v2h4v-2"/>',
+    info:'<circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-8h.01"/>',
+    eye:'<path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6Z"/><circle cx="12" cy="12" r="3"/>'
+};
+function designIcon(name){return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${designIcons[name]||''}</svg>`;}
+function designRow(id,name,icon){return `<button type="button" class="cv-design-setting" data-design-page="${id}"><span class="cv-design-setting-icon">${designIcon(icon)}</span><span class="cv-design-setting-copy"><strong>${name}</strong></span><span class="cv-design-chevron" aria-hidden="true">›</span></button>`;}
+function designHomeSettings(){return `${designHeading('settings','Ajustes','<b>Presentación:</b> aspecto, espacio y orden.<br><b>Contenido:</b> datos y ajustes de lo que aparece en el CV. Cada tipo ofrece las opciones compatibles con su modelo.') }<div class="cv-design-settings">${designRow('presentation','Presentación','appearance')}${designRow('content','Contenido','content')}</div>`;}
+function designHeader(title){return `<div class="modal-header"><h2>${title}</h2><button class="btn-close" onclick="closeModal()">×</button></div>`;}
+function designContentRow(){return designRow('edit-content','Editar datos','content');}
+function designFooter(letter=false){return `<div class="modal-footer cv-panel-footer cv-design-footer"><button type="button" class="cv-design-preview-btn" data-design-preview>${designIcon('eye')}<span>Vista previa</span></button><button type="button" class="modal-btn" onclick="closeModal()">${letter?'Ver carta':'Listo'}</button></div>`;}
+function bindCVDesign(modal){
+    const marker=modal.querySelector('[data-cv-family]');
+    const change=async(family,template)=>{
+        if(!selectCVDesign(window.CVConfig.layout,family,template))return;
         window.CVCloud.queueSave();
         await window.refreshCV();
-        openGeneralSettingsModal('layout');
+        // Do not reopen a different panel if the user closed or left Design
+        // while the paper was refreshing.
+        if(marker?.isConnected&&panelOpen&&cvDesignFamily(window.CVConfig.layout)===family&&(template===undefined||atsTemplate(window.CVConfig.layout)===template))openGeneralSettingsModal('layout');
+    };
+    modal.querySelectorAll('[data-cv-family]').forEach(button=>button.onclick=()=>change(button.dataset.cvFamily));
+    modal.querySelectorAll('[data-ats-template]').forEach(button=>button.onclick=()=>change('ats',button.dataset.atsTemplate));
+    modal.querySelectorAll('[data-design-page]').forEach(button=>button.onclick=()=>{
+        const page=button.dataset.designPage;
+        if(page==='structure')openStructureModal('presentation');
+        else if(page==='experience')openDataEditorModal('experience','data',null,0,true);
+        else if(page==='edit-content')window.CVCloud.showContent(true);
+        else openGeneralSettingsModal(page);
     });
+    modal.querySelectorAll('[data-design-preview]').forEach(button=>button.onclick=()=>window.CVFormatPreview?.openCurrent(button));
+    bindDesignInfo(modal);modal.classList.add('cv-design-panel');
 }
 function updateATSFeedback(){
     const size=document.getElementById('cv-ats-font-size'),warning=document.getElementById('cv-ats-warning'),info=window.CVATS?.info();
     if(!size||!warning||!info)return;
     size.textContent=info.pointSize.toLocaleString('es-ES',{minimumFractionDigits:1,maximumFractionDigits:1})+' pt';
     warning.hidden=!info.small;
-    warning.textContent=info.small?'El CV cabe en una página, pero la letra es pequeña para leerla a simple vista. Prueba con descripciones más breves.':'';
+    warning.textContent=info.small?'El CV cabe en una página, pero la letra es pequeña para leerla a simple vista.': '';
 }
-function openATSDesign(){
+function openATSDesign(tab='layout'){
+    if(tab==='settings')tab='content';
+    if(!['layout','presentation','content'].includes(tab))tab='layout';
     const roles=window.CVSectionsData?.experience?.experience;
     const count=Array.isArray(roles)?roles.length:0;
-    const mode=window.CVATS.experienceDetail(),scope=window.CVATS.settings().scope;
-    const options=[['brief','Breve','Resumen'],['full','Completa','Texto íntegro'],['none','Sin texto','Solo puesto']];
-    showModal(`<div class="modal-header"><h2>Diseño del CV</h2><button class="btn-close" onclick="closeModal()">×</button></div>
-        <div class="modal-body">${atsModeSelector(true)}
-          <div class="cv-ats-summary">
-            <div class="cv-ats-stats"><div class="cv-ats-stat"><b>1 página</b><small>${count} puestos incluidos</small></div><div class="cv-ats-stat"><b id="cv-ats-font-size">—</b><small>Tamaño de letra</small></div></div>
-            <p id="cv-ats-warning" class="cv-ats-warning" role="status" hidden></p>
+    const mode=window.CVATS.experienceDetail(),scope=window.CVATS.settings().scope,editorial=window.CVATS.settings().editorial===true;
+    const options=[['brief','Breve'],['full','Completa'],['none','Sin texto']];
+    showModal(`${designHeader(tab==='presentation'?'Presentación':tab==='content'?'Contenido':'Diseño del CV')}
+        ${tab==='layout'?cvDesignFamilySelector(window.CVConfig.layout):''}
+        <div class="modal-body" data-panel-page="layout" ${tab==='layout'?'':'hidden'}>
+          ${atsTemplateGallery(window.CVConfig.layout)}
+          <p id="cv-ats-warning" class="cv-ats-warning" role="status" hidden></p>
+          ${designHomeSettings()}
+        </div>
+        <div class="modal-body" data-panel-page="presentation" ${tab==='presentation'?'':'hidden'}>
+          ${designHeading('fit','Ajuste automático','El modelo mantiene una página A4, ajustando la tipografía y los espacios. Tamaño de letra de la vista actual: <b id="cv-ats-font-size">—</b>. Los estilos son fijos para facilitar la extracción.')}
+          <div class="cv-design-settings">${designRow('structure','Orden de lectura','structure')}</div>
+        </div>
+        <div class="modal-body" data-panel-page="content" ${tab==='content'?'':'hidden'}>
+          ${editorial?designHeading('editorial-content','Contenido automático','Editorial incluye todos los datos visibles y ajusta automáticamente ambas columnas. No modifica los datos originales.'):''}
+          <div ${editorial?'hidden':''}>
+          ${designHeading('ats-mode','Modo de contenido','<b>Automático:</b> todo el contenido visible. <b>Personalizado:</b> permite elegir apartados y extensión de los puestos.')}
+          <div class="cv-design-types cv-ats-content-modes" role="group" aria-label="Modo de contenido">
+            <button type="button" data-ats-content-mode="auto" aria-pressed="${window.CVATS.settings().application}"><strong>Automático</strong></button>
+            <button type="button" data-ats-content-mode="custom" aria-pressed="${!window.CVATS.settings().application}"><strong>Personalizado</strong></button>
           </div>
-          <div class="cv-editor-section-label cv-ats-experience-label">Contenido ATS</div>
-          <div class="cv-ats-scope-options" role="group" aria-label="Contenido ATS">
-            <button type="button" class="cv-ats-mode" data-ats-scope="essential" aria-pressed="${scope==='essential'}"><span>Esencial</span><small>Recomendado</small></button>
-            <button type="button" class="cv-ats-mode" data-ats-scope="complete" aria-pressed="${scope==='complete'}"><span>Completo</span><small>Todos los apartados</small></button>
+          <div id="cv-ats-custom-settings" ${window.CVATS.settings().application?'hidden':''}>
+          ${designHeading('scope','Apartados','<p id="cv-ats-scope-hint"></p>')}
+          <div class="cv-ats-scope-options" role="group" aria-label="Apartados ATS">
+            <button type="button" class="cv-ats-mode" data-ats-scope="essential" aria-pressed="${scope==='essential'}"><span>Esencial</span></button>
+            <button type="button" class="cv-ats-mode" data-ats-scope="complete" aria-pressed="${scope==='complete'}"><span>Todos</span></button>
           </div>
-          <p id="cv-ats-scope-hint" class="cv-control-hint cv-ats-scope-hint"></p>
           <label class="cv-editor-check cv-ats-initiative-check" id="cv-ats-initiative-row"><input type="checkbox" id="cv-ats-show-initiatives"> Incluir iniciativas y premios</label>
-          <div class="cv-editor-section-label">Descripción de los puestos</div>
+          ${designHeading('detail','Descripción de los puestos','<p id="cv-ats-detail-hint"></p>')}
           <div class="cv-ats-detail-options" role="group" aria-label="Descripción de los puestos">
-            ${options.map(([id,label,sub])=>`<button type="button" class="cv-ats-mode" data-ats-detail="${id}" aria-pressed="${mode===id}"><span>${label}</span><small>${sub}</small></button>`).join('')}
+            ${options.map(([id,label])=>`<button type="button" class="cv-ats-mode" data-ats-detail="${id}" aria-pressed="${mode===id}"><span>${label}</span></button>`).join('')}
           </div>
-          <p id="cv-ats-detail-hint" class="cv-control-hint"></p>
-          <button type="button" class="cv-editor-link" id="cv-ats-edit-experience"><span><strong>Editar descripciones ATS</strong><small>Personaliza cada puesto</small></span><span aria-hidden="true">›</span></button>
-          <button type="button" class="cv-editor-link" onclick="openStructureModal(true)"><span><strong>Orden de lectura</strong><small>Secciones ATS</small></span><span aria-hidden="true">›</span></button>
-        </div><div class="modal-footer cv-panel-footer"><span class="cv-panel-autosave">Guardado automático</span><button type="button" class="modal-btn" onclick="closeModal()">Ver CV</button></div>`,'btn-general-settings');
+          </div></div>
+          <div class="cv-design-settings">${designRow('experience','Campos de experiencia','experience')}${designContentRow()}</div>
+        </div>${designFooter()}`,'btn-general-settings',tab!=='layout'?{back:()=>openATSDesign(),backLabel:'Volver a Diseño'}:{});
     const modal=document.getElementById('general-settings-modal');
-    bindATSMode(modal);updateATSFeedback();
+    bindCVDesign(modal);updateATSFeedback();
     const hint=modal.querySelector('#cv-ats-detail-hint');
     const updateMode=()=>{
         const selected=window.CVATS.experienceDetail(),settings=window.CVATS.settings(),essential=settings.scope==='essential';
+        modal.querySelectorAll('[data-ats-content-mode]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.atsContentMode===(settings.application?'auto':'custom'))));
+        modal.querySelector('#cv-ats-custom-settings').hidden=settings.application;
         modal.querySelectorAll('[data-ats-detail]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.atsDetail===selected)));
-        modal.querySelectorAll('[data-ats-scope]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.atsScope===settings.scope)));
-        modal.querySelector('#cv-ats-scope-hint').textContent=essential?(selected==='none'?'Todos los puestos y títulos; resumen, logros y formación concisos.':'Todos los puestos y títulos. Se describen los '+Math.min(count,window.CVATS.recentRoleLimit)+' primeros y los anteriores con texto ATS propio.'):'Incluye todos los apartados, según el modo de descripciones que elijas.';
+        modal.querySelectorAll('[data-ats-scope]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.atsScope===(settings.application?'auto':settings.scope))));
+        modal.querySelector('#cv-ats-scope-hint').textContent=settings.application?'Incluye automáticamente todo el contenido visible, con campos de experiencia y formación separados.':essential?(selected==='none'?'Todos los puestos y títulos; resumen, logros y formación concisos.':'Todos los puestos y títulos. Se describen los '+Math.min(count,window.CVATS.recentRoleLimit)+' primeros y los anteriores con texto ATS propio.'):'Incluye todos los apartados, según el modo de descripciones que elijas.';
         modal.querySelector('#cv-ats-initiative-row').hidden=!essential;
         modal.querySelector('#cv-ats-show-initiatives').checked=settings.showInitiatives;
-        hint.textContent={brief:'Usa tu resumen ATS o una frase del original.',full:'Incluye el texto original de los puestos seleccionados.',none:'Solo puesto, empresa y fechas; conserva las competencias y logros.'}[selected];
+        hint.textContent=settings.application?'Modo automático: texto íntegro de los puestos visibles. Puedes personalizarlo si prefieres un CV más breve.':{brief:'Usa tu resumen ATS o una frase del original.',full:'Incluye el texto original de los puestos seleccionados.',none:'Solo puesto, empresa y fechas; conserva las competencias y logros.'}[selected];
     };
+    modal.querySelectorAll('[data-ats-content-mode]').forEach(button=>button.onclick=async()=>{
+        const layout=window.CVConfig.layout;layout.atsApplicationMode=button.dataset.atsContentMode==='auto';window.CVCloud.queueSave();updateMode();await window.refreshCV();updateATSFeedback();
+    });
     modal.querySelectorAll('[data-ats-scope]').forEach(button=>button.onclick=async()=>{
-        window.CVConfig.layout.atsScope=button.dataset.atsScope;window.CVCloud.queueSave();updateMode();await window.refreshCV();updateATSFeedback();
+        const layout=window.CVConfig.layout;const scope=button.dataset.atsScope;layout.atsApplicationMode=scope==='auto';if(scope!=='auto')layout.atsScope=scope;window.CVCloud.queueSave();updateMode();await window.refreshCV();updateATSFeedback();
     });
     modal.querySelector('#cv-ats-show-initiatives').onchange=async e=>{
         window.CVConfig.layout.atsShowInitiatives=e.target.checked;window.CVCloud.queueSave();await window.refreshCV();updateATSFeedback();
     };
     modal.querySelectorAll('[data-ats-detail]').forEach(button=>button.onclick=async()=>{
-        window.CVConfig.layout.atsExperienceDetail=button.dataset.atsDetail;
+        const layout=window.CVConfig.layout;if(window.CVATS.settings().application){layout.atsScope='complete';layout.atsApplicationMode=false;}layout.atsExperienceDetail=button.dataset.atsDetail;
         window.CVCloud.queueSave();updateMode();await window.refreshCV();updateATSFeedback();
     });
-    modal.querySelector('#cv-ats-edit-experience').onclick=()=>openDataEditorModal('experience','data',null,0,true);
     updateMode();
 }
 document.addEventListener('cv-ats-fitted',updateATSFeedback);
@@ -268,7 +345,8 @@ document.addEventListener('cv-ats-fitted',updateATSFeedback);
 function openGeneralSettingsModal(tab='layout') {
     const letterMode=window.CVDocuments?.isLetter();
     if(letterMode)tab='style';else window.CVDocuments?.showCV();
-    if(!letterMode&&window.CVATS?.isActive()){openATSDesign();return;}
+    if(!letterMode&&window.CVATS?.isActive()){openATSDesign(tab);return;}
+    if(!['layout','presentation','content','size','style'].includes(tab))tab='layout';
     const config = window.CVConfig;
     const debugLevel = config.layout?.debugLayout || 0;
     const plan = window.CVLayouts.resolveLayout(config);
@@ -276,33 +354,39 @@ function openGeneralSettingsModal(tab='layout') {
         const shapes={original:'<b></b><i></i>',right:'<i></i><b></b>',header:'<b></b><i></i><b></b>',single:'<i></i>'};
         return `<button type="button" class="cv-layout-choice" aria-pressed="${d.id===plan.variant.id}" data-design-choice="${d.id}">
             <span class="cv-layout-mini" data-design="${d.id}" aria-hidden="true">${shapes[d.id]}</span>
-            <strong>${d.name}</strong><small>${d.description}</small></button>`;
+            <span class="cv-design-model-copy"><strong>${d.name}</strong></span><span class="cv-design-check" aria-hidden="true"></span></button>`;
     }).join('');
     const dimension=(id,label,value,min,max)=>`<label>${label}<input type="number" id="cv-dim-${id}" min="${min}" max="${max}" step="1" value="${value}" aria-label="${label}"><input type="range" min="${min}" max="${max}" step="1" value="${value}" id="cv-range-${id}" aria-label="${label}"></label>`;
     const dimensions=(plan.areaNames.includes('sidebar')?dimension('width','Ancho lateral (px)',plan.width,160,320):'')+(plan.variant.id==='header'?dimension('topHeight','Altura cabecera (px)',plan.topHeight,115,340):'');
+    const gap=parseFloat(window.CVInfographic?.enabled(config.layout)?config.layout.infographicSectionGap||config.layout.sectionGap:config.layout.sectionGap)||18;
     const html = `
         <div class="modal-header">
-            <h2>${letterMode?'Estilo de la carta':'Diseño del CV'}</h2>
+            <h2>${letterMode?'Estilo de la carta':tab==='presentation'?'Presentación':tab==='content'?'Contenido':tab==='size'?'Distribución y espacio':tab==='style'?'Colores y tipografía':'Diseño del CV'}</h2>
             <button class="btn-close" onclick="closeModal()">×</button>
         </div>
-        ${letterMode?'':editorTabs([['layout','Plantilla'],['size','Medidas'],['style','Estilo']],tab)}
+        ${letterMode||tab!=='layout'?'':cvDesignFamilySelector(config.layout)}
         <div class="modal-body" data-panel-page="layout" ${tab==='layout'?'':'hidden'}>
-            ${letterMode?'':atsModeSelector(false)}
-            <div class="cv-editor-section-label">Plantilla visual</div>
-            <div class="cv-layout-gallery">${gallery}</div>
-            ${letterMode?'':`<div class="cv-editor-section-label">Estilo visual</div><div class="cv-visual-styles" role="group" aria-label="Estilo visual"><button type="button" class="cv-ats-mode" data-visual-style="classic" aria-pressed="${config.layout.visualStyle!=='infographic'}"><span>Clásico</span><small>Tipografía y tarjetas</small></button><button type="button" class="cv-ats-mode" data-visual-style="infographic" aria-pressed="${config.layout.visualStyle==='infographic'}"><span>Infográfico</span><small>Métricas y gráficos</small></button></div>`}
+            ${designHeading('models','Modelo','<b>Original:</b> lateral izquierda.<br><b>Lateral derecha:</b> experiencia primero.<br><b>Cabecera superior:</b> perfil a todo el ancho.<br><b>Una columna:</b> sin lateral.<p id="cv-layout-fit-info" hidden></p>')}
+            <div class="cv-layout-gallery" role="group" aria-label="Modelo">${gallery}</div>
             <p id="cv-layout-fit" class="modal-help-text cv-layout-fit" hidden aria-live="polite"></p>
-            <button type="button" class="cv-editor-link" onclick="openStructureModal(true)"><span><strong>Organizar secciones</strong><small>Posición, orden y espacio</small></span><span aria-hidden="true">›</span></button>
+            ${designHomeSettings()}
+        </div>
+        <div class="modal-body" data-panel-page="presentation" ${tab==='presentation'?'':'hidden'}>
+            ${designHeading('visual-style','Estilo visual','<b>Clásico:</b> tipografía y tarjetas. <b>Infográfico:</b> métricas y gráficos derivados de los datos.')}
+            <div class="cv-visual-styles" role="group" aria-label="Estilo visual"><button type="button" class="cv-ats-mode" data-visual-style="classic" aria-pressed="${config.layout.visualStyle!=='infographic'}"><span>Clásico</span></button><button type="button" class="cv-ats-mode" data-visual-style="infographic" aria-pressed="${config.layout.visualStyle==='infographic'}"><span>Infográfico</span></button></div>
+            <div class="cv-design-settings">${designRow('style','Colores y tipografía','appearance')}${designRow('size','Distribución y espacio','spacing')}${designRow('structure','Organizar secciones','structure')}</div>
+        </div>
+        <div class="modal-body" data-panel-page="content" ${tab==='content'?'':'hidden'}>
+            <div class="cv-design-settings">${designContentRow()}</div>
         </div>
         <div class="modal-body" data-panel-page="size" ${tab==='size'?'':'hidden'}>
-            <div class="cv-editor-section-label">Tamaño de las zonas</div>
-            <div class="cv-layout-dimensions">${dimensions || '<p class="cv-control-hint">Este diseño utiliza todo el ancho disponible.</p>'}
-                ${dimension('gap','Separación entre secciones',parseFloat(window.CVInfographic?.enabled(config.layout)?config.layout.infographicSectionGap||config.layout.sectionGap:config.layout.sectionGap)||18,4,24)}
+            ${designHeading('dimensions','Tamaño de las zonas','Ajusta el espacio disponible, sin cambiar el tamaño A4 del PDF.')}
+            <div class="cv-layout-dimensions">${dimensions}
+                ${dimension('gap','Separación entre secciones',gap,4,24)}
             </div>
-            <p class="cv-control-hint">Las medidas no cambian el tamaño del PDF; ajustan cómo se reparte el espacio.</p>
         </div>
         <div class="modal-body" data-panel-page="style" ${tab==='style'?'':'hidden'}>
-            ${letterMode?'<p class="cv-control-hint" style="margin-bottom:10px">La carta y el CV comparten colores y tipografía.</p>':''}
+            ${letterMode?designHeading('letter-style','Estilo compartido','La carta y el CV comparten colores y tipografía.'):''}
             <div class="cv-editor-section-label">Colores</div>
             <div class="form-group-grid">
                 <div class="form-group-row">
@@ -350,16 +434,16 @@ function openGeneralSettingsModal(tab='layout') {
                     <button class="debug-toggle-btn ${debugLevel === 2 ? 'active' : ''}" data-level="2" onclick="setDebugLevel(2)">Nivel 2</button>
                 </div>
             </div>
-            <p class="modal-help-text">Muestra las cajas de grid, áreas y márgenes. Se restablece automáticamente al recargar la página.</p>
+            ${designHeading('debug-info','Visualización técnica','Muestra las cajas de grid, áreas y márgenes. Se restablece automáticamente al recargar la página.')}
             </details>
         </div>
-        <div class="modal-footer cv-panel-footer"><span class="cv-panel-autosave">Guardado automático</span><button type="button" class="modal-btn" onclick="closeModal()">${letterMode?'Ver carta':'Ver CV'}</button></div>
+        ${letterMode?'<div class="modal-footer cv-panel-footer"><button type="button" class="modal-btn" onclick="closeModal()">Ver carta</button></div>':designFooter()}
     `;
-    showModal(html, 'btn-general-settings');
+    showModal(html, 'btn-general-settings',!letterMode&&tab!=='layout'?{back:()=>openGeneralSettingsModal(['style','size'].includes(tab)?'presentation':'layout'),backLabel:['style','size'].includes(tab)?'Volver a Presentación':'Volver a Diseño'}:{});
     const modal=document.getElementById('general-settings-modal');
     updateLayoutFitFeedback();
-    bindATSMode(modal);
-    modal.querySelectorAll('[data-visual-style]').forEach(button=>button.onclick=()=>{config.layout.visualStyle=button.dataset.visualStyle;saveConfig();openGeneralSettingsModal('layout');});
+    bindCVDesign(modal);
+    modal.querySelectorAll('[data-visual-style]').forEach(button=>button.onclick=()=>{if(config.layout.visualStyle===button.dataset.visualStyle)return;config.layout.visualStyle=button.dataset.visualStyle;saveConfig();openGeneralSettingsModal('presentation');});
     modal.querySelectorAll('[data-design-choice]').forEach(button=>button.addEventListener('click',()=>{
         if(window.CVLayouts.selectDesign(config,button.dataset.designChoice)) {
             saveConfig();
@@ -390,9 +474,10 @@ function updateLayoutFitFeedback(){
     const page=document.getElementById('cv-page');
     const summarized=page.querySelectorAll('.is-minimized,.is-micro,.overflow-indicator').length;
     const overflow=window.cvVisualOverflow?.()||false;
-    label.hidden=!summarized&&!overflow;
-    label.textContent=overflow?'Hay secciones que necesitan más espacio. Ajusta la distribución antes de exportar.':
-        summarized?('Se han resumido '+summarized+(summarized===1?' elemento':' elementos')+' para encajar. No se eliminan datos.'):'';
+    label.hidden=!overflow;
+    label.textContent=overflow?'Hay secciones que necesitan más espacio. Ajusta la distribución antes de exportar.':'';
+    const info=document.getElementById('cv-layout-fit-info');
+    if(info){info.hidden=!summarized;info.textContent=summarized?('Se han resumido '+summarized+(summarized===1?' elemento':' elementos')+' para encajar. No se eliminan datos.'):'';}
 }
 document.addEventListener('cv-refreshed',updateLayoutFitFeedback);
 
@@ -447,13 +532,13 @@ window.setStructureZone = function(zone){
 function openStructureModal(fromDesign=false) {
     window.CVDocuments?.showCV();
     if(window.CVATS?.isActive()){
-        const order=['Perfil y contacto',...(window.CVATS.settings().scope==='essential'?['Resumen y logros']:['Resumen profesional','Logros destacados']),'Experiencia','Competencias','Formación',...(window.CVATS.contentIds().includes('iniciatives')?['Iniciativas y premios']:[]),'Idiomas'];
+        const order=['Perfil y contacto',...window.CVATS.readingOrder()];
         showModal(`<div class="modal-header"><h2>Estructura ATS</h2><button class="btn-close" onclick="closeModal()">×</button></div>
-        <div class="modal-body"><p class="cv-control-hint">Orden de lectura de una sola columna. Los pesos, las zonas y las secciones ocultas solo afectan al diseño visual.</p>
-        <div class="cv-ats-order">${order.map((label,i)=>`<div><span>${i+1}</span>${label}</div>`).join('')}</div>
-        <button type="button" class="cv-editor-link" onclick="window.CVCloud.showContent()"><span><strong>Editar contenido</strong><small>Todos los datos del perfil</small></span><span aria-hidden="true">›</span></button></div>
-        <div class="modal-footer cv-panel-footer"><span class="cv-panel-autosave">Una página A4</span><button type="button" class="modal-btn" onclick="closeModal()">Ver CV</button></div>`,'btn-structure',fromDesign?{back:()=>openGeneralSettingsModal(),backLabel:'Volver a Diseño'}:{});
-        return;
+        <div class="modal-body">${designHeading('reading','Orden de lectura',window.CVATS.settings().editorial?'Lectura de la cabecera, columna principal y columna secundaria. Los datos ocultos no se incluyen.':'Lectura de arriba abajo. Los datos ocultos no se incluyen.') }
+        <div class="cv-ats-order">${order.map((label,i)=>`<div><span>${i+1}</span>${String(label).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}</div>`).join('')}</div>
+        <button type="button" class="cv-editor-link" onclick="window.CVCloud.showContent()"><span><strong>Editar contenido</strong></span><span aria-hidden="true">›</span></button></div>
+        <div class="modal-footer cv-panel-footer"><button type="button" class="modal-btn" onclick="closeModal()">Ver CV</button></div>`,'btn-structure',fromDesign?{back:()=>openGeneralSettingsModal(typeof fromDesign==='string'?fromDesign:'layout'),backLabel:'Volver a '+(fromDesign==='presentation'?'Presentación':'Diseño')}:{});
+        bindDesignInfo(document.getElementById('general-settings-modal'));return;
     }
     const plan=window.CVLayouts.resolveLayout(window.CVConfig);
     if(!plan.areaNames.includes(window.activeStructureZone))window.activeStructureZone=plan.areaNames[0];
@@ -465,12 +550,11 @@ function openStructureModal(fromDesign=false) {
             ${plan.areas.map(zone=>`<button type="button" class="cv-panel-tab zone-tab-btn" data-structure-zone="${zone.id}" aria-pressed="${zone.id===window.activeStructureZone}">${short[zone.id]||zone.label}<small data-zone-count="${zone.id}"></small></button>`).join('')}
         </nav>
         <div class="modal-body cv-structure-panel">
-            <div class="cv-editor-section-label"><span>${plan.variant.name}</span><small>Configura cada sección</small></div>
+            <div class="cv-editor-section-label"><span>${plan.variant.name}</span></div>
             <div id="structure-sections-list" class="cv-structure-list"></div>
         </div>
-        ${atsMode?'':'<div class="modal-body" data-panel-page="settings" '+(tab==='settings'?'':'hidden')+'><div id="section-placement-controls"></div></div>'}
         <div class="modal-footer cv-panel-footer"><span class="cv-panel-autosave">Guardado automático</span><button type="button" class="modal-btn" onclick="closeModal()">Ver CV</button></div>`;
-    showModal(html,'btn-structure',fromDesign?{back:()=>openGeneralSettingsModal(),backLabel:'Volver a Diseño'}:{});
+    showModal(html,'btn-structure',fromDesign?{back:()=>openGeneralSettingsModal(typeof fromDesign==='string'?fromDesign:'layout'),backLabel:'Volver a '+(fromDesign==='presentation'?'Presentación':'Diseño')}:{});
     document.querySelectorAll('[data-structure-zone]').forEach(button=>button.onclick=()=>window.setStructureZone(button.dataset.structureZone));
     renderStructureList();
 }
@@ -648,7 +732,7 @@ function sectionPresentationControls(sectionId,root) {
 function openDataEditorModal(sectionId,tab='data',openPath=null,previousScroll=0,fromATSDesign=false) {
     window.CVDocuments?.showCV();
     const atsMode=window.CVATS?.isActive();if(atsMode)tab='data';
-    const sectionNameStr=fromATSDesign?'Descripciones ATS':sectionNames[sectionId]||sectionId.toUpperCase();
+    const sectionNameStr=fromATSDesign===true?'Descripciones ATS':sectionNames[sectionId]||sectionId.toUpperCase();
     const html=`
         <div class="modal-header"><h2>${sectionNameStr}</h2><button class="btn-close" onclick="closeModal()">×</button></div>
         ${atsMode?'':editorTabs([['data','Contenido'],['presentation','Formato'],['settings','Ajustes']],tab)}
@@ -660,7 +744,7 @@ function openDataEditorModal(sectionId,tab='data',openPath=null,previousScroll=0
         </div>
         ${atsMode?'':'<div class="modal-body" data-panel-page="settings" '+(tab==='settings'?'':'hidden')+'><div id="section-placement-controls"></div></div>'}
         <div class="modal-footer cv-panel-footer"><span class="cv-panel-autosave">Guardado automático</span><button type="button" class="modal-btn" onclick="closeModal()">Ver CV</button></div>`;
-    showModal(html,'btn-content',{back:fromATSDesign?()=>openATSDesign():()=>window.CVCloud.showContent(),backLabel:fromATSDesign?'Volver a Diseño':'Volver a Contenido'});
+    showModal(html,'btn-content',{back:fromATSDesign===true?()=>openATSDesign('content'):()=>window.CVCloud.showContent(fromATSDesign==='design-content'),backLabel:'Volver a Contenido'});
     document.getElementById('general-settings-modal').classList.add('cv-section-editor');
     const form=document.getElementById('section-data-fields-container'),data=window.CVSectionsData[sectionId];
     if(atsMode&&sectionId==='experience'){const hint=document.createElement('p');hint.className='cv-control-hint';hint.textContent=window.CVATS.settings().scope==='essential'?'En Esencial, los primeros puestos llevan resumen automático; escribe uno propio para destacar también un puesto anterior. Tu texto completo no cambia.':'Los resúmenes se usan en modo Breve y no cambian tu descripción completa. Si no escribes uno, se usa una frase del original.';form.append(hint);}
@@ -681,7 +765,7 @@ function openDataEditorModal(sectionId,tab='data',openPath=null,previousScroll=0
             check.onchange=()=>{cfg.disabled=!check.checked;const peer=document.querySelector('[data-section-show]');if(peer)peer.checked=check.checked;saveConfig();};
             label.append(check,document.createTextNode('Mostrar sección en CV visual'));form.append(label);
         }
-        if(!fromATSDesign&&Object.values(data).some(Array.isArray)){
+        if(fromATSDesign!==true&&Object.values(data).some(Array.isArray)){
             const hint=document.createElement('p');hint.className='cv-control-hint cv-visibility-hint';hint.textContent='Pulsa el ojo para ocultar o recuperar elementos sin borrarlos (Visual y ATS).';form.append(hint);
         }
         generatePremiumFormFields(data,form,[],sectionId,openPath,fromATSDesign);
@@ -741,7 +825,7 @@ function generatePremiumFormFields(obj,parent,pathKeys,sectionId,openPath=null,f
     for(const [key,val] of Object.entries(obj)){
         if(atsRole&&['atsDescription','atsOmitDescription'].includes(key))continue;
         if(sectionId==='languages'&&window.CVATS?.isActive()&&window.CVATS.isLanguageDecoration(key))continue;
-        if(fromATSDesign&&sectionId==='experience'&&pathKeys.length===0&&key!=='experience')continue;
+        if(fromATSDesign===true&&sectionId==='experience'&&pathKeys.length===0&&key!=='experience')continue;
         const path=[...pathKeys,key],labelText=fieldLabel(key);
         const group=document.createElement('div');group.className='form-group-dynamic';
         if(typeof val==='string'||typeof val==='number'||typeof val==='boolean'){
@@ -787,7 +871,7 @@ function generatePremiumFormFields(obj,parent,pathKeys,sectionId,openPath=null,f
                 const remove=document.createElement('button');remove.type='button';remove.className='cv-inline-delete';remove.setAttribute('aria-label','Eliminar '+extractItemHeaderTitle(item,'elemento '+(idx+1)));remove.textContent='Eliminar';
                 remove.onclick=e=>{e.preventDefault();e.stopPropagation();if(!confirm('¿Eliminar este elemento del CV?'))return;const hiddenBefore=capture();val.splice(idx,1);reanchor(visibility.pathsAfterArrayDelete(hiddenBefore,path,idx));save();reopen(pathKeys);};
                 if(typeof item!=='object'||item===null){
-                    if(fromATSDesign){const row=document.createElement('div');row.className='cv-editor-empty';row.textContent=String(item??'');array.append(row);return;}
+                    if(fromATSDesign===true){const row=document.createElement('div');row.className='cv-editor-empty';row.textContent=String(item??'');array.append(row);return;}
                     const row=document.createElement('div');row.className='cv-primitive-row';
                     const input=document.createElement('input');input.className='dynamic-input';input.type=typeof item==='number'?'number':'text';input.value=String(item??'');input.setAttribute('aria-label',labelText+' '+(idx+1));
                     input.onchange=()=>{const v=typeof item==='number'?Number(input.value):input.value;if(typeof v==='number'&&!Number.isFinite(v))return;const hiddenBefore=capture();val[idx]=v;reanchor(hiddenBefore);save();};row.append(input,contentVisibilityControl(sectionId,itemPath,row,()=>{updateCount();save();}),remove);array.append(row);return;
@@ -802,7 +886,7 @@ function generatePremiumFormFields(obj,parent,pathKeys,sectionId,openPath=null,f
                 const body=document.createElement('div');body.className='array-item-body';
                 header.onclick=()=>{const open=card.classList.contains('collapsed');for(const sibling of array.children){if(sibling===card)continue;sibling.classList.add('collapsed');sibling.querySelector(':scope > .cv-array-item-top > .array-item-header')?.setAttribute('aria-expanded','false');}card.classList.toggle('collapsed',!open);header.setAttribute('aria-expanded',String(open));if(open)revealEditorCard(card);};
                 if(sectionId==='experience'&&key==='experience'&&window.CVATS?.isActive())body.append(atsRoleEditor(item,idx,save,change=>{const before=capture();change();reanchor(before);}));
-                if(!fromATSDesign){
+                if(fromATSDesign!==true){
                     generatePremiumFormFields(item,body,itemPath,sectionId,openPath,fromATSDesign);
                     const actions=document.createElement('div');actions.className='cv-array-actions';actions.append(remove);body.append(actions);
                 }
@@ -810,7 +894,7 @@ function generatePremiumFormFields(obj,parent,pathKeys,sectionId,openPath=null,f
             });
             const add=document.createElement('button');add.type='button';add.className='btn-add-item';add.textContent='+ Añadir';
             add.onclick=()=>{const hiddenBefore=capture();val.push(newArrayItem(key,val));reanchor(hiddenBefore);save();reopen([...path,val.length-1]);};
-            group.append(array);if(!fromATSDesign)group.append(add);parent.append(group);
+            group.append(array);if(fromATSDesign!==true)group.append(add);parent.append(group);
         }else if(typeof val==='object'&&val!==null){
             const label=document.createElement('div');label.className='cv-editor-section-label';label.textContent=labelText;
             const nested=document.createElement('div');nested.className='form-object-container';

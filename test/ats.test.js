@@ -179,3 +179,35 @@ test('editing one role cannot steal a different role ATS override',()=>{
     assert.equal(editATSJobIdentity(layout,first,'dates','2025',[first,second]),false);
     assert.equal(first.dates,'2024');assert.equal(atsJobFields(second,layout.atsJobFields).location,'City B');
 });
+
+test('employment qualifiers from line breaks or presentation separators stay outside the employer; dates support Spanish months',()=>{
+    for(const role of ['Technical Product Owner · Digital Twin','Technical Product Owner\nDigital Twin','Technical Product Owner – Digital Twin']){
+        const fields=atsJobFields({role,company:'Example Defence\nand Space',location:'Example City,\nSpain',dates:'Abr 2024 – Actualidad'});
+        assert.deepEqual(fields,{title:'Technical Product Owner',employer:'Example Defence and Space',location:'Example City, Spain',dates:'04/2024 - Present',context:'Digital Twin'});
+    }
+    assert.equal(normalizeATSJobDates('01/2022-04/2024'),'01/2022 - 04/2024');
+    assert.equal(normalizeATSJobDates('2024 - Actual'),'2024 - Present');
+});
+test('education fields and complete profile URL are separate canonical ATS records',()=>{
+    const records=buildATS({profile:{name:'Example Person',email:'example@example.test',linkedin:'linkedin.com/in/example-person'},education:{education:[{degree:'Master 4.0',school:'Example University',year:'2018'}]}});
+    const index=records.findIndex(x=>x.sectionId==='education');
+    assert.deepEqual(records.slice(index+1,index+4).map(x=>[x.kind,x.text]),[['entry','Master 4.0'],['education-school','Example University'],['education-date','2018']]);
+    assert.ok(records.some(x=>x.kind==='contact-link'&&x.text==='https://linkedin.com/in/example-person'));
+});
+
+test('legacy curated titles cannot put the specialization back into the job title line',()=>{
+    const role={role:'Product Owner – Digital Twin',company:'Example Company',dates:'04/2024 - Present'};
+    const fields=atsJobFields(role,[{key:atsJobKey(role),title:'Technical Product Owner – Digital Twin / Aircraft Mock-Up',context:'Digital Twin / Aircraft Mock-Up'}]);
+    assert.deepEqual(fields,{title:'Technical Product Owner',employer:'Example Company',location:'',dates:'04/2024 - Present',context:'Digital Twin / Aircraft Mock-Up'});
+});
+
+test('application defaults are automatic for existing saved drafts; explicit custom mode remains available',async()=>{
+    const {atsOptionsFromLayout,applicationDates}=await import('../jss/ats-model.js');
+    const old={atsScope:'essential',atsExperienceDetail:'brief'};
+    assert.deepEqual(atsOptionsFromLayout(old),{application:true,scope:'complete',experienceDetail:'full',showInitiatives:false,headline:'',jobs:[]});
+    const opt=atsOptionsFromLayout({...old,atsApplicationMode:false});
+    assert.equal(opt.scope,'essential');assert.equal(opt.experienceDetail,'brief');assert.equal(opt.application,false);
+    assert.equal(applicationDates('Abr 2024 - Actualidad'),'April 2024 - Present');
+    assert.equal(applicationDates('2024-04 - 2025-03'),'April 2024 - March 2025');
+    assert.equal(applicationDates('2016 - 2017'),'2016 - 2017');
+});

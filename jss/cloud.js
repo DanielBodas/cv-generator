@@ -118,11 +118,11 @@
         document.getElementById('cv-save-version').onsubmit=async e=>{e.preventDefault();const input=document.getElementById('cv-version-name'),btn=e.target.querySelector('button');btn.disabled=true;try{await saveVersion(input.value);input.value='';message.textContent='Versión guardada.';await load();}catch(e){message.textContent=e.message;}finally{btn.disabled=false;}};
         await load();
     }
-    function showContent(){
+    function showContent(fromDesign=false){
         if(!authenticated)return;
         if(window.CVDocuments?.isLetter()){window.CVDocuments.showLetterPanel('letter','btn-content');return;}
         window.CVDocuments?.showCV();
-        showModal(`<div class="modal-header"><h2>Contenido del CV</h2><button class="btn-close" onclick="closeModal()">×</button></div><div class="modal-body cv-content-panel"><div id="cv-content-list"></div></div><div class="modal-footer cv-panel-footer"><span class="cv-panel-autosave">Guardado automático</span><button type="button" class="modal-btn" onclick="closeModal()">Ver CV</button></div>`, "btn-content");
+        showModal(`<div class="modal-header"><h2>Contenido del CV</h2><button class="btn-close" onclick="closeModal()">×</button></div><div class="modal-body cv-content-panel"><div id="cv-content-list"></div></div><div class="modal-footer cv-panel-footer"><span class="cv-panel-autosave">Guardado automático</span><button type="button" class="modal-btn" onclick="closeModal()">Ver CV</button></div>`, "btn-content",fromDesign===true?{back:()=>openGeneralSettingsModal('content'),backLabel:'Volver a Contenido de Diseño'}:{});
         const list=document.getElementById('cv-content-list');
         const bank=document.createElement('button');bank.type='button';bank.className='cv-editor-link cv-evidence-entry';
         bank.innerHTML='<span><strong>Banco de hitos</strong><small>Información profesional reutilizable en tus perfiles</small></span><span aria-hidden="true">›</span>';
@@ -145,7 +145,7 @@
                 if(section.disabled||window.CVVisibility.allSectionItemsHidden(cfg,data)){const badge=document.createElement('small');badge.textContent='Oculto';badge.className='cv-content-hidden';row.append(badge);}
                 else if(hidden){const badge=document.createElement('small');badge.textContent=hidden+' oculto'+(hidden===1?'':'s');badge.className='cv-content-hidden';row.append(badge);}
                 const arrow=document.createElement('span');arrow.className='cv-content-arrow';arrow.textContent='›';arrow.setAttribute('aria-hidden','true');row.append(arrow);
-                row.onclick=()=>openDataEditorModal(section.id);group.append(row);
+                row.onclick=()=>openDataEditorModal(section.id,'data',null,0,fromDesign===true?'design-content':false);group.append(row);
             }
             list.append(group);
         }
@@ -153,7 +153,7 @@
     function printCV(){
         const active=window.CVDocuments?.isLetter()?'letter':'cv';
         window.CVPdf.open({draft:snapshot(),letter:{...letter},document:active,targetRole:profile.targetRole,
-            confirmSelection:(kind,format)=> (active==='cv'&&format==='visual'&&(kind==='cv'||kind==='both')&&window.CVDisplays&&window.CVConfig.sections.some(s=>!s.disabled&&window.CVDisplays.mode(s)!=='auto'))||!(kind==='both'||kind===active)||(active==='cv'&&format!==(window.CVATS?.isActive()?'ats':'visual'))||!checkFit()||confirm('Hay contenido que podría quedar fuera de A4. ¿Exportar el PDF de todos modos?')});
+            confirmSelection:(kind,format)=> (active==='cv'&&format==='visual'&&(kind==='cv'||kind==='both')&&window.CVDisplays&&window.CVConfig.sections.some(s=>!s.disabled&&window.CVDisplays.mode(s)!=='auto'))||!(kind==='both'||kind===active)||!checkFit()||confirm('Hay contenido que podría quedar fuera de A4. ¿Exportar el PDF de todos modos?')});
     }
 
     async function listProfiles(){return (await request('/api/profiles')).profiles||[];}

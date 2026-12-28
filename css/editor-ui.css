@@ -282,3 +282,47 @@
 #general-settings-modal .cv-primitive-row[data-content-hidden=true] input{color:var(--ed-muted);background:var(--ed-subtle);}
 #general-settings-modal .cv-visibility-hint{margin:0 0 10px;padding:0 0 6px;}
 #general-settings-modal .cv-content-section-show{margin:0 0 7px;min-height:32px;font-size:12px;}
+
+/* Design is a compact dashboard, with focused subpages for deeper settings. */
+#general-settings-modal.cv-design-panel .cv-design-family .cv-editor-section-label{margin-bottom:6px;}
+#general-settings-modal.cv-design-panel .cv-design-types button{display:flex;flex-direction:column;justify-content:center;align-items:center;gap:3px;min-height:42px;}
+#general-settings-modal.cv-design-panel .cv-design-types strong{font-size:13px;font-weight:720;}
+#general-settings-modal.cv-design-panel .cv-layout-gallery{gap:7px;margin-bottom:10px;}
+#general-settings-modal.cv-design-panel .cv-layout-choice{position:relative;display:grid;grid-template-columns:34px minmax(0,1fr);align-items:center;text-align:left;gap:7px;min-height:58px;padding:6px 7px;border-radius:10px;}
+#general-settings-modal.cv-design-panel .cv-layout-mini{width:32px;height:45px;margin:0;}
+#general-settings-modal.cv-design-panel .cv-design-model-copy{display:grid;gap:3px;min-width:0;padding-right:2px;}
+#general-settings-modal.cv-design-panel .cv-design-model-copy strong{font-size:12px;line-height:1.2;overflow-wrap:anywhere;}
+#general-settings-modal.cv-design-panel .cv-layout-choice[aria-pressed=true]{border-color:#82a8dc;background:#eef5ff;box-shadow:none;}
+#general-settings-modal.cv-design-panel .cv-design-check{display:none;position:absolute;top:3px;right:3px;width:10px;height:10px;border-radius:50%;background:#2863ab;box-shadow:0 0 0 2px white;}
+#general-settings-modal.cv-design-panel .cv-layout-choice[aria-pressed=true] .cv-design-check{display:block;}
+#general-settings-modal.cv-design-panel .cv-visual-styles{gap:7px;margin-bottom:8px;}
+#general-settings-modal.cv-design-panel .cv-visual-styles .cv-ats-mode{min-height:48px;gap:3px;padding:7px 5px;}
+#general-settings-modal.cv-design-panel .cv-design-settings{display:grid;gap:5px;}
+#general-settings-modal.cv-design-panel .cv-design-setting{width:100%;display:flex;align-items:center;gap:9px;min-height:46px;padding:5px 9px;border:1px solid var(--ed-line);background:#fff;color:#254260;text-align:left;border-radius:9px;cursor:pointer;}
+#general-settings-modal.cv-design-panel .cv-design-setting-icon{display:grid;place-items:center;flex:0 0 31px;height:31px;background:#edf3f9;border-radius:8px;color:#416a9d;}
+#general-settings-modal.cv-design-panel .cv-design-setting-icon svg{width:19px;height:19px;}
+#general-settings-modal.cv-design-panel .cv-design-setting-copy{display:grid;gap:3px;flex:1;min-width:0;}
+#general-settings-modal.cv-design-panel .cv-design-setting-copy strong{font:650 13px/1.2 Inter,sans-serif;}
+#general-settings-modal.cv-design-panel .cv-design-chevron{font-size:22px;color:#6682a6;}
+#general-settings-modal.cv-design-panel .cv-ats-warning{margin-top:5px;font:500 11px/1.35 Inter,sans-serif;}
+#general-settings-modal.cv-design-panel .cv-ats-scope-options{grid-template-columns:repeat(2,minmax(0,1fr));}
+#general-settings-modal.cv-design-panel .cv-design-footer{gap:7px;}
+#general-settings-modal.cv-design-panel .cv-design-preview-btn{flex:1;min-width:0;display:flex;align-items:center;justify-content:center;gap:7px;border:1px solid #d5e0ed;background:#f5f8fb;border-radius:9px;color:#315b91;font:650 13px Inter,sans-serif;min-height:42px;padding:7px 5px;cursor:pointer;}
+#general-settings-modal.cv-design-panel .cv-design-preview-btn svg{width:19px;height:19px;flex:none;}
+#general-settings-modal.cv-design-panel .cv-design-footer .modal-btn{flex:1;}
+.cv-design-preview .cv-format-preview-actions button{min-height:42px;border-radius:10px;padding:7px 14px;font-size:13px;}
+@media (max-width:350px){#general-settings-modal.cv-design-panel .cv-layout-choice{grid-template-columns:27px minmax(0,1fr);padding:7px 5px;gap:5px;min-height:55px;}#general-settings-modal.cv-design-panel .cv-layout-mini{width:26px;height:37px;}#general-settings-modal.cv-design-panel .cv-design-model-copy strong{font-size:11px;}#general-settings-modal.cv-design-panel .cv-design-setting{min-height:48px;padding:6px 7px;}}
+
+
+/* Help is contextual and takes no vertical space until explicitly opened. */
+#general-settings-modal .cv-design-heading{min-height:28px;margin:9px 0 4px;gap:6px;}
+#general-settings-modal .cv-design-heading:first-child{margin-top:0;}
+#general-settings-modal .cv-design-info-button{flex:none;display:grid;place-items:center;width:34px;height:30px;padding:5px;background:transparent;border:0;border-radius:7px;color:#60768c;cursor:pointer;}
+#general-settings-modal .cv-design-info-button svg{width:18px;height:18px;}
+#general-settings-modal .cv-design-info-button:focus-visible{outline:2px solid #2863ab;outline-offset:-2px;}
+#general-settings-modal .cv-design-info-button[aria-expanded=true]{background:#e5effc;color:#245b96;}
+#general-settings-modal .cv-design-info-box{padding:9px 10px;margin:0 0 7px;background:#f0f5fa;border:1px solid #dae5ef;border-radius:8px;color:#526984;font:500 12px/1.45 Inter,sans-serif;}
+#general-settings-modal .cv-design-info-box[hidden]{display:none!important;}
+#general-settings-modal .cv-design-info-box p{margin:0;padding:0;}
+#general-settings-modal .cv-design-info-box b{color:#315d91;}
+#general-settings-modal.cv-design-panel .cv-ats-content-modes,#general-settings-modal.cv-design-panel .cv-ats-detail-options{margin-bottom:8px;}

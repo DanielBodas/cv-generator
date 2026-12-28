@@ -3,7 +3,7 @@ import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import chromium from '@sparticuz/chromium';
 import puppeteer from 'puppeteer-core';
-import {captureATSPage,makeATSNativePdf} from './ats-pdf.js';
+import {atsRecordsForDraft,makeATSNativePdf} from './ats-pdf.js';
 import {PDFDocument} from 'pdf-lib';
 
 const root=fileURLToPath(new URL('../',import.meta.url));
@@ -28,6 +28,14 @@ export async function renderPdf({draft,letter,document}){
     if(running){const e=new Error('Ya se está preparando un PDF. Inténtalo en un momento.');e.code='BUSY';throw e;}
     running=true;let browser;
     try{
+        const ats=document!=='letter'&&draft.masterConfig.layout?.atsMode===true;
+        const records=ats?atsRecordsForDraft(draft):null;
+        const auditATSPdf=ats?(await import('./ats-audit.js')).auditATSPdf:null;
+        const nativeCV=ats?await makeATSNativePdf(records,{application:draft.masterConfig.layout.atsApplicationMode!==false,editorial:draft.masterConfig.layout.atsPresentation==='editorial'}):null;
+        if(nativeCV)await auditATSPdf(nativeCV,records,{native:true});
+        if(nativeCV&&document==='cv')return nativeCV;
+        // No browser is needed for an ordinary ATS-only PDF; launch it only
+        // for the original visual CV, cover letter or Unicode fallback.
         chromium.setGraphicsMode=false;
         const executablePath=await chromium.executablePath();
         // Chromium has no access to the application's credentials. Its requests
@@ -63,6 +71,7 @@ export async function renderPdf({draft,letter,document}){
         await page.goto(origin+'/',{waitUntil:'domcontentloaded',timeout:15000});
         await page.waitForFunction(()=>window.CVCloud?.isAuthenticated()&&!document.body.classList.contains('cv-locked')&&!document.querySelector('#cv-page #loading-screen'),{timeout:18000});
         async function renderSelected(kind){
+            if(kind==='cv'&&nativeCV)return nativeCV;
             // Explicitly hide the other page in the isolated renderer. This
             // also prevents overrides from print CSS exposing both documents.
             await page.evaluate(kind=>{
@@ -83,16 +92,12 @@ export async function renderPdf({draft,letter,document}){
                 window.CVDisplays&&window.CVConfig.sections.some(s=>!s.disabled&&window.CVDisplays.mode(s)!=='auto')&&window.cvVisualOverflow?.())){
                 const error=new Error('Selected presentation exceeds A4');error.code='A4_OVERFLOW';throw error;
             }
-            if(kind==='cv'&&draft.masterConfig.layout?.atsMode===true){
-                const snapshot=await page.evaluate(captureATSPage);
-                const native=await makeATSNativePdf(snapshot);
-                if(native)return native;
-            }
             const bytes=Buffer.from(await page.pdf({format:'A4',preferCSSPageSize:true,printBackground:true,displayHeaderFooter:false,timeout:15000}));
             const pdf=await PDFDocument.load(bytes);
             // Each selected sheet is exactly one page. Never return another
             // document or an accidental blank page caused by print geometry.
             if(pdf.getPageCount()!==1)throw Error('Document page count');
+            if(kind==='cv'&&ats)await auditATSPdf(bytes,records);
             return bytes;
         }
         if(document==='both'){
