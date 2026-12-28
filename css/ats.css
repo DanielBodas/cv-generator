@@ -146,3 +146,8 @@
 .cv-ats-job-fields{display:grid;grid-template-columns:1fr;gap:6px;border-bottom:1px solid #d5e0ed;padding-bottom:8px;margin-bottom:3px;}
 .cv-ats-job-fields label{display:grid;gap:4px;}
 .cv-ats-job-fields input{width:100%;min-width:0;background:#fff;}
+
+/* Education and links share the same sequential metadata layout as careers. */
+#cv-page.cv-ats-page .ats-content .ats-contact-link{font-size:.94em;color:#315877;line-height:1.13;}
+#cv-page.cv-ats-page .ats-content .ats-education-school{font-size:.98em;font-weight:650;color:#355975;line-height:1.13;}
+#cv-page.cv-ats-page .ats-content .ats-education-date{font-size:.91em;font-weight:500;line-height:1.13;color:#415b73;}

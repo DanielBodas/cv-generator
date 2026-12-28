@@ -11,7 +11,7 @@ import {pdfFilename,localExportDate} from './pdf-filename.js';
     const hasLetter=()=>!!String(current?.letter?.body||'').trim();
     const available=()=>!!current&&(selected==='cv'||hasLetter());
     const pageCount=kind=>kind==='both'?2:1;
-    const saveLabel=kind=>kind==='both'?'Guardar CV y carta · 2 págs.':kind==='letter'?'Guardar solo carta · 1 pág.':'Guardar solo CV · 1 pág.';
+    const saveLabel=(kind,mode)=>kind==='letter'?'Guardar solo carta · 1 pág.':kind==='both'?`Guardar CV ${mode==='ats'?'ATS':'visual'} y carta · 2 págs.`:`Guardar solo CV ${mode==='ats'?'ATS':'visual'} · 1 pág.`;
     const matchesSelection=job=>!!job&&dialog().open&&job.id===generation&&job.document===selected&&job.format===format;
     const mobile=()=>matchMedia('(pointer:coarse)').matches||/iPhone|iPad|iPod/i.test(navigator.userAgent);
     function release(delay=0){
@@ -81,7 +81,7 @@ import {pdfFilename,localExportDate} from './pdf-filename.js';
             if(!matchesSelection(job))return;
             ready={id:job.id,document:job.document,format:job.format,blob,url:URL.createObjectURL(blob)};
             updateFilename();
-            primary(saveLabel(job.document),false);
+            primary(saveLabel(job.document,job.format),false);
         }catch(e){
             if(!matchesSelection(job))return;
             failed=true;status(e.message||'No se pudo generar el PDF.',true);primary('Reintentar',false);
@@ -128,7 +128,7 @@ import {pdfFilename,localExportDate} from './pdf-filename.js';
                         preferDownload=true;status('Pulsa de nuevo para descargar el archivo directamente.');
                     }
                 }finally{
-                    if(matchesSelection(prepared))primary(saveLabel(prepared.document),false);
+                    if(matchesSelection(prepared))primary(saveLabel(prepared.document,prepared.format),false);
                 }
                 return;
             }

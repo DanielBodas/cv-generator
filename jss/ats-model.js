@@ -27,7 +27,8 @@ const canonicalUrl=value=>{
         return ['http:','https:'].includes(u.protocol)&&u.hostname.includes('.')&&!u.username&&!u.password?u.href:v;
     }catch{return v;}
 };
-const normalizeDates=value=>text(value).replace(/\s*-\s*(?=(?:[A-Za-z]{3,9}\s+\d{4}|Present\b|Current\b|\d{4}\b))/gi,' - ');
+const normalizeDates=value=>text(value).replace(/\s*-\s*(?=(?:[A-Za-z]{3,9}\.?\s+\d{4}|Present\b|Current\b|Actualidad\b|Presente\b|Actual\b|Now\b|\d{1,2}[/.]\d{4}\b|\d{4}\b))/gi,' - ');
+const singleLine=value=>text(value).replace(/\s+/gu,' ').trim();
 // Workday-style parsers can split a role on a spaced dash and mistake the
 // specialization for the employer. Keep title, employer, dates and context
 // distinct. Month/year is deterministic and never invents an unknown month.
@@ -62,25 +63,30 @@ export function setATSJobOverride(layout,item,field,value){
     return true;
 }
 
-const monthNames=['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'];
+const monthNames=[['jan','ene'],['feb'],['mar'],['apr','abr'],['may'],['jun'],['jul'],['aug','ago'],['sep','set'],['oct'],['nov'],['dec','dic']];
 function monthYear(value){
     const v=text(value).trim();if(/^(present|current|now|presente|actualidad|actual)$/i.test(v))return 'Present';
     let m=v.match(/^([A-Za-z]+)\.?\s+(\d{4})$/);
-    if(m){const i=monthNames.indexOf(m[1].slice(0,3).toLowerCase());if(i>=0)return String(i+1).padStart(2,'0')+'/'+m[2];}
+    if(m){const i=monthNames.findIndex(names=>names.includes(m[1].slice(0,3).toLowerCase()));if(i>=0)return String(i+1).padStart(2,'0')+'/'+m[2];}
     m=v.match(/^(\d{1,2})[/.](\d{4})$/);if(m&&+m[1]>=1&&+m[1]<=12)return m[1].padStart(2,'0')+'/'+m[2];
     m=v.match(/^(\d{4})-(\d{2})$/);if(m&&+m[2]>=1&&+m[2]<=12)return m[2]+'/'+m[1];
     return v;
 }
 export function normalizeATSJobDates(value){
-    const v=normalizeDates(value),range=v.split(/\s+-\s+/);
+    const v=normalizeDates(singleLine(value)),range=v.split(/\s+-\s+/);
     return range.length===2?range.map(monthYear).join(' - '):monthYear(v);
 }
 export function atsJobFields(item,overrides=[]){
     const custom=(Array.isArray(overrides)?overrides:[]).find(x=>x?.key===atsJobKey(item))||{};
-    const role=text(item?.role),parts=role.split(/\s+(?:-|\|)\s+/);
-    const title=text(custom.title)||parts[0]||role;
-    const context=typeof custom.context==='string'?text(custom.context):parts.slice(1).join(' / ');
-    return {title,employer:text(custom.employer)||text(item?.company),location:text(custom.location)||text(item?.location),
+    const role=text(item?.role),split=value=>text(value).split(/\s+(?:-|\||·)\s+|\n+/).map(singleLine).filter(Boolean);
+    const parts=split(role),curated=split(custom.title);
+    const title=curated[0]||parts[0]||singleLine(role);
+    // Apply parser-safe separation to curated titles too. Otherwise a legacy
+    // override containing 'Title - Specialization' can reintroduce the bug.
+    const contextParts=typeof custom.context==='string'?[singleLine(custom.context)].filter(Boolean):parts.slice(1);
+    for(const qualifier of curated.slice(1))if(!contextParts.some(v=>v.toLowerCase()===qualifier.toLowerCase()))contextParts.push(qualifier);
+    const context=contextParts.join(' / ');
+    return {title,employer:singleLine(custom.employer)||singleLine(item?.company),location:singleLine(custom.location)||singleLine(item?.location),
         dates:normalizeATSJobDates(item?.dates),context};
 }
 const skillValues=value=>Array.isArray(value)?value.flatMap(skillValues):text(value).split(/[,;]\s*/).map(v=>v.trim()).filter(Boolean);
@@ -105,6 +111,12 @@ export const atsNames={profile:'Professional Profile',header:'Contact Informatio
 // The brief option uses a verbatim extract, never invented responsibilities.
 export const atsExperienceModes=['brief','full','none'];
 export const experienceDetailMode=value=>atsExperienceModes.includes(value)?value:'brief';
+// The editor preview and native export use the exact same configured records.
+export function atsOptionsFromLayout(layout={}){
+    return {scope:atsScopeMode(layout.atsScope),experienceDetail:experienceDetailMode(layout.atsExperienceDetail),
+        showInitiatives:layout.atsShowInitiatives===true,headline:typeof layout.atsHeadline==='string'?layout.atsHeadline:'',
+        jobs:Array.isArray(layout.atsJobFields)?layout.atsJobFields:[]};
+}
 export function suggestATSDescription(value){
     const original=text(value).replace(/\s+/g,' ');if(!original)return '';
     const sentences=typeof Intl.Segmenter==='function'
@@ -164,11 +176,13 @@ export function buildATS(data={},options={}){
     add('headline',headline);
     // Keep alternative professional keywords without repeating multiple
     // titles in the header. They belong with the skills, not the identity.
-    const contactKeys=['email','phone','location','linkedin','github','website'];
-    styled('contact',contactKeys.map(k=>{
-        const value=text(profile[k])||text(header[k]);const url=['linkedin','github','website'].includes(k)?canonicalUrl(value):value;
-        return [url,['linkedin','github','website'].includes(k)&&/^https?:\/\//i.test(url)?'link':'detail'];
-    }));
+    const contactKeys=['email','phone','location'];
+    styled('contact',contactKeys.map(k=>[singleLine(profile[k])||singleLine(header[k]),'detail']),', ');
+    // Keep web addresses complete, independently selectable and clickable.
+    for(const key of ['linkedin','github','website']){
+        const url=canonicalUrl(singleLine(profile[key])||singleLine(header[key]));
+        if(url)styled('contact-link',[[url,/^https?:\/\//i.test(url)?'link':'detail']]);
+    }
     const profileExtras=unique([...extras(profile,['name','roles','headline','email','phone','location','linkedin','github','website']),...extras(header,['name','roles','headline','email','phone','location','linkedin','github','website'])]);
     for(const entry of profileExtras)add('paragraph',entry);
     const addHighlights=()=>{
@@ -229,8 +243,11 @@ export function buildATS(data={},options={}){
         rows(data.education?.education).forEach(item=>itemRecord(()=>{
             if(typeof item!=='object'||!item){add('paragraph',item);return;}
             const start=records.length;
-            styled('entry',essential?[[item.degree,'title'],[item.school,'organization'],[item.year,'date']]
-                :[[item.degree,'title'],[item.year,'date'],[item.school,'organization']]);
+            // Workday also maps education into separate fields. Do not mix a
+            // course title, school and completion year on one line.
+            styled('entry',[[singleLine(item.degree),'title']]);
+            add('education-school',singleLine(item.school));
+            add('education-date',singleLine(item.year));
             if(essential&&records.length>start)records[start].compactEntry=true;
             if(!essential){
                 add('paragraph',item.description);
